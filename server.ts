@@ -30,6 +30,7 @@ import { adminRouter }         from './src/routes/admin.routes.js';
 import { adminAuthRouter, requireAdmin, ensureAdminSchema } from './src/routes/adminPortal.routes.js';
 import { paymentsRouter }      from './src/routes/payments.routes.js';
 import { publicDataRouter }    from './src/routes/publicData.routes.js';
+import { usageRouter }         from './src/routes/usage.routes.js';
 import { feedbackRouter }      from './src/routes/feedback.routes.js';
 import { entryTestsRouter }    from './src/routes/entryTests.routes.js';
 import { translationRouter }   from './src/routes/translation.routes.js';
@@ -1527,6 +1528,7 @@ app.use('/api/feedback', feedbackRouter);
 app.use('/api/translate', translationRouter);
 app.use('/api', entryTestsRouter);
 app.use('/api', publicDataRouter);
+app.use('/api', usageRouter);
 
 // Keep unknown API routes as JSON. This prevents the production SPA fallback
 // from returning HTML to a client that expects an API response.
