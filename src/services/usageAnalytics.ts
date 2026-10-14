@@ -23,12 +23,29 @@ export function ensureUsageSchema(): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_usage_kind_created ON usage_events(kind, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_usage_kind_label   ON usage_events(kind, entity_label);
 
+        CREATE TABLE IF NOT EXISTS merit_cutoffs (
+          id              UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+          university_id   UUID,
+          university_name VARCHAR(255)  NOT NULL,
+          program_name    VARCHAR(255)  NOT NULL,
+          degree_type     VARCHAR(50)   NOT NULL DEFAULT 'BS',
+          entry_test      VARCHAR(50),
+          academic_year   VARCHAR(20)   NOT NULL,
+          merit_pct       NUMERIC(5,2)  NOT NULL,
+          fsc_weight      NUMERIC(4,2)  DEFAULT 50,
+          test_weight     NUMERIC(4,2)  DEFAULT 50,
+          city            VARCHAR(100),
+          source_url      VARCHAR(500),
+          verification_status VARCHAR(50) NOT NULL DEFAULT 'SEED',
+          created_at      TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+        );
         ALTER TABLE universities  ADD COLUMN IF NOT EXISTS verified_year INTEGER;
         ALTER TABLE scholarships  ADD COLUMN IF NOT EXISTS verified_year INTEGER;
         ALTER TABLE careers       ADD COLUMN IF NOT EXISTS verified_year INTEGER;
         ALTER TABLE merit_cutoffs ADD COLUMN IF NOT EXISTS verified_year INTEGER;
         ALTER TABLE merit_cutoffs ADD COLUMN IF NOT EXISTS last_verified_at TIMESTAMPTZ;
         ALTER TABLE merit_cutoffs ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+        ALTER TABLE merit_cutoffs ADD COLUMN IF NOT EXISTS is_sample BOOLEAN NOT NULL DEFAULT FALSE;
 
         UPDATE universities SET verified_year = EXTRACT(YEAR FROM last_verified_at)::int
           WHERE verified_year IS NULL AND last_verified_at IS NOT NULL;
