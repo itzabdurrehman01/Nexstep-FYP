@@ -3,7 +3,9 @@
  * Figures such as cut-offs, fees, stipends and dates are approximate —
  * verify on the official websites before relying on them.
  */
-export const CAREERS_DATA = [
+import { withEmployability } from './careerEmployability.js';
+
+const CAREERS_BASE = [
   {
     "id": "car-1",
     "title": "Software & AI Engineering",
@@ -761,3 +763,5 @@ export const CAREERS_DATA = [
     ]
   }
 ];
+
+export const CAREERS_DATA = CAREERS_BASE.map(withEmployability);

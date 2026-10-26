@@ -15,13 +15,11 @@
  */
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import { Router } from 'express';
 import { pool, query, queryOne } from '../routes/db.js';
 import { ensureEducationSchema } from '../routes/education.routes.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DATA_FILE = path.resolve(__dirname, '../data/sample/sampleData.json');
+const DATA_FILE = path.resolve(process.cwd(), 'src/data/sample/sampleData.json');
 const SEED_KEY = 'sample_data_v1';
 const TABLES = ['universities', 'scholarships', 'courses', 'jobs', 'merit_cutoffs', 'entry_test_questions'] as const;
 const ALL_LEVELS = ['class8', 'class9', 'class10', 'class11', 'class12', 'dae', 'university'];

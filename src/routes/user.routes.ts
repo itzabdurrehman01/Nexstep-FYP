@@ -24,6 +24,7 @@
 import { Router, Request, Response } from 'express';
 import { pool, query, queryOne } from './db.js';
 import { clerkClient } from '@clerk/express';
+import { nameProblem, cleanPersonName } from '../utils/accountValidation.js';
 import { requireAuth, invalidateUserCache } from './auth.middleware.js';
 import { loadEducation } from './education.routes.js';
 import { emailDeliveryReady } from '../services/notify.service.js';
@@ -42,6 +43,7 @@ export function ensureProfileExtras(): Promise<void> {
       ALTER TABLE profiles ADD COLUMN IF NOT EXISTS interests       JSONB NOT NULL DEFAULT '[]';
       ALTER TABLE profiles ADD COLUMN IF NOT EXISTS preferences     JSONB NOT NULL DEFAULT '{}';
       ALTER TABLE profiles ADD COLUMN IF NOT EXISTS mentor_profile  JSONB NOT NULL DEFAULT '{}';
+      ALTER TABLE profiles ADD COLUMN IF NOT EXISTS guidance        JSONB NOT NULL DEFAULT '{}';
       ALTER TABLE users    ADD COLUMN IF NOT EXISTS phone           VARCHAR(50);
     `).then(() => undefined).catch((err) => { extrasReady = null; throw err; });
   }
@@ -167,6 +169,7 @@ export async function loadProfilePayload(uid: string) {
     budgetAnnualPkr:         profile.budget_annual_pkr,
     preferredStream:         profile.preferred_stream || education?.stream || '',
     topRiasecCluster:        profile.top_riasec_cluster,
+    guidance:                profile.guidance && typeof profile.guidance === 'object' ? profile.guidance : {},
     marks: {
       matricPct:       Number(profile.matric_pct)      || 0,
       fscPct:          Number(profile.fsc_pct)         || 0,
@@ -251,6 +254,23 @@ router.put('/profile', async (req: Request, res: Response) => {
     if ('topRiasecCluster' in b || 'top_riasec_cluster' in b) {
       setCol('top_riasec_cluster', str(b.topRiasecCluster ?? b.top_riasec_cluster, 200));
     }
+    if (b.guidance && typeof b.guidance === 'object') {
+      const recommendations = strList(b.guidance.recommendations, 5, 160);
+      const deadlines = Array.isArray(b.guidance.deadlines)
+        ? b.guidance.deadlines.slice(0, 6).map((d: any) => ({
+            title: str(d?.title, 160) || '',
+            date: str(d?.date, 40) || '',
+            kind: d?.kind === 'application' ? 'application' : 'entry-test',
+          })).filter((d: { title: string }) => d.title)
+        : [];
+      vals.push(JSON.stringify({
+        recommendations,
+        cluster: str(b.guidance.cluster, 160) || '',
+        deadlines,
+        updatedAt: new Date().toISOString(),
+      }));
+      sets.push(`guidance = $${vals.length}::jsonb`);
+    }
     if (b.marks || 'matricPct' in b || 'matric_pct' in b) {
       setCol('matric_pct', numOrNull(b.marks?.matricPct ?? b.matric_pct));
     }
@@ -293,14 +313,20 @@ router.put('/profile', async (req: Request, res: Response) => {
     let first: string | null = null;
     let last: string | null = null;
     if (typeof b.firstName === 'string' || typeof b.lastName === 'string') {
-      first = str(b.firstName, 100) ?? '';
-      last = str(b.lastName, 100) ?? '';
+      first = cleanPersonName(b.firstName);
+      last = cleanPersonName(b.lastName);
     } else if (b.name) {
-      const parts = (b.name as string).trim().split(/\s+/);
-      first = (parts[0] ?? '').slice(0, 100);
-      last = parts.slice(1).join(' ').slice(0, 100);
+      const parts = cleanPersonName(b.name).split(/\s+/);
+      first = parts[0] ?? '';
+      last = parts.slice(1).join(' ');
     }
     if (first !== null && first !== '') {
+      const firstErr = nameProblem(first, 'First name');
+      if (firstErr) return res.status(400).json({ error: firstErr, code: 'NAME_INVALID' });
+      if (last) {
+        const lastErr = nameProblem(last, 'Last name');
+        if (lastErr) return res.status(400).json({ error: lastErr, code: 'NAME_INVALID' });
+      }
       await query('UPDATE users SET first_name=$1, last_name=$2, updated_at=NOW() WHERE id=$3', [first, last ?? '', uid]);
       if (req.user!.clerkUserId) {
         try {

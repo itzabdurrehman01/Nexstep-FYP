@@ -43,7 +43,9 @@ const PORTAL_ROLES = ['STUDENT', 'MENTOR'] as const;
 const DUMMY_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), 12);
 type PortalRole = typeof PORTAL_ROLES[number];
 
-export interface AdminPrincipal { id: string; email: string; name: string; }
+export interface AdminPrincipal { id: string; email: string; name: string; isSuper: boolean; }
+
+const SUPER_ADMIN_EMAIL = 'abdurrehmanrajpoot001@gmail.com';
 
 declare global {
   namespace Express {
@@ -72,6 +74,7 @@ export function ensureAdminSchema(): Promise<void> {
           updated_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW()
         );
         CREATE UNIQUE INDEX IF NOT EXISTS admin_accounts_email_key ON admin_accounts (LOWER(email));
+        ALTER TABLE admin_accounts ADD COLUMN IF NOT EXISTS is_super BOOLEAN NOT NULL DEFAULT FALSE;
         CREATE TABLE IF NOT EXISTS admin_settings (
           key   VARCHAR(64) PRIMARY KEY,
           value TEXT NOT NULL
@@ -86,6 +89,7 @@ export function ensureAdminSchema(): Promise<void> {
       // Admins and recruiters now live outside Clerk / were removed: any Clerk
       // user still holding those roles goes back to STUDENT.
       await pool.query(`UPDATE users SET role = 'STUDENT', updated_at = NOW() WHERE role IN ('ADMIN','RECRUITER')`).catch(() => {});
+      await pool.query(`UPDATE admin_accounts SET is_super = (LOWER(email) = $1), updated_at = NOW()`, [SUPER_ADMIN_EMAIL]);
     })().catch((err) => { schemaReady = null; throw err; });
   }
   return schemaReady;
@@ -114,9 +118,15 @@ function passwordProblem(pw: unknown): string | null {
   return null;
 }
 const publicAdmin = (r: any) => ({
-  id: r.id, email: r.email, name: r.name, isActive: r.is_active,
+  id: r.id, email: r.email, name: r.name, isActive: r.is_active, isSuper: Boolean(r.is_super),
   lastLoginAt: r.last_login_at, createdAt: r.created_at, createdBy: r.created_by_name ?? null,
 });
+
+function requireSuperAdmin(req: Request, res: Response): boolean {
+  if (req.admin?.isSuper) return true;
+  res.status(403).json({ error: 'Only the super admin can add or remove admins.' });
+  return false;
+}
 
 async function issueSession(res: Response, row: any) {
   const token = jwt.sign({ sub: row.id, ver: row.token_version, typ: 'admin' }, await sessionSecret(), { expiresIn: `${SESSION_HOURS}h` });
@@ -145,12 +155,12 @@ export async function requireAdmin(req: Request, res: Response, next: NextFuncti
     if (!token) return res.status(401).json({ error: 'Admin sign-in required.', code: 'ADMIN_UNAUTHENTICATED' });
     const payload = jwt.verify(token, await sessionSecret()) as any;
     if (payload?.typ !== 'admin') throw new Error('bad token');
-    const row = await queryOne<any>(`SELECT id, email, name, is_active, token_version FROM admin_accounts WHERE id = $1`, [payload.sub]);
+    const row = await queryOne<any>(`SELECT id, email, name, is_active, is_super, token_version FROM admin_accounts WHERE id = $1`, [payload.sub]);
     if (!row || !row.is_active || row.token_version !== payload.ver) {
       clearSession(res);
       return res.status(401).json({ error: 'Admin session expired.', code: 'ADMIN_UNAUTHENTICATED' });
     }
-    req.admin = { id: row.id, email: row.email, name: row.name };
+    req.admin = { id: row.id, email: row.email, name: row.name, isSuper: Boolean(row.is_super) || normEmail(row.email) === SUPER_ADMIN_EMAIL };
     return requireAdminHeader(req, res, next);
   } catch {
     clearSession(res);
@@ -257,6 +267,7 @@ adminManagementRouter.get('/admins', async (_req, res) => {
 });
 
 adminManagementRouter.post('/admins', async (req, res) => {
+  if (!requireSuperAdmin(req, res)) return;
   const email = normEmail(req.body?.email);
   const name = String(req.body?.name ?? '').trim().slice(0, 120);
   if (!name) return res.status(400).json({ error: 'Name is required.' });
@@ -267,7 +278,7 @@ adminManagementRouter.post('/admins', async (req, res) => {
   if (exists) return res.status(409).json({ error: 'An admin with this email already exists.' });
   const hash = await bcrypt.hash(String(req.body.password), 12);
   const row = await queryOne<any>(
-    `INSERT INTO admin_accounts (email, name, password_hash, created_by) VALUES ($1, $2, $3, $4) RETURNING *`,
+    `INSERT INTO admin_accounts (email, name, password_hash, created_by, is_super) VALUES ($1, $2, $3, $4, FALSE) RETURNING *`,
     [email, name, hash, req.admin!.id]);
   res.status(201).json({ data: publicAdmin(row) });
 });
@@ -278,9 +289,14 @@ async function activeAdminCount() {
 }
 
 adminManagementRouter.patch('/admins/:id', async (req, res) => {
+  if (!requireSuperAdmin(req, res)) return;
   const { isActive } = req.body ?? {};
   if (typeof isActive !== 'boolean') return res.status(400).json({ error: 'isActive must be true or false.' });
   if (req.params.id === req.admin!.id && !isActive) return res.status(400).json({ error: 'You cannot disable your own account.' });
+  const target = await queryOne<any>(`SELECT is_super, email FROM admin_accounts WHERE id = $1`, [req.params.id]);
+  if (target?.is_super || normEmail(target?.email) === SUPER_ADMIN_EMAIL) {
+    return res.status(400).json({ error: 'The super admin cannot be disabled.' });
+  }
   if (!isActive && (await activeAdminCount()) <= 1) return res.status(400).json({ error: 'At least one active admin is required.' });
   const row = await queryOne<any>(
     `UPDATE admin_accounts SET is_active = $2, token_version = token_version + 1, updated_at = NOW() WHERE id = $1 RETURNING *`,
@@ -290,7 +306,12 @@ adminManagementRouter.patch('/admins/:id', async (req, res) => {
 });
 
 adminManagementRouter.post('/admins/:id/reset-password', async (req, res) => {
+  if (!requireSuperAdmin(req, res)) return;
   if (req.params.id === req.admin!.id) return res.status(400).json({ error: 'Use Account settings to change your own password.' });
+  const target = await queryOne<any>(`SELECT is_super, email FROM admin_accounts WHERE id = $1`, [req.params.id]);
+  if (target?.is_super || normEmail(target?.email) === SUPER_ADMIN_EMAIL) {
+    return res.status(400).json({ error: 'The super admin password can only be changed from Account settings.' });
+  }
   const problem = passwordProblem(req.body?.password);
   if (problem) return res.status(400).json({ error: problem });
   const hash = await bcrypt.hash(String(req.body.password), 12);
@@ -302,9 +323,13 @@ adminManagementRouter.post('/admins/:id/reset-password', async (req, res) => {
 });
 
 adminManagementRouter.delete('/admins/:id', async (req, res) => {
+  if (!requireSuperAdmin(req, res)) return;
   if (req.params.id === req.admin!.id) return res.status(400).json({ error: 'You cannot remove your own account.' });
-  const target = await queryOne<any>(`SELECT is_active FROM admin_accounts WHERE id = $1`, [req.params.id]);
+  const target = await queryOne<any>(`SELECT is_active, is_super, email FROM admin_accounts WHERE id = $1`, [req.params.id]);
   if (!target) return res.status(404).json({ error: 'Admin not found.' });
+  if (target.is_super || normEmail(target.email) === SUPER_ADMIN_EMAIL) {
+    return res.status(400).json({ error: 'The super admin cannot be removed.' });
+  }
   if (target.is_active && (await activeAdminCount()) <= 1) return res.status(400).json({ error: 'At least one active admin is required.' });
   await query(`DELETE FROM admin_accounts WHERE id = $1`, [req.params.id]);
   res.json({ success: true });
