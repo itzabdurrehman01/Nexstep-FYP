@@ -11,7 +11,8 @@
  *   POST /api/mock-test/start             — start a new mock test session
  *   POST /api/mock-test/:sessionId/answer — submit an answer
  *   POST /api/mock-test/:sessionId/finish — finish session, calculate score
- *   GET  /api/mock-test/history           — user's past sessions
+ *   GET  /api/mock-test/history           — user's past sessions (current class)
+ *   GET  /api/mock-test/options           — tests for the student's class and group
  *
  *   GET  /api/progress                    — user's progress snapshot
  *   POST /api/progress/snapshot           — save a progress snapshot
@@ -30,6 +31,9 @@
 import { Router, Request, Response } from 'express';
 import { pool, query, queryOne } from './db.js';
 import { requireAuth } from './auth.middleware.js';
+import { isLevel } from './education.routes.js';
+import { classClause, ensureClassScopeSchema, requestClass } from '../services/classScope.js';
+import { entryTestsFor, placementOption, placementTestId } from '../data/mockTests.js';
 
 export const entryTestsRouter = Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -321,12 +325,58 @@ entryTestsRouter.post('/progress/snapshot', requireAuth(), async (req: Request, 
   }
 });
 
+// ── GET /api/mock-test/options ───────────────────────────────────────────────
+// The tests this student should see, in order: their class's starting test
+// first, then the entry tests that fit their class and group.
+entryTestsRouter.get('/mock-test/options', requireAuth(), async (req: Request, res: Response) => {
+  try {
+    await ensureClassScopeSchema();
+    const profile = await queryOne<any>(
+      `SELECT education_level, COALESCE(education_stream, preferred_stream) AS stream FROM profiles WHERE user_id=$1`,
+      [req.user!.id]
+    );
+    const level = isLevel(profile?.education_level) ? profile.education_level : null;
+    const stream = profile?.stream || null;
+    const options = [...(level ? [placementOption(level)] : []), ...entryTestsFor(level, stream)];
+
+    const counts = await query<any>(
+      `SELECT test_type, COUNT(*)::int AS n FROM entry_test_questions WHERE test_type = ANY($1) GROUP BY test_type`,
+      [options.map((o) => o.id)]
+    );
+    const countOf = new Map(counts.map((r: any) => [r.test_type, r.n]));
+
+    let placement: any = null;
+    if (level) {
+      const params: any[] = [req.user!.id, placementTestId(level)];
+      const scope = classClause(params, level);
+      const last = await queryOne<any>(
+        `SELECT score_pct, completed_at FROM mock_test_sessions
+          WHERE user_id=$1 AND test_type=$2 AND completed_at IS NOT NULL${scope}
+          ORDER BY completed_at DESC LIMIT 1`, params);
+      placement = { testId: placementTestId(level), completed: Boolean(last), lastScore: last ? Number(last.score_pct) : null, completedAt: last?.completed_at ?? null };
+    }
+
+    res.json({
+      level, stream, placement,
+      data: options
+        .map((o) => ({ ...o, questionCount: countOf.get(o.id) ?? 0 }))
+        .filter((o) => o.questionCount > 0),
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Failed to load mock tests', details: err.message });
+  }
+});
+
 entryTestsRouter.get('/mock-test/history', requireAuth(), async (req: Request, res: Response) => {
   try {
+    // Current class by default; ?class=all or ?class=class10 for history.
+    await ensureClassScopeSchema();
+    const params: any[] = [req.user!.id];
+    const scope = classClause(params, await requestClass(req));
     const rows = await query<any>(
       `SELECT id, test_type, subject_filter, total_questions, correct, incorrect, score_pct, time_taken_secs, started_at, completed_at
-       FROM mock_test_sessions WHERE user_id=$1 ORDER BY started_at DESC LIMIT 20`,
-      [req.user!.id]
+       FROM mock_test_sessions WHERE user_id=$1${scope} ORDER BY started_at DESC LIMIT 20`,
+      params
     );
     res.json({ data: rows });
   } catch (err: any) {
@@ -343,7 +393,7 @@ entryTestsRouter.get('/progress', requireAuth(), async (req: Request, res: Respo
     const uid = req.user!.id;
 
     // Collect live metrics
-    const [skills, bookmarks, applications, roadmapMilestones, interviews, mockTests, quiz] = await Promise.all([
+    const [skills, bookmarks, applications, roadmapMilestones, interviews, mockTests, quiz, prof] = await Promise.all([
       queryOne<any>(`SELECT COUNT(*) AS n FROM user_skills WHERE user_id=$1`, [uid]),
       queryOne<any>(`SELECT COUNT(*) AS n FROM bookmarks WHERE user_id=$1`, [uid]),
       queryOne<any>(`SELECT COUNT(*) AS n FROM applications WHERE user_id=$1`, [uid]),
@@ -351,6 +401,9 @@ entryTestsRouter.get('/progress', requireAuth(), async (req: Request, res: Respo
       queryOne<any>(`SELECT COUNT(*) AS n, AVG(overall_score) AS avg_score FROM interview_sessions WHERE user_id=$1 AND overall_score IS NOT NULL`, [uid]),
       queryOne<any>(`SELECT COUNT(*) AS n, AVG(score_pct) AS avg_score FROM mock_test_sessions WHERE user_id=$1 AND completed_at IS NOT NULL`, [uid]),
       queryOne<any>(`SELECT COUNT(*) AS n FROM quiz_results WHERE user_id=$1`, [uid]),
+      queryOne<any>(`SELECT u.first_name, p.city, COALESCE(p.preferred_stream, p.education_stream) AS stream, p.top_riasec_cluster,
+                            p.matric_pct, p.fsc_pct, p.target_career, p.goals
+                       FROM users u LEFT JOIN profiles p ON p.user_id = u.id WHERE u.id=$1`, [uid]),
     ]);
 
     const milestoneTotal = Number(roadmapMilestones?.total) || 0;
@@ -375,16 +428,26 @@ entryTestsRouter.get('/progress', requireAuth(), async (req: Request, res: Respo
       riasecCompleted:     Number(quiz?.n) > 0,
     };
 
-    // Calculate readiness score (0-100)
-    let readiness = 0;
-    if (current.riasecCompleted)         readiness += 20;
-    if (current.skillsCount >= 3)        readiness += 20;
+    // Profile completeness: the same nine checks both apps show as "Complete profile · N%".
+    const profileChecks = [
+      prof?.first_name, prof?.city, prof?.stream, prof?.top_riasec_cluster || current.riasecCompleted,
+      Number(prof?.matric_pct) > 0, Number(prof?.fsc_pct) > 0, prof?.target_career, prof?.goals,
+      current.skillsCount > 0,
+    ];
+    current['profilePct'] = Math.round((profileChecks.filter(Boolean).length / profileChecks.length) * 100);
+
+    // Career readiness (0-100), the single number every dashboard and progress page shows:
+    // up to 30 points for a complete profile, up to 70 for the work done towards a career.
+    let readiness = Math.round(current['profilePct'] * 0.3);
+    if (current.riasecCompleted)         readiness += 10;
+    if (current.skillsCount >= 3)        readiness += 10;
     if (current.skillsCount >= 8)        readiness += 5;
-    if (current.roadmapPct >= 25)        readiness += 15;
-    if (current.roadmapPct >= 75)        readiness += 10;
-    if (current.interviewSessions >= 1)  readiness += 15;
+    if (current.roadmapPct >= 25)        readiness += 10;
+    if (current.roadmapPct >= 75)        readiness += 5;
+    if (current.interviewSessions >= 1)  readiness += 10;
     if (current.mockTestSessions >= 1)   readiness += 10;
     if (current.applicationsCount >= 1)  readiness += 5;
+    if (current.bookmarksCount >= 1)     readiness += 5;
     current['readinessScore'] = Math.min(100, readiness);
 
     // Save today's snapshot
