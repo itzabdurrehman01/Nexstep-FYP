@@ -11,12 +11,31 @@ import { GoogleGenAI } from '@google/genai';
 import { UNIVERSITIES_DATA }                   from './src/data/universitiesData.js';
 import { SCHOLARSHIPS_DATA }                   from './src/data/scholarshipsData.js';
 import { CAREERS_DATA }                        from './src/data/careersData.js';
+import { CAREER_EMPLOYABILITY } from './src/data/careerEmployability.js';
+
+/** Postgraduate routes open after most bachelor degrees (scope: MS, MBA, LLM). */
+const GENERAL_POSTGRAD_OPTIONS = [
+  { degree: 'MS / MPhil', test: 'GAT General (often 50%) or university test', note: 'Same field as your bachelor degree; HEC indigenous scholarships available' },
+  { degree: 'MBA', test: 'University test or GAT', note: 'Management pivot after any degree, usually with work experience' },
+  { degree: 'LLM', test: 'University test / GAT', note: 'For LLB graduates moving into specialised law or academia' },
+];
+
+/** Free certificate providers named in the scope. */
+const FREE_CERTIFICATIONS = [
+  { provider: 'DigiSkills.pk', title: 'Freelancing, digital marketing, graphic design', url: 'https://digiskills.pk' },
+  { provider: 'Google Career Certificates', title: 'Data Analytics, IT Support, UX, Project Management', url: 'https://grow.google/certificates/' },
+  { provider: 'Coursera', title: 'Audit a course in your field for free', url: 'https://www.coursera.org' },
+];
 import { ENTRY_TESTS_DATA }                    from './src/data/entryTestsData.js';
 import { TEVTA_COURSES, FREE_IT_COURSES }      from './src/data/tevtaAndItData.js';
 import { TRANSNATIONAL_PATHWAYS }              from './src/data/transnationalData.js';
 import { COURSES_DATA, JOBS_INTERNSHIPS_DATA } from './src/data/mockFullAppData.js';
-import { personalRiasecQuestions } from './src/data/quizPersonalize.js';
 import { CAREERS_EXPANDED } from './src/data/realData/careers.js';
+import { createRiasecRouter } from './src/routes/riasec.routes.js';
+import { ensureClassScopeSchema } from './src/services/classScope.js';
+import { ensurePlacementQuestions } from './src/data/mockTests.js';
+import { ensureEntryTestBank } from './src/data/entryTestBank.js';
+import { officialCourseUrl, officialJobUrl, officialScholarshipUrl, officialUniversityUrl } from './src/data/officialLinks.js';
 import { CAREER_KNOWLEDGE_BASE } from './src/data/careerKnowledgeBase.js';
 import { COURSES_REAL } from './src/data/realData/courses.js';
 import { SCHOLARSHIPS_ADDITIONAL } from './src/data/realData/scholarships.js';
@@ -92,7 +111,9 @@ ensureSchemaBootstrap();
 ensureSampleData().catch((err) => console.warn('[BOOTSTRAP] Sample data note:', err?.message?.slice(0, 200)));
 ensureCareerAiSchema().catch((err) => console.warn('[BOOTSTRAP] Career AI schema note:', err?.message?.slice(0, 200)));
 ensureManualPaymentsSchema().catch((err) => console.warn('[BOOTSTRAP] Payments schema note:', err?.message?.slice(0, 200)));
-ensureAlertsSchema().then(() => startAlertScheduler()).catch((err) => console.warn('[BOOTSTRAP] Alerts schema note:', err?.message?.slice(0, 200)));
+ensurePlacementQuestions().catch((err) => console.warn('[BOOTSTRAP] Starting-test questions note:', err?.message?.slice(0, 200)));
+ensureEntryTestBank().catch((err) => console.warn('[BOOTSTRAP] Entry-test bank note:', err?.message?.slice(0, 200)));
+ensureAlertsSchema().then(() => startAlertScheduler()).then(() => ensureClassScopeSchema()).catch((err) => console.warn('[BOOTSTRAP] Alerts schema note:', err?.message?.slice(0, 200)));
 ensureMentorshipSchema().then(() => ensureMockInterviewSchema()).catch((err) => console.warn('[BOOTSTRAP] Mock interview schema note:', err?.message?.slice(0, 200)));
 ensureMentorshipSchema().catch((err) => console.warn('[BOOTSTRAP] Mentorship schema note:', err?.message?.slice(0, 200)));
 ensureEducationSchema().catch((err) => console.warn('[BOOTSTRAP] Education schema note:', err?.message?.slice(0, 200)));
@@ -673,7 +694,8 @@ async function personalizedCareerMatches(input: any) {
       id: career.id || `career-${index + 1}`,
       aggregateScore,
       matchScore: score,
-      fitCategory: score >= 76 ? 'Strong Match' : score >= 58 ? 'Possible Match' : 'Explore with a plan',
+      // A career the student's stream does not qualify for is never shown as a match.
+      fitCategory: !streamFit ? 'Reach' : score >= 76 ? 'Strong Match' : score >= 58 ? 'Possible Match' : 'Reach',
       entryTests: entryTestsForCareer(career),
       topUniversities: likelyUniversities.length ? likelyUniversities : fallbackUnis,
       historicalCutoff: historicalCutoffLine(career, cutoffs, universities),
@@ -927,6 +949,7 @@ app.get('/api/universities', optionalAuth(), async (req, res) => {
              u.admissions_url AS "admissionsUrl", u.programs, u.last_verified_at AS "lastVerifiedAt",
              u.verification_status AS "verificationStatus",
              u.merit_cutoff_pct AS "lastMeritCutoffPct", u.has_hostel AS "hasHostel", u.description, u.is_sample AS "isSample",
+             u.verified_year AS "verifiedYear",
              ds.name AS "sourceName", ds.source_type AS "sourceType", ds.base_url AS "sourceUrl", ds.is_official AS "isOfficial"
       FROM universities u
       LEFT JOIN data_sources ds ON u.source_id = ds.id
@@ -944,7 +967,7 @@ app.get('/api/universities', optionalAuth(), async (req, res) => {
     const data = rows.length > 0 ? rows.map((university: any) => ({
       ...university,
       programs: asStringList(university.programs),
-      websiteUrl: university.admissionsUrl || university.officialWebsite || null,
+      websiteUrl: university.admissionsUrl || officialUniversityUrl(university),
       annualFeePkr: Number(university.annualFeePkr) || 0,
       lastMeritCutoffPct: Number(university.lastMeritCutoffPct) || 0,
     })) : UNIVERSITIES_DATA;
@@ -965,6 +988,7 @@ app.get('/api/scholarships', optionalAuth(), async (req, res) => {
              s.last_verified_at AS "lastVerifiedAt", s.freshness_status AS "freshnessStatus",
              s.verification_status AS "verificationStatus",
              s.min_academic_pct AS "minAcademicPct", s.deadline_note AS "deadlineNote", s.is_sample AS "isSample", s.education_levels AS "educationLevels",
+             s.fields_of_study AS "fieldsOfStudy", s.eligibility, s.verified_year AS "verifiedYear",
              ds.name AS "sourceName", ds.source_type AS "sourceType", ds.base_url AS "sourceUrl", ds.is_official AS "isOfficial"
       FROM scholarships s
       LEFT JOIN data_sources ds ON s.source_id = ds.id
@@ -982,7 +1006,7 @@ app.get('/api/scholarships', optionalAuth(), async (req, res) => {
       awardAmountPkr: scholarship.awardAmountPkr || scholarship.amountPkr || 'Award not listed',
       maxFamilyIncomePkr: Number(scholarship.maxFamilyIncomePkr) || 0,
       minAcademicPct: Number(scholarship.minAcademicPct) || 0,
-      applicationUrl: scholarship.applicationUrl || scholarship.officialUrl || null,
+      applicationUrl: officialScholarshipUrl({ ...scholarship, name: scholarship.title }),
     }));
     const data = mergeUnique(databaseRecords, CURATED_SCHOLARSHIPS, (item) => item.name || item.title);
     res.json({ count: data.length, data });
@@ -991,10 +1015,11 @@ app.get('/api/scholarships', optionalAuth(), async (req, res) => {
   }
 });
 
-app.get('/api/careers', async (req, res) => {
+app.get('/api/careers', optionalAuth(), async (req, res) => {
   try {
     await ensureCareerAiSchema();
-    const level = String(req.query.level || '');
+    // ?level=… wins; otherwise a signed-in student sees careers for their class.
+    const level = (await requestLevel(req)) || '';
     const { rows } = await pool.query(`SELECT * FROM careers ORDER BY title ASC LIMIT 500`);
     const data = rows.map(careerToApi).filter((c) => !level || !c.educationLevels.length || c.educationLevels.includes(level));
     res.json({ count: data.length, data });
@@ -1005,16 +1030,27 @@ app.get('/api/careers', async (req, res) => {
 });
 
 app.get('/api/entry-tests', (_req, res) => res.json({ count: ENTRY_TESTS_DATA.length, data: ENTRY_TESTS_DATA }));
-app.get('/api/riasec/questions', optionalAuth(), (req, res) => {
-  const attempt = Math.max(0, parseInt(String(req.query.attempt || '0'), 10) || 0);
-  const questions = personalRiasecQuestions(req.user?.id, attempt);
+
+// University Student module: degree → jobs, salary bands, hiring sectors and postgraduate routes.
+// Same data the website's Degree to Career page uses, so the mobile app can show it too.
+app.get('/api/degree-outcomes', (_req, res) => {
+  const data = CAREERS_DATA.filter((c: any) => CAREER_EMPLOYABILITY[c.id]).map((c: any) => ({
+    id: c.id, title: c.title, titleUr: c.titleUr, category: c.category, streamRequired: c.streamRequired,
+    jobTitles: c.jobTitles || [], demandLevel: c.demandLevel, avgSalaryPkr: c.avgSalaryPkr,
+    ...CAREER_EMPLOYABILITY[c.id],
+  }));
   res.json({
-    count: questions.length,
-    personalized: true,
-    attempt,
-    data: questions.map((question) => ({ id: question.id, category: question.category, textEn: question.textEn, textUr: question.textUr })),
+    count: data.length,
+    data,
+    postgraduateOptions: GENERAL_POSTGRAD_OPTIONS,
+    certifications: FREE_CERTIFICATIONS,
   });
 });
+app.use('/api/riasec', createRiasecRouter({
+  generate: generateGeminiContent,
+  geminiEnabled,
+  aiLimiter,
+}));
 app.get('/api/tevta-it', (_req, res) => res.json({ tevta: TEVTA_COURSES, freeIt: FREE_IT_COURSES }));
 app.get('/api/transnational', (_req, res) => res.json({ data: TRANSNATIONAL_PATHWAYS }));
 
@@ -1061,6 +1097,8 @@ app.get('/api/jobs', optionalAuth(), async (req, res) => {
     const { rows } = await pool.query(queryText, params);
     const data = rows.length > 0 ? rows.map((j: any) => ({
       ...j,
+      applyUrl: officialJobUrl(j),
+      officialUrl: officialJobUrl(j),
       stipendSalary: j.salaryMin
         ? `PKR ${Number(j.salaryMin).toLocaleString()}${j.salaryMax ? ' - ' + Number(j.salaryMax).toLocaleString() : ''} / mo`
         : 'Competitive market salary',
@@ -1094,7 +1132,7 @@ app.get('/api/courses', optionalAuth(), async (req, res) => {
       category: course.category || course.format || 'Career Skills',
       skills: asStringList(course.skillsCovered),
       price: course.pricePkr ? `PKR ${Number(course.pricePkr).toLocaleString()}` : 'FREE',
-      officialUrl: course.officialUrl || course.enrollUrl,
+      officialUrl: officialCourseUrl(course),
     }));
     const data = mergeUnique(databaseRecords, CURATED_COURSES, (item) => item.title);
     res.json({ count: data.length, data });
@@ -1239,6 +1277,23 @@ const BOARD_THRESHOLDS: Record<string, {
   'BISE Gujranwala': {
     totalMarks: 1100, comfortLine: 50, strongLine: 70, medicalStreamMin: 70, engineeringStreamMin: 65, icsMin: 60,
     note: 'BISE Gujranwala follows the Punjab 1100-mark pattern used for FSc stream planning.',
+  },
+  // The other Punjab boards named in the scope share Lahore's 1100-mark scheme.
+  'BISE Rawalpindi': {
+    totalMarks: 1100, comfortLine: 50, strongLine: 70, medicalStreamMin: 70, engineeringStreamMin: 65, icsMin: 60,
+    note: 'BISE Rawalpindi follows the Punjab 1100-mark pattern used for FSc stream planning.',
+  },
+  'BISE Faisalabad': {
+    totalMarks: 1100, comfortLine: 50, strongLine: 70, medicalStreamMin: 70, engineeringStreamMin: 65, icsMin: 60,
+    note: 'BISE Faisalabad follows the Punjab 1100-mark pattern used for FSc stream planning.',
+  },
+  'BISE Multan': {
+    totalMarks: 1100, comfortLine: 50, strongLine: 70, medicalStreamMin: 70, engineeringStreamMin: 65, icsMin: 60,
+    note: 'BISE Multan follows the Punjab 1100-mark pattern used for FSc stream planning.',
+  },
+  'BISE Sahiwal': {
+    totalMarks: 1100, comfortLine: 50, strongLine: 70, medicalStreamMin: 70, engineeringStreamMin: 65, icsMin: 60,
+    note: 'BISE Sahiwal follows the Punjab 1100-mark pattern used for FSc stream planning.',
   },
   'BSEK Karachi': {
     totalMarks: 850, comfortLine: 50, strongLine: 65, medicalStreamMin: 65, engineeringStreamMin: 60, icsMin: 55,
@@ -1417,7 +1472,8 @@ app.post('/api/scholarships/match', async (req, res) => {
     await ensureSampleSchema();
     const { rows } = await pool.query(`SELECT id, name AS title, provider, description, province, category, coverage AS "awardAmountPkr",
         max_family_income AS "maxFamilyIncomePkr", min_academic_pct AS "minAcademicPct", deadline, deadline_note AS "deadlineNote",
-        application_url AS "applicationUrl", education_levels, is_sample AS "isSample" FROM scholarships ORDER BY name`);
+        application_url AS "applicationUrl", education_levels, is_sample AS "isSample",
+        fields_of_study AS "fieldsOfStudy", eligibility, verified_year AS "verifiedYear", verification_status AS "verificationStatus" FROM scholarships ORDER BY name`);
     if (rows.length) pool_ = rows.map((r: any) => ({ ...r, degree_levels: r.education_levels || [] }));
   } catch { /* fall back to the built-in list */ }
   const income = Math.max(0, Number(profile.familyMonthlyIncomePkr) || 0);
@@ -1546,7 +1602,7 @@ app.post('/api/translate', translateLimiter, async (req, res) => {
 // `userRouter` authenticates every request it receives. Limit its mount to
 // its actual resource prefixes so unknown public API URLs reach the JSON 404
 // handler instead of incorrectly returning an authentication error.
-const USER_ROUTE_PREFIX = /^\/(?:profile|bookmarks|applications|quiz-results)(?:\/|$)/;
+const USER_ROUTE_PREFIX = /^\/(?:profile|bookmarks|applications|quiz-results|class-history|support-tickets)(?:\/|$)/;
 app.use('/api', (req, res, next) => {
   if (USER_ROUTE_PREFIX.test(req.path)) return userRouter(req, res, next);
   return next();
@@ -1845,7 +1901,7 @@ app.use((err: any, _req: any, res: any, _next: any) => {
   });
 });
 
-const PORT_FILE = path.resolve(process.cwd(), '..', '.nexstep-port');
+const PORT_FILE = path.resolve(process.cwd(), '..', '..', '.nexstep-port');
 
 function listenOnFreePort(startPort: number, attemptsLeft = 20) {
   const server = app.listen(startPort, '0.0.0.0', () => {

@@ -25,7 +25,7 @@ const UNIVERSITY_SITES: [RegExp, string][] = [
   [/air university/i, 'https://au.edu.pk'],
   [/bahria/i, 'https://www.bahria.edu.pk'],
   [/riphah/i, 'https://www.riphah.edu.pk'],
-  [/szabist/i, 'https://www.szabist.edu.pk'],
+  [/szabist/i, 'https://szabist.edu.pk'],
   [/itu\b|information technology university/i, 'https://itu.edu.pk'],
   [/qau|quaidi?[- ]?azam/i, 'https://qau.edu.pk'],
   [/numl/i, 'https://www.numl.edu.pk'],
@@ -56,7 +56,7 @@ const SCHOLARSHIP_SITES: [RegExp, string][] = [
   [/ehsaas/i, 'https://ehsaas.hec.gov.pk'],
   [/peef/i, 'https://www.peef.org.pk'],
   [/beef/i, 'https://www.beef.org.pk'],
-  [/hec.*need|need[- ]based/i, 'https://www.hec.gov.pk/english/scholarshipsgrants/need'],
+  [/hec.*need|need[- ]based/i, 'https://www.hec.gov.pk/english/scholarshipsgrants/NBS/Pages/default.aspx'],
   [/hec.*overseas|ussrp|irsip/i, 'https://www.hec.gov.pk/english/scholarshipsgrants/Pages/default.aspx'],
   [/\bhec\b/i, 'https://www.hec.gov.pk/english/scholarshipsgrants/Pages/default.aspx'],
   [/digiskills/i, 'https://digiskills.pk'],
@@ -71,6 +71,55 @@ const SCHOLARSHIP_SITES: [RegExp, string][] = [
   [/\bkp\b|khyber/i, 'https://hed.kp.gov.pk'],
   [/punjab educational/i, 'https://www.peef.org.pk'],
   [/google.*cert/i, 'https://grow.google/certificates/'],
+];
+
+/** Careers pages of employers that appear in job / internship listings. */
+const EMPLOYER_SITES: [RegExp, string][] = [
+  [/systems l(imi)?td|systems limited/i, 'https://www.systemsltd.com/careers'],
+  [/netsol/i, 'https://www.netsoltech.com/careers'],
+  [/10\s?pearls/i, 'https://10pearls.com/careers/'],
+  [/arbisoft/i, 'https://arbisoft.com/careers'],
+  [/afiniti/i, 'https://www.afiniti.com/careers'],
+  [/folio3/i, 'https://www.folio3.com/careers/'],
+  [/techlogix/i, 'https://www.techlogix.com/careers/'],
+  [/venturedive/i, 'https://www.venturedive.com/careers/'],
+  [/contour software/i, 'https://www.contour-software.com/careers/'],
+  [/\bi2c\b/i, 'https://www.i2cinc.com/careers/'],
+  [/\bjazz\b/i, 'https://jazz.com.pk/careers'],
+  [/engro/i, 'https://engrocorp.jobs.hr.cloud.sap/'],
+  [/unilever/i, 'https://careers.unilever.com/'],
+  [/nestl[eé]/i, 'https://www.nestle.pk/jobs'],
+  [/procter|p&g/i, 'https://www.pgcareers.com/'],
+  [/k-?electric/i, 'https://www.ke.com.pk/careers/'],
+  [/\bhbl\b|habib bank/i, 'https://www.hbl.com/careers'],
+  [/meezan/i, 'https://www.meezanbank.com/careers/'],
+  [/careem/i, 'https://www.careem.com/en-AE/careers/'],
+  [/aga khan university|\baku\b/i, 'https://www.aku.edu/careers/'],
+  [/state bank of pakistan|\bsbp\b/i, 'https://www.sbp.org.pk/careers/'],
+  [/national job portal|\bnjp\b/i, 'https://njp.gov.pk'],
+  [/pmyp|prime minister.*youth/i, 'https://pmyp.gov.pk'],
+  [/navttc/i, 'https://navttc.gov.pk'],
+  [/ignite/i, 'https://ignite.org.pk'],
+];
+
+/** Course and training providers. */
+const COURSE_SITES: [RegExp, string][] = [
+  [/digiskills/i, 'https://digiskills.pk'],
+  [/google/i, 'https://grow.google/certificates/'],
+  [/coursera/i, 'https://www.coursera.org'],
+  [/edx|harvard/i, 'https://www.edx.org'],
+  [/freecodecamp/i, 'https://www.freecodecamp.org/learn'],
+  [/khan academy/i, 'https://www.khanacademy.org'],
+  [/piaic/i, 'https://www.piaic.org'],
+  [/microsoft/i, 'https://learn.microsoft.com/en-us/training/'],
+  [/aws|amazon/i, 'https://aws.amazon.com/training/'],
+  [/cisco|netacad/i, 'https://www.netacad.com'],
+  [/ibm/i, 'https://skillsbuild.org'],
+  [/kaggle/i, 'https://www.kaggle.com/learn'],
+  [/navttc|hunarmand/i, 'https://navttc.gov.pk'],
+  [/tevta/i, 'https://www.tevta.gop.pk'],
+  [/psdf/i, 'https://www.psdf.org.pk'],
+  [/virtual university|\bvu\b/i, 'https://ocw.vu.edu.pk'],
 ];
 
 const HEC_UNIS = 'https://www.hec.gov.pk/english/universities/pages/recognised.aspx';
@@ -96,6 +145,27 @@ export function officialUniversityUrl(row: Record<string, any> = {}): string {
 export function officialScholarshipUrl(row: Record<string, any> = {}): string {
   return firstUrl(row.applicationUrl, row.application_url, row.officialUrl, row.official_url, row.link)
     || matchSite(`${row.name || row.title || ''} ${row.provider || ''}`, SCHOLARSHIP_SITES, HEC_SCHOLARSHIPS);
+}
+
+/**
+ * Where "Apply" should take the student: the listing's own link, else the
+ * employer's careers page, else a live search for this exact role.
+ */
+export function officialJobUrl(row: Record<string, any> = {}): string {
+  const own = firstUrl(row.applyUrl, row.application_url, row.applicationUrl, row.applyLink, row.official_url, row.officialUrl, row.source_record_url);
+  if (own) return own;
+  const company = String(row.company || '').replace(/\(sample\)/i, '').trim();
+  const employer = EMPLOYER_SITES.find(([re]) => re.test(company));
+  if (employer) return employer[1];
+  const site = firstUrl(row.company_website, row.companyWebsite);
+  if (site) return site;
+  const keywords = encodeURIComponent(`${row.title || ''} ${company}`.trim());
+  return `https://www.linkedin.com/jobs/search/?keywords=${keywords}&location=Pakistan`;
+}
+
+export function officialCourseUrl(row: Record<string, any> = {}): string {
+  return firstUrl(row.enrollUrl, row.enrollment_url, row.officialUrl, row.official_url, row.url)
+    || matchSite(`${row.provider || ''} ${row.title || ''}`, COURSE_SITES, 'https://digiskills.pk');
 }
 
 export function toUniversityDto(u: Record<string, any>) {
