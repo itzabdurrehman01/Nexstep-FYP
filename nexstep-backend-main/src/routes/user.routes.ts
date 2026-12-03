@@ -24,9 +24,10 @@
 import { Router, Request, Response } from 'express';
 import { pool, query, queryOne } from './db.js';
 import { clerkClient } from '@clerk/express';
-import { nameProblem, cleanPersonName } from '../utils/accountValidation.js';
+import { nameProblem, cleanPersonName, phoneProblem, percentProblem, amountProblem } from '../utils/accountValidation.js';
 import { requireAuth, invalidateUserCache } from './auth.middleware.js';
 import { loadEducation } from './education.routes.js';
+import { classClause, classHistory, currentLevel, ensureClassScopeSchema, requestClass } from '../services/classScope.js';
 import { emailDeliveryReady } from '../services/notify.service.js';
 
 const router = Router();
@@ -112,8 +113,12 @@ async function replaceSkills(userId: string, skills: unknown[]): Promise<Profile
   const client = await pool.connect();
 
   try {
+    await ensureClassScopeSchema();
+    // Only the current class's skill list is replaced; earlier classes stay as history.
+    const params: any[] = [userId];
+    const scope = classClause(params, (await currentLevel(userId)) ?? undefined);
     await client.query('BEGIN');
-    await client.query('DELETE FROM user_skills WHERE user_id = $1', [userId]);
+    await client.query(`DELETE FROM user_skills WHERE user_id = $1${scope}`, params);
     for (const skill of values) {
       await client.query(
         'INSERT INTO user_skills (user_id, name, level, category) VALUES ($1, $2, $3, $4)',
@@ -143,10 +148,11 @@ export async function loadProfilePayload(uid: string) {
   }
   if (!profile) return null;
 
-  const [skills, education] = await Promise.all([
-    query<any>('SELECT name, level, category FROM user_skills WHERE user_id = $1 ORDER BY created_at', [uid]),
-    loadEducation(uid).catch(() => null),
-  ]);
+  const education = await loadEducation(uid).catch(() => null);
+  await ensureClassScopeSchema().catch(() => {});
+  const skillParams: any[] = [uid];
+  const skillScope = classClause(skillParams, education?.level ?? undefined);
+  const skills = await query<any>(`SELECT name, level, category FROM user_skills WHERE user_id = $1${skillScope} ORDER BY created_at`, skillParams);
 
   return {
     name:                    `${profile.first_name} ${profile.last_name}`.trim(),
@@ -212,6 +218,18 @@ router.put('/profile', async (req: Request, res: Response) => {
       const y = Number(v);
       return Number.isInteger(y) && y >= 1990 && y <= 2100 ? y : null;
     };
+
+    // Check every field before writing anything, so a bad value never leaves a half-saved profile.
+    const problem =
+      ('phone' in b ? phoneProblem(b.phone) : null)
+      || percentProblem(b.marks?.matricPct ?? b.matricPct ?? b.matric_pct, 'Matric percentage')
+      || percentProblem(b.marks?.fscPct ?? b.fscPct ?? b.fsc_pct, 'FSc percentage')
+      || percentProblem(b.marks?.entryTestScore ?? b.entryTestScore ?? b.entry_test_score, 'Entry test score')
+      || amountProblem(b.familyMonthlyIncomePkr ?? b.family_monthly_income_pkr ?? b.monthlyIncomePkr, 'Family monthly income', 10_000_000)
+      || amountProblem(b.budgetAnnualPkr ?? b.budget_annual_pkr, 'Annual budget')
+      || (typeof b.firstName === 'string' && b.firstName.trim() ? nameProblem(cleanPersonName(b.firstName), 'First name') : null)
+      || (typeof b.lastName === 'string' && b.lastName.trim() ? nameProblem(cleanPersonName(b.lastName), 'Last name') : null);
+    if (problem) return res.status(400).json({ error: problem, code: 'PROFILE_INVALID' });
 
     const sets: string[] = [];
     const vals: any[] = [uid];
@@ -307,7 +325,7 @@ router.put('/profile', async (req: Request, res: Response) => {
     }
 
     if ('phone' in b) {
-      await query('UPDATE users SET phone = $2, updated_at = NOW() WHERE id = $1', [uid, str(b.phone, 50)]);
+      await query('UPDATE users SET phone = $2, updated_at = NOW() WHERE id = $1', [uid, str(String(b.phone ?? '').replace(/\s+/g, ' ').trim(), 50)]);
     }
 
     let first: string | null = null;
@@ -357,9 +375,12 @@ router.put('/profile', async (req: Request, res: Response) => {
 
 router.get('/profile/skills', async (req: Request, res: Response) => {
   try {
+    await ensureClassScopeSchema();
+    const params: any[] = [req.user!.id];
+    const scope = classClause(params, await requestClass(req));
     const data = await query<ProfileSkill>(
-      'SELECT name, level, category FROM user_skills WHERE user_id = $1 ORDER BY created_at',
-      [req.user!.id]
+      `SELECT name, level, category FROM user_skills WHERE user_id = $1${scope} ORDER BY created_at`,
+      params
     );
     res.json({ count: data.length, data });
   } catch (err: any) {
@@ -380,15 +401,71 @@ router.put('/profile/skills', async (req: Request, res: Response) => {
   }
 });
 
+// ── CLASS HISTORY ─────────────────────────────────────────────────────────────
+// Which classes have saved work, so the client can offer "Previous classes".
+router.get('/class-history', async (req: Request, res: Response) => {
+  try {
+    res.json({ data: await classHistory(req.user!.id) });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Failed to load class history.' });
+  }
+});
+
+// ── SUPPORT TICKETS ───────────────────────────────────────────────────────────
+// Help Center requests are stored so the team can answer them from the database.
+let supportTableReady: Promise<unknown> | null = null;
+function ensureSupportTable() {
+  if (!supportTableReady) {
+    supportTableReady = pool.query(`
+      CREATE TABLE IF NOT EXISTS support_tickets (
+        id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        user_id     UUID REFERENCES users(id) ON DELETE SET NULL,
+        email       VARCHAR(254),
+        category    VARCHAR(40) NOT NULL DEFAULT 'general',
+        message     TEXT NOT NULL,
+        status      VARCHAR(20) NOT NULL DEFAULT 'open',
+        created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )`).catch((err) => { supportTableReady = null; throw err; });
+  }
+  return supportTableReady;
+}
+
+router.post('/support-tickets', async (req: Request, res: Response) => {
+  try {
+    const message = String(req.body?.message ?? '').trim();
+    if (message.length < 10) return res.status(400).json({ error: 'Describe the problem in at least 10 characters.' });
+    if (message.length > 2000) return res.status(400).json({ error: 'Keep the message under 2000 characters.' });
+    const category = ['bug', 'account', 'content', 'feedback', 'general'].includes(String(req.body?.category))
+      ? String(req.body.category) : 'general';
+    await ensureSupportTable();
+    const user = await queryOne<any>('SELECT email FROM users WHERE id = $1', [req.user!.id]);
+    const row = await queryOne<any>(
+      'INSERT INTO support_tickets (user_id, email, category, message) VALUES ($1, $2, $3, $4) RETURNING id, created_at',
+      [req.user!.id, user?.email ?? null, category, message],
+    );
+    res.status(201).json({ data: { id: row.id, createdAt: row.created_at, email: user?.email ?? null } });
+  } catch {
+    res.status(500).json({ error: 'Could not send your request. Please try again.' });
+  }
+});
+
 // ── BOOKMARKS ─────────────────────────────────────────────────────────────────
+/** Bookmarks for the class being viewed (?class=…), newest first. */
+async function listBookmarks(req: Request) {
+  await ensureClassScopeSchema();
+  const params: any[] = [req.user!.id];
+  const scope = classClause(params, await requestClass(req));
+  const rows = await query<any>(
+    `SELECT item_id AS id, type, title, metadata, education_level AS "classLevel", created_at
+     FROM bookmarks WHERE user_id = $1${scope} ORDER BY created_at DESC`,
+    params
+  );
+  return rows.map(r => ({ id: r.id, type: r.type, title: r.title, classLevel: r.classLevel, ...r.metadata }));
+}
+
 router.get('/bookmarks', async (req: Request, res: Response) => {
   try {
-    const rows = await query<any>(
-      `SELECT item_id AS id, type, title, metadata, created_at
-       FROM bookmarks WHERE user_id = $1 ORDER BY created_at DESC`,
-      [req.user!.id]
-    );
-    const data = rows.map(r => ({ id: r.id, type: r.type, title: r.title, ...r.metadata }));
+    const data = await listBookmarks(req);
     res.json({ count: data.length, data });
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to load bookmarks.' });
@@ -401,17 +478,14 @@ router.post('/bookmarks', async (req: Request, res: Response) => {
     if (!id || !type || !title)
       return res.status(400).json({ error: 'id, type, and title are required.' });
 
+    await ensureClassScopeSchema();
     await query(
       `INSERT INTO bookmarks (user_id, item_id, type, title, metadata)
-       VALUES ($1,$2,$3,$4,$5) ON CONFLICT (user_id, item_id) DO NOTHING`,
+       VALUES ($1,$2,$3,$4,$5) ON CONFLICT (user_id, item_id, (COALESCE(education_level, ''))) DO NOTHING`,
       [req.user!.id, id, type, title, JSON.stringify(rest)]
     );
 
-    const rows = await query<any>(
-      'SELECT item_id AS id, type, title, metadata FROM bookmarks WHERE user_id=$1 ORDER BY created_at DESC',
-      [req.user!.id]
-    );
-    const data = rows.map(r => ({ id: r.id, type: r.type, title: r.title, ...r.metadata }));
+    const data = await listBookmarks(req);
     res.json({ success: true, count: data.length, data });
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to save bookmark.' });
@@ -420,15 +494,11 @@ router.post('/bookmarks', async (req: Request, res: Response) => {
 
 router.delete('/bookmarks/:itemId', async (req: Request, res: Response) => {
   try {
-    await query(
-      'DELETE FROM bookmarks WHERE user_id=$1 AND item_id=$2',
-      [req.user!.id, req.params.itemId]
-    );
-    const rows = await query<any>(
-      'SELECT item_id AS id, type, title, metadata FROM bookmarks WHERE user_id=$1 ORDER BY created_at DESC',
-      [req.user!.id]
-    );
-    const data = rows.map(r => ({ id: r.id, type: r.type, title: r.title, ...r.metadata }));
+    await ensureClassScopeSchema();
+    const params: any[] = [req.user!.id, req.params.itemId];
+    const scope = classClause(params, await requestClass(req));
+    await query(`DELETE FROM bookmarks WHERE user_id=$1 AND item_id=$2${scope}`, params);
+    const data = await listBookmarks(req);
     res.json({ success: true, count: data.length, data });
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to remove bookmark.' });
@@ -438,11 +508,15 @@ router.delete('/bookmarks/:itemId', async (req: Request, res: Response) => {
 // ── APPLICATIONS ──────────────────────────────────────────────────────────────
 router.get('/applications', async (req: Request, res: Response) => {
   try {
+    await ensureClassScopeSchema();
+    const params: any[] = [req.user!.id];
+    const scope = classClause(params, await requestClass(req));
     const rows = await query<any>(
       `SELECT id, type, title, target_name AS "targetName", status,
-              to_char(applied_date,'YYYY-MM-DD') AS "appliedDate", official_url AS "officialUrl", notes
-       FROM applications WHERE user_id=$1 ORDER BY created_at DESC`,
-      [req.user!.id]
+              to_char(applied_date,'YYYY-MM-DD') AS "appliedDate", official_url AS "officialUrl", notes,
+              education_level AS "classLevel"
+       FROM applications WHERE user_id=$1${scope} ORDER BY created_at DESC`,
+      params
     );
     res.json({ count: rows.length, data: rows });
   } catch (err: any) {
@@ -489,13 +563,16 @@ router.put('/applications/:id', async (req: Request, res: Response) => {
 // ── QUIZ RESULTS ──────────────────────────────────────────────────────────────
 router.get('/quiz-results', async (req: Request, res: Response) => {
   try {
+    await ensureClassScopeSchema();
+    const params: any[] = [req.user!.id];
+    const scope = classClause(params, await requestClass(req));
     const rows = await query<any>(
       `SELECT id, code, top_trait AS "topTrait",
               stream_recommendation AS "streamRecommendation",
-              full_scores AS "fullScores",
+              full_scores AS "fullScores", education_level AS "classLevel",
               to_char(created_at,'YYYY-MM-DD') AS date
-       FROM quiz_results WHERE user_id=$1 ORDER BY created_at DESC`,
-      [req.user!.id]
+       FROM quiz_results WHERE user_id=$1${scope} ORDER BY created_at DESC`,
+      params
     );
     res.json({ data: rows });
   } catch (err: any) {

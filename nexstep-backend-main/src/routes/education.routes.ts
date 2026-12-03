@@ -27,6 +27,7 @@
 import { Router, Request, Response } from 'express';
 import { pool, query, queryOne } from './db.js';
 import { requireAuth } from './auth.middleware.js';
+import { percentProblem } from '../utils/accountValidation.js';
 
 // ── Levels ───────────────────────────────────────────────────────────────────
 export const EDUCATION_LEVELS = ['class8', 'class9', 'class10', 'class11', 'class12', 'dae', 'university'] as const;
@@ -278,6 +279,10 @@ educationRouter.put('/', async (req, res) => {
     }
 
     const marks = req.body?.marks || {};
+    for (const [value, label] of [[marks.matricPct ?? req.body?.matricPct, 'Matric percentage'], [marks.fscPct ?? req.body?.fscPct, 'FSc percentage'], [marks.entryTestScore ?? req.body?.entryTestScore, 'Entry test score']] as const) {
+      const problem = percentProblem(value, label);
+      if (problem) return res.status(400).json({ error: problem, code: 'MARKS_INVALID' });
+    }
     const pct = (v: unknown) => {
       const n = Number(v);
       return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
