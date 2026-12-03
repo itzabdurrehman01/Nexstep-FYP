@@ -6,7 +6,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import {
   View, Text, FlatList, StyleSheet, TouchableOpacity,
   ActivityIndicator, RefreshControl,
-  TextInput, Alert, Modal, ScrollView,
+  TextInput, Alert, Modal, ScrollView, Linking,
 } from 'react-native';
 import { fetchJobs } from '../../api/careers';
 import { addBookmark, createApplication, fetchApplications, fetchBookmarks, removeBookmark } from '../../api/features';
@@ -19,7 +19,10 @@ interface Job {
   id: string; title: string; company: string; location?: string;
   type?: string; salaryRange?: string; skills?: string[];
   description?: string; postedDate?: string; deadline?: string;
+  applyUrl?: string; officialUrl?: string;
 }
+
+const jobUrl = (job: Job) => job.applyUrl || job.officialUrl || 'https://njp.gov.pk';
 
 export function JobsScreen() {
   const { dark, colors: c } = useTheme();
@@ -63,12 +66,13 @@ export function JobsScreen() {
         title: job.title,
         targetId: job.id,
         targetName: job.company,
-        officialUrl: (job as any).officialUrl || (job as any).applyUrl,
+        officialUrl: jobUrl(job),
         notes: `Applied via mobile app for ${job.type ?? 'Full-time'} position.`,
       });
       setApplied((s) => new Set([...s, job.id, job.title]));
       setSelected(null);
-      Alert.alert('Application Submitted', `Your application for ${job.title} at ${job.company} has been recorded.`);
+      // The actual application happens on the employer's site.
+      Linking.openURL(jobUrl(job)).catch(() => Alert.alert('Could not open link', jobUrl(job)));
     } catch (err: any) {
       const msg = err?.response?.data?.error ?? 'Could not submit application. Please try again.';
       Alert.alert('Error', msg);
@@ -207,7 +211,8 @@ export function JobsScreen() {
               )}
               {selected.deadline && <Text style={[styles.deadlineText, { color: Colors.danger }]}>⏰ Deadline: {selected.deadline}</Text>}
 
-              <Button label={applied.has(selected.id) || applied.has(selected.title) ? 'Already applied' : 'Apply Now'} onPress={() => applyForJob(selected)} loading={applying} disabled={applied.has(selected.id) || applied.has(selected.title)} style={{ marginTop: Spacing['2xl'] }} />
+              <Button label={applied.has(selected.id) || applied.has(selected.title) ? 'Already applied' : 'Apply on official site →'} onPress={() => applyForJob(selected)} loading={applying} disabled={applied.has(selected.id) || applied.has(selected.title)} style={{ marginTop: Spacing['2xl'] }} />
+              <Button label="Open official listing" onPress={() => Linking.openURL(jobUrl(selected))} variant="ghost" style={{ marginTop: Spacing.md }} />
               <Button label="Close" onPress={() => setSelected(null)} variant="ghost" style={{ marginTop: Spacing.md }} />
             </ScrollView>
           </View>

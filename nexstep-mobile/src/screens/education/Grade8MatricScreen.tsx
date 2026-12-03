@@ -18,6 +18,17 @@ interface Props {
   onNavigate?: (route: string) => void;
 }
 
+/** Same boards as the website; thresholds come from the server. */
+const BOARDS = [
+  { id: 'FBISE', label: 'FBISE Islamabad' }, { id: 'BISE Lahore', label: 'BISE Lahore' }, { id: 'BISE Gujranwala', label: 'BISE Gujranwala' },
+  { id: 'BISE Rawalpindi', label: 'BISE Rawalpindi' }, { id: 'BISE Faisalabad', label: 'BISE Faisalabad' }, { id: 'BISE Multan', label: 'BISE Multan' },
+  { id: 'BISE Sahiwal', label: 'BISE Sahiwal' }, { id: 'BSEK Karachi', label: 'BSEK Karachi (Sindh)' }, { id: 'BISE Peshawar', label: 'BISE Peshawar (KPK)' },
+  { id: 'BISE Quetta', label: 'BISE Quetta (Balochistan)' },
+];
+const MATRIC_SUBJECTS: [string, string][] = [
+  ['mathematics', 'Maths'], ['physics', 'Physics'], ['chemistry', 'Chemistry'], ['biology', 'Biology'], ['computer', 'Computer'], ['english', 'English'],
+];
+
 export function Grade8MatricScreen({ onNavigate }: Props) {
   const { dark, colors: c } = useTheme();
   const [activeSubTab, setActiveSubTab] = useState<'grade8' | 'matric'>('grade8');
@@ -31,42 +42,37 @@ export function Grade8MatricScreen({ onNavigate }: Props) {
   const [g8Loading, setG8Loading] = useState(false);
 
   // Matric BISE state
-  const [totalPct, setTotalPct] = useState('78');
-  const [mathPct, setMathPct] = useState('70');
-  const [sciencePct, setSciencePct] = useState('75');
-  const [biseBoard, setBiseBoard] = useState('FBISE Islamabad');
+  const [totalPct, setTotalPct] = useState('');
+  const [subjectMarks, setSubjectMarks] = useState<Record<string, string>>({});
+  const [biseBoard, setBiseBoard] = useState('FBISE');
+  const [riasec, setRiasec] = useState('');
   const [matricResult, setMatricResult] = useState<any>(null);
   const [matricLoading, setMatricLoading] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     fetchProfile().then((p) => {
-      if (!p?.marks?.matricPct) return;
-      setTotalPct(String(p.marks.matricPct));
-      setMathPct(String(Math.round(Number(p.marks.matricPct) * 0.75)));
-      setSciencePct(String(Math.round(Number(p.marks.matricPct) * 0.8)));
+      setRiasec(String(p?.topRiasecCluster || '').match(/[RIASEC]/i)?.[0] || '');
+      if (p?.marks?.matricPct) setTotalPct(String(p.marks.matricPct));
     }).catch(() => {});
   }, []);
 
   const handleEvaluateGrade8 = async () => {
     setG8Loading(true);
     try {
+      setError('');
       const { data } = await apiClient.post('/api/analyze-grade8', {
         mathMarks: g8Math,
         scienceMarks: g8Science,
         englishMarks: g8English,
-        computerMarks: g8Computer
+        computerMarks: g8Computer,
+        riasec,
       });
       setG8Result(data);
     } catch {
-      const avg = Math.round((Number(g8Math) + Number(g8Science) + Number(g8English) + Number(g8Computer)) / 4);
-      setG8Result({
-        averageScore: avg,
-        recommendations: [
-          { group: 'Science (Computer Group)', fitLevel: 'Strong Fit (92%)', reasons: 'High Computer Science and Math scores indicate natural aptitude for software and tech pathways.' },
-          { group: 'Science (Biology Group)', fitLevel: 'Good Fit (80%)', reasons: 'Solid Science performance provides eligibility for Pre-Medical.' },
-          { group: 'Commerce / Arts', fitLevel: 'Alternative (70%)', reasons: 'Option available if business or humanities interest develops.' },
-        ]
-      });
+      // No made-up results: the rules live on the server.
+      setG8Result(null);
+      setError('Could not analyse your marks right now. Check your connection and try again.');
     } finally {
       setG8Loading(false);
     }
@@ -75,41 +81,22 @@ export function Grade8MatricScreen({ onNavigate }: Props) {
   const handleAnalyzeMatric = async () => {
     setMatricLoading(true);
     try {
+      setError('');
+      // Same request as the website: subject-wise marks, board and quiz result.
+      const subjects = Object.fromEntries(MATRIC_SUBJECTS.map(([key]) => [key, Number(subjectMarks[key]) || 0]));
       const { data } = await apiClient.post('/api/analyze-matric', {
         totalPercentage: totalPct,
-        mathMarks: mathPct,
-        scienceMarks: sciencePct,
-        biseBoard
+        mathMarks: subjects.mathematics,
+        scienceMarks: subjects.biology,
+        englishMarks: subjects.english,
+        biseBoard,
+        subjects,
+        riasec,
       });
-      setMatricResult({
-        pct: Number(totalPct),
-        board: biseBoard,
-        recommendedStreams: (data.streams || []).map((s: any) => ({
-          stream: s.stream,
-          matchScore: s.matchScore,
-          details: s.details
-        })),
-        tevtaAlternatives: [
-          { title: 'Diploma in Information Technology (DIT)', duration: '1 Year', stipend: 'PKR 5,000/mo', institute: 'PBTE / TEVTA Center' },
-          { title: 'Cyber Security & Networking Certification', duration: '6 Months', stipend: 'Free + Certification', institute: 'NAVTTC Skill Academy' },
-        ],
-        warnings: data.warnings || []
-      });
+      setMatricResult(data);
     } catch {
-      const pct = Number(totalPct);
-      setMatricResult({
-        pct,
-        board: biseBoard,
-        recommendedStreams: [
-          { stream: 'ICS (Computer Science)', matchScore: '95% Match', details: 'Direct entry into top CS engineering universities after Inter. Recommended by BISE cutoffs.' },
-          { stream: 'F.Sc Pre-Engineering', matchScore: '88% Match', details: 'Meets merit for electrical, mechanical, and civil engineering fields.' },
-          { stream: 'F.Sc Pre-Medical', matchScore: '82% Match', details: 'Eligible for MBBS/BDS entry test preparation programs.' },
-        ],
-        tevtaAlternatives: [
-          { title: 'Diploma in Information Technology (DIT)', duration: '1 Year', stipend: 'PKR 5,000/mo', institute: 'PBTE / TEVTA Center' },
-          { title: 'Cyber Security & Networking Certification', duration: '6 Months', stipend: 'Free + Certification', institute: 'NAVTTC Skill Academy' },
-        ]
-      });
+      setMatricResult(null);
+      setError('Could not analyse your marks right now. Check your connection and try again.');
     } finally {
       setMatricLoading(false);
     }
@@ -169,6 +156,7 @@ export function Grade8MatricScreen({ onNavigate }: Props) {
             </View>
 
             <Button label={g8Loading ? "Evaluating..." : "Evaluate Grade 8 Streams"} onPress={handleEvaluateGrade8} disabled={g8Loading} style={{ marginTop: Spacing.sm }} />
+            {!!error && <Text style={{ color: Colors.danger, fontSize: FontSize.xs }}>{error}</Text>}
           </Card>
 
           {g8Result && (
@@ -178,6 +166,12 @@ export function Grade8MatricScreen({ onNavigate }: Props) {
                 <Text style={[styles.resTitle, { color: c.text }]}>Recommended Matric Groups</Text>
               </View>
               <Text style={[styles.avgText, { color: Colors.primary }]}>Overall Average: {g8Result.averageScore}%</Text>
+
+              {g8Result.subjects?.map((sub: any) => (
+                <Text key={sub.key} style={[styles.recReason, { color: c.muted }]}>
+                  <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>{sub.subject} {sub.marks}% · {sub.strength}</Text> — {sub.meaning}
+                </Text>
+              ))}
 
               {g8Result.recommendations?.map((rec: any, idx: number) => (
                 <View key={idx} style={[styles.recItem, { backgroundColor: c.surface2, borderColor: c.border }]}>
@@ -194,18 +188,31 @@ export function Grade8MatricScreen({ onNavigate }: Props) {
           <Card dark={dark} elevated style={styles.card}>
             <Text style={[styles.cardTitle, { color: c.text }]}>Enter Matric BISE Result Marks (%)</Text>
 
-            <View style={styles.grid2}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.label, { color: c.text }]}>Total Percentage %</Text>
-                <TextInput value={totalPct} onChangeText={setTotalPct} keyboardType="numeric" style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.label, { color: c.text }]}>BISE Board</Text>
-                <TextInput value={biseBoard} onChangeText={setBiseBoard} style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]} />
-              </View>
+            <Text style={[styles.label, { color: c.text }]}>Total Percentage % (or expected)</Text>
+            <TextInput value={totalPct} onChangeText={setTotalPct} keyboardType="numeric" placeholder="e.g. 78" placeholderTextColor={c.muted} style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]} />
+
+            <Text style={[styles.label, { color: c.text }]}>Board</Text>
+            <View style={styles.chips}>
+              {BOARDS.map((b) => (
+                <TouchableOpacity key={b.id} onPress={() => setBiseBoard(b.id)} style={[styles.chip, { backgroundColor: biseBoard === b.id ? Colors.primary : c.surface2 }]}>
+                  <Text style={{ color: biseBoard === b.id ? '#06110d' : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{b.label}</Text>
+                </TouchableOpacity>
+              ))}
             </View>
 
-            <Button label={matricLoading ? "Analyzing Cutoffs..." : "Analyze BISE Cutoffs"} onPress={handleAnalyzeMatric} disabled={matricLoading} style={{ marginTop: Spacing.sm }} />
+            <Text style={[styles.label, { color: c.text }]}>Subject-wise marks % (leave blank if not taken)</Text>
+            <View style={styles.chips}>
+              {MATRIC_SUBJECTS.map(([key, label]) => (
+                <View key={key} style={{ width: '31%' }}>
+                  <Text style={{ color: c.muted, fontSize: 11 }}>{label}</Text>
+                  <TextInput value={subjectMarks[key] || ''} onChangeText={(v) => setSubjectMarks((m) => ({ ...m, [key]: v }))} keyboardType="numeric"
+                    style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]} />
+                </View>
+              ))}
+            </View>
+
+            <Button label={matricLoading ? "Analyzing Cutoffs..." : "Analyze BISE Cutoffs"} onPress={handleAnalyzeMatric} disabled={matricLoading || !totalPct} style={{ marginTop: Spacing.sm }} />
+            {!!error && <Text style={{ color: Colors.danger, fontSize: FontSize.xs }}>{error}</Text>}
           </Card>
 
           {matricResult && (
@@ -214,6 +221,13 @@ export function Grade8MatricScreen({ onNavigate }: Props) {
                 <TrendingUpIcon color={Colors.primary} size={24} />
                 <Text style={[styles.resTitle, { color: c.text }]}>Matched Inter Streams ({matricResult.board})</Text>
               </View>
+              {!!matricResult.thresholdNote && <Text style={[styles.recReason, { color: c.muted }]}>{matricResult.thresholdNote}</Text>}
+              <Text style={[styles.recReason, { color: c.text }]}>
+                <Text style={{ fontWeight: FontWeight.bold }}>Strong: </Text>{(matricResult.strongSubjects || []).map((x: any) => `${x.subject} ${x.marks}%`).join(', ') || 'None entered at this band.'}
+              </Text>
+              <Text style={[styles.recReason, { color: c.text }]}>
+                <Text style={{ fontWeight: FontWeight.bold }}>Weak: </Text>{(matricResult.weakSubjects || []).map((x: any) => `${x.subject} ${x.marks}%`).join(', ') || 'None under the board comfort line.'}
+              </Text>
 
               {matricResult.warnings?.map((w: string, idx: number) => (
                 <View key={idx} style={[styles.warningBox, { backgroundColor: Colors.danger + '15', borderColor: Colors.danger }]}>
@@ -230,7 +244,16 @@ export function Grade8MatricScreen({ onNavigate }: Props) {
                 </View>
               ))}
 
-              <Text style={[styles.subHeading, { color: c.text, marginTop: Spacing.md }]}>TEVTA Technical & Skill Alternatives:</Text>
+              <Text style={[styles.subHeading, { color: c.text, marginTop: Spacing.md }]}>All paths after Matric</Text>
+              {(matricResult.allPaths || []).map((path: any) => (
+                <View key={path.stream} style={[styles.recItem, { backgroundColor: c.surface2, borderColor: path.unrealistic ? Colors.danger : c.border }]}>
+                  <Text style={[styles.recGroup, { color: c.text }]}>{path.stream}</Text>
+                  <Text style={[styles.recFit, { color: path.unrealistic ? Colors.danger : Colors.primary }]}>{path.matchScore}</Text>
+                  <Text style={[styles.recReason, { color: c.muted }]}>{path.leadsTo}</Text>
+                </View>
+              ))}
+
+              {(matricResult.tevtaAlternatives || []).length > 0 && <Text style={[styles.subHeading, { color: c.text, marginTop: Spacing.md }]}>TEVTA Technical & Skill Alternatives:</Text>}
               {matricResult.tevtaAlternatives?.map((alt: any, idx: number) => (
                 <View key={idx} style={[styles.tevtaItem, { borderColor: c.border }]}>
                   <Text style={[styles.tevtaTitle, { color: c.text }]}>{alt.title}</Text>
@@ -273,4 +296,6 @@ const styles = StyleSheet.create({
   tevtaItem: { paddingVertical: Spacing.xs, borderBottomWidth: 1 },
   tevtaTitle: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
   tevtaSub: { fontSize: 11 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
+  chip: { paddingHorizontal: Spacing.md, paddingVertical: 6, borderRadius: Radius.lg },
 });

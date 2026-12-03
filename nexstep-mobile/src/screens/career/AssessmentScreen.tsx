@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ArrowLeft, CheckCircle2, Sparkles } from 'lucide-react-native';
-import { fetchQuizResults, fetchRiasecQuestions, saveQuizResult, updateProfile } from '../../api/careers';
+import { fetchCareerMatches, fetchQuizResults, fetchRiasecQuestions, saveQuizResult, updateProfile } from '../../api/careers';
 import { Button } from '../../components/Button';
 import { Card } from '../../components/Card';
+import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
@@ -26,13 +27,27 @@ interface Props { onDone: () => void; forceStart?: boolean; }
 export function AssessmentScreen({ onDone, forceStart }: Props) {
   const { dark, colors: c } = useTheme();
   const { language, isRtl } = useLanguage();
+  const { user } = useAuth();
+  const profile = (user as any)?.profile || {};
+  const quizOpts = useMemo(() => ({
+    level: profile?.education?.level || profile?.gradeLevel || profile?.grade_level || null,
+    stream: profile?.education?.stream || profile?.preferredStream || profile?.preferred_stream || null,
+    interest: String(profile?.topRiasecCluster || profile?.top_riasec_cluster || '').match(/[RIASEC]/)?.[0] || null,
+  }), [profile?.education?.level, profile?.gradeLevel, profile?.grade_level, profile?.education?.stream, profile?.preferredStream, profile?.preferred_stream, profile?.topRiasecCluster, profile?.top_riasec_cluster]);
   const [questions, setQuestions] = useState<any[]>([]);
   const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [answers, setAnswers] = useState<Record<string | number, number>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ code: string; scores: Record<string, number> } | null>(null);
+  const [matches, setMatches] = useState<any[]>([]);
+
+  // Top career matches under the result, as on the website.
+  useEffect(() => {
+    if (!result || saving) return;
+    fetchCareerMatches('balanced').then((r) => setMatches(r.matches.slice(0, 3))).catch(() => setMatches([]));
+  }, [result, saving]);
 
   useEffect(() => {
     let alive = true;
@@ -50,7 +65,7 @@ export function AssessmentScreen({ onDone, forceStart }: Props) {
           setLoading(false);
           return;
         }
-        const qs = await fetchRiasecQuestions(rows.length);
+        const qs = await fetchRiasecQuestions(rows.length, quizOpts);
         if (alive) setQuestions(qs);
       } catch {
         if (alive) setQuestions([]);
@@ -59,7 +74,7 @@ export function AssessmentScreen({ onDone, forceStart }: Props) {
       }
     })();
     return () => { alive = false; };
-  }, [forceStart]);
+  }, [forceStart, quizOpts]);
 
   const startQuiz = async (nextAttempt = attempt) => {
     setLoading(true);
@@ -67,7 +82,7 @@ export function AssessmentScreen({ onDone, forceStart }: Props) {
     setIndex(0);
     setAnswers({});
     try {
-      const qs = await fetchRiasecQuestions(nextAttempt);
+      const qs = await fetchRiasecQuestions(nextAttempt, quizOpts);
       setQuestions(qs);
     } catch {
       setQuestions([]);
@@ -115,8 +130,6 @@ export function AssessmentScreen({ onDone, forceStart }: Props) {
   };
 
   if (loading) return <View style={[styles.center, { backgroundColor: c.bg }]}><ActivityIndicator color={Colors.primary} size="large" /></View>;
-  if (!questions.length) return <View style={[styles.center, { backgroundColor: c.bg }]}><Text style={{ color: c.muted }}>Assessment is unavailable. Please try again.</Text><Button label="Back" onPress={onDone} style={{ marginTop: Spacing.lg }} /></View>;
-
   if (result) {
     const primary = result.code.charAt(0) || 'I';
     return <View style={[styles.screen, { backgroundColor: c.bg }]}>
@@ -143,6 +156,17 @@ export function AssessmentScreen({ onDone, forceStart }: Props) {
         </View>
 
         <Text style={[styles.resultHint, { color: c.muted, textAlign: isRtl ? 'right' : 'center' }]}>{language === 'ur' ? 'تجویز کردہ راستہ: ' : 'Suggested path: '}{TRAITS[primary].stream}</Text>
+        {matches.length > 0 && (
+          <View style={{ width: '100%', gap: 4 }}>
+            <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>{language === 'ur' ? 'آپ کے لیے بہترین کیریئرز' : 'Your top career matches'}</Text>
+            {matches.map((m, i) => (
+              <View key={m.id || i} style={{ flexDirection: 'row', justifyContent: 'space-between', backgroundColor: c.surface2, borderRadius: Radius.md, paddingHorizontal: Spacing.md, paddingVertical: 6 }}>
+                <Text style={{ color: c.text, fontSize: FontSize.sm, flex: 1 }} numberOfLines={1}>{i + 1}. {m.title}</Text>
+                <Text style={{ color: Colors.primary, fontSize: FontSize.xs }}>{m.matchScore}%</Text>
+              </View>
+            ))}
+          </View>
+        )}
         {saving ? <ActivityIndicator color={Colors.primary} /> : (
           <View style={{ width: '100%', gap: Spacing.sm }}>
             <Button label={language === 'ur' ? 'کیریئر نتائج دیکھیں' : 'View career matches'} onPress={onDone} />
@@ -152,6 +176,9 @@ export function AssessmentScreen({ onDone, forceStart }: Props) {
       </Card>
     </View>;
   }
+
+  // A saved result shows above; only a student with no result and no questions sees this.
+  if (!questions.length) return <View style={[styles.center, { backgroundColor: c.bg }]}><Text style={{ color: c.muted }}>Assessment is unavailable. Please try again.</Text><Button label="Back" onPress={onDone} style={{ marginTop: Spacing.lg }} /></View>;
 
   return <View style={[styles.screen, { backgroundColor: c.bg }]}>
     <View style={styles.header}><TouchableOpacity onPress={onDone} accessibilityLabel="Back"><ArrowLeftIcon color={c.text} size={22} /></TouchableOpacity><Text style={[styles.headerText, { color: c.text }]}>{language === 'ur' ? 'RIASEC تشخیص' : 'RIASEC assessment'}</Text><SparklesIcon color={Colors.primary} size={21} /></View>

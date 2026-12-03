@@ -14,7 +14,13 @@ import { Button } from '../../components/Button';
 import { Spacing, FontSize, FontWeight, Radius } from '../../utils/theme';
 import { useTheme } from '../../context/ThemeContext';
 
-interface Scholarship { id:string; name:string; provider:string; province:string; category:string; awardAmountPkr?:number; coverage?:string; applicationUrl:string; eligibilityStatus?:string; qualifyReasons?:string[]; blockReasons?:string[]; description?:string }
+interface Scholarship { id:string; name:string; provider:string; province:string; category:string; awardAmountPkr?:number; coverage?:string; applicationUrl:string; eligibilityStatus?:string; qualifyReasons?:string[]; blockReasons?:string[]; description?:string;
+  fieldsOfStudy?: string[]; eligibility?: string; verifiedYear?: number; maxFamilyIncomePkr?: number; minAcademicPct?: number }
+
+const fieldsOf = (s: Scholarship) => (Array.isArray(s.fieldsOfStudy) && s.fieldsOfStudy.length ? s.fieldsOfStudy : ['All fields']);
+
+// The API sends the scholarship name as `title`; the cards read `name`.
+const withName = (rows: any): any[] => (Array.isArray(rows) ? rows : []).map((s) => ({ ...s, name: s.name ?? s.title }));
 
 export function ScholarshipsScreen() {
   const { dark, colors: c } = useTheme();
@@ -26,12 +32,19 @@ export function ScholarshipsScreen() {
   const [selected,   setSelected]   = useState<Scholarship | null>(null);
   const [province, setProvince] = useState('All');
   const [category, setCategory] = useState('All');
+  // Same filters as the website: field of study, family income and the student's marks.
+  const [field, setField] = useState('All');
+  const [income, setIncome] = useState('');
+  const [merit, setMerit] = useState('');
   const [saved, setSaved] = useState<Set<string>>(new Set());
 
   const loadData = useCallback(async () => {
     try {
       const [prof] = await Promise.all([fetchProfile()]);
       setProfile(prof);
+      if (prof?.familyMonthlyIncomePkr) setIncome(String(prof.familyMonthlyIncomePkr));
+      const myMarks = prof?.marks?.fscPct || prof?.marks?.matricPct;
+      if (myMarks) setMerit(String(myMarks));
       if (prof?.province) setProvince(normalizeProvince(prof.province) || prof.province);
       // Try eligibility matching first
       const res = await apiClient.post('/api/scholarships/match', {
@@ -41,14 +54,14 @@ export function ScholarshipsScreen() {
         gradeLevel: prof?.gradeLevel,
         stream: profileStream(prof),
       });
-      setScholarships(res.data?.data || []);
+      setScholarships(withName(res.data?.data));
       const marks = await fetchBookmarks().catch(() => []);
       setSaved(new Set(marks.filter((b: any) => /scholar/i.test(String(b.type))).map((b: any) => String(b.id || b.itemId))));
     } catch {
       // Fallback to list
       try {
         const r = await apiClient.get('/api/scholarships?limit=50');
-        setScholarships(r.data?.data || []);
+        setScholarships(withName(r.data?.data));
       } catch { /* ignore */ }
     } finally { setLoading(false); setRefreshing(false); }
   }, []);
@@ -58,9 +71,15 @@ export function ScholarshipsScreen() {
   const stream = profileStream(profile);
   const provinces = ['All', ...Array.from(new Set(scholarships.map((s) => s.province).filter(Boolean)))];
   const categories = ['All', ...Array.from(new Set(scholarships.map((s) => s.category).filter(Boolean)))];
+  const fields = ['All', ...Array.from(new Set(scholarships.flatMap(fieldsOf))).filter((f) => f !== 'All fields').sort()];
+  const incomeNum = Number(income) || 0;
+  const meritNum = Number(merit) || 0;
   const searched = scholarships.filter(s =>
     (province === 'All' || s.province === province) &&
     (category === 'All' || s.category === category) &&
+    (field === 'All' || fieldsOf(s).includes(field) || fieldsOf(s).includes('All fields')) &&
+    !(incomeNum > 0 && Number(s.maxFamilyIncomePkr) > 0 && incomeNum > Number(s.maxFamilyIncomePkr)) &&
+    !(meritNum > 0 && Number(s.minAcademicPct) > meritNum) &&
     (!search || (s.name || '').toLowerCase().includes(search.toLowerCase()) || (s.provider || '').toLowerCase().includes(search.toLowerCase()))
   );
   const matched = stream ? searched.filter((s) => matchesStream(`${s.name} ${s.provider} ${s.category} ${s.description}`, stream)) : searched;
@@ -71,27 +90,52 @@ export function ScholarshipsScreen() {
 
   if (loading) return <View style={[styles.center, { backgroundColor: c.bg }]}><ActivityIndicator color={c.primary} size="large" /></View>;
 
+  // Filters scroll with the cards so the list is not squeezed under them.
+  const header = (
+    <View style={{ paddingBottom: Spacing.md, marginHorizontal: -Spacing['2xl'] }}>
+          <View style={[styles.searchBar, { backgroundColor: c.surface, borderColor: c.border }]}>
+            <TextInput value={search} onChangeText={setSearch} placeholder="Search scholarships..." placeholderTextColor={c.muted}
+              style={[styles.searchInput, { color: c.text }]} clearButtonMode="while-editing" />
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: Spacing['2xl'] }}>
+            {provinces.slice(0, 8).map((p) => (
+              <TouchableOpacity key={p} onPress={() => setProvince(p)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: province === p ? c.primary : c.surface2 }}>
+                <Text style={{ color: province === p ? c.onPrimary : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{p}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: Spacing['2xl'], marginTop: 6 }}>
+            {categories.slice(0, 8).map((cat) => (
+              <TouchableOpacity key={cat} onPress={() => setCategory(cat)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: category === cat ? c.primary : c.surface2 }}>
+                <Text style={{ color: category === cat ? c.onPrimary : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{cat}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: Spacing['2xl'], marginTop: 6 }}>
+            {fields.map((f) => (
+              <TouchableOpacity key={f} onPress={() => setField(f)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: field === f ? c.primary : c.surface2 }}>
+                <Text style={{ color: field === f ? c.onPrimary : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{f === 'All' ? 'All fields' : f}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          <View style={{ flexDirection: "row", gap: 8, paddingHorizontal: Spacing["2xl"], marginTop: 8 }}>
+            <Text style={{ flex: 1, color: c.muted, fontSize: FontSize.xs }}>Family income / month (PKR)</Text>
+            <Text style={{ flex: 1, color: c.muted, fontSize: FontSize.xs }}>Your marks %</Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: Spacing['2xl'], marginTop: 6 }}>
+            <TextInput value={income} onChangeText={setIncome} keyboardType="numeric" placeholder="Family income / month (PKR)" accessibilityLabel="Family income per month in PKR" placeholderTextColor={c.muted}
+              style={[styles.filterInput, { color: c.text, backgroundColor: c.surface2, borderColor: c.border }]} />
+            <TextInput value={merit} onChangeText={setMerit} keyboardType="numeric" placeholder="Your marks %" accessibilityLabel="Your marks percentage" placeholderTextColor={c.muted}
+              style={[styles.filterInput, { color: c.text, backgroundColor: c.surface2, borderColor: c.border }]} />
+          </View>
+    </View>
+  );
+
   return (
     <View style={{ flex: 1, backgroundColor: c.bg }}>
-      <View style={[styles.searchBar, { backgroundColor: c.surface, borderColor: c.border }]}>
-        <TextInput value={search} onChangeText={setSearch} placeholder="Search scholarships..." placeholderTextColor={c.muted}
-          style={[styles.searchInput, { color: c.text }]} clearButtonMode="while-editing" />
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: Spacing['2xl'] }}>
-        {provinces.slice(0, 8).map((p) => (
-          <TouchableOpacity key={p} onPress={() => setProvince(p)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: province === p ? c.primary : c.surface2 }}>
-            <Text style={{ color: province === p ? c.onPrimary : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{p}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: Spacing['2xl'], marginTop: 6 }}>
-        {categories.slice(0, 8).map((cat) => (
-          <TouchableOpacity key={cat} onPress={() => setCategory(cat)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: category === cat ? c.primary : c.surface2 }}>
-            <Text style={{ color: category === cat ? c.onPrimary : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{cat}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-      <FlatList data={filtered} keyExtractor={i => i.id || i.name}
+      <FlatList data={filtered}
+        ListHeaderComponent={header}
+        keyboardShouldPersistTaps="handled" keyExtractor={i => i.id || i.name}
         contentContainerStyle={styles.list}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} tintColor={c.primary} />}
         ListEmptyComponent={<Text style={[styles.emptyText, { color: c.muted }]}>No scholarships found.</Text>}
@@ -114,6 +158,8 @@ export function ScholarshipsScreen() {
                 {item.category && <Text style={[styles.metaText, { color: c.muted }]}>🏷 {item.category}</Text>}
               </View>
               {item.coverage && <Text style={[styles.coverageText, { color: c.primary }]}>💰 {item.coverage}</Text>}
+              {!!item.eligibility && <Text style={[styles.metaText, { color: c.muted }]}>{item.eligibility}</Text>}
+              {!!item.verifiedYear && <Text style={[styles.metaText, { color: c.muted }]}>Details checked {item.verifiedYear}</Text>}
               {(item as any).minMarks || (item as any).minAcademicPct ? <Text style={[styles.metaText, { color: c.muted }]}>Min marks: {(item as any).minMarks || (item as any).minAcademicPct}%</Text> : null}
               <TouchableOpacity onPress={async () => {
                 try {
@@ -164,6 +210,7 @@ export function ScholarshipsScreen() {
 }
 
 const styles = StyleSheet.create({
+  filterInput: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, fontSize: 13 },
   center:       { flex: 1, alignItems: 'center', justifyContent: 'center' },
   searchBar:    { margin: Spacing['2xl'], marginBottom: Spacing.sm, padding: Spacing.lg, borderRadius: Radius.md, borderWidth: 1, flexDirection: 'row' },
   searchInput:  { flex: 1, fontSize: FontSize.base },

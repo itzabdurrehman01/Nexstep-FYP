@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, Alert, ActivityIndicator, RefreshControl, TextInput } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Calendar, Bell, Clock, CheckCircle2, AlertTriangle } from 'lucide-react-native';
@@ -7,15 +7,45 @@ import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme
 import { Card } from '../../components/Card';
 import { createAlert, deleteAlert, fetchAlertsAndNotifications, fetchProfile, markAllNotificationsRead, updateAlert, updateProfile } from '../../api/careers';
 import { fetchMentorSessions } from '../../api/features';
+import { apiClient } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
+import { getAppRole } from '../../config/access';
 
-const UPCOMING_DEADLINES = [
-  { id: '1', title: 'FAST-NUCES Fall 2026 Admissions Closing', category: 'University Admissions', date: 'August 28, 2026', daysLeft: '13 Days Left', urgency: 'high' },
-  { id: '2', title: 'Ehsaas Undergraduate Scholarship Application', category: 'Scholarship', date: 'October 30, 2026', daysLeft: '76 Days Left', urgency: 'normal' },
-  { id: '3', title: 'NUST NET-4 Entry Test Registration', category: 'Entrance Test', date: 'September 15, 2026', daysLeft: '31 Days Left', urgency: 'normal' },
+const WHEN_OPTIONS = [
+  { days: 1, label: 'Tomorrow' },
+  { days: 3, label: 'In 3 days' },
+  { days: 7, label: 'In a week' },
+  { days: 30, label: 'In a month' },
+];
+
+/** The reminder time: a typed YYYY-MM-DD date (9 am) if given, else N days from now on the hour. Null if the typed date is invalid or past. */
+function reminderDate(daysAhead: number, typed: string): Date | null {
+  const text = typed.trim();
+  if (text) {
+    const m = text.match(/^(d{4})-(d{1,2})-(d{1,2})$/);
+    if (!m) return null;
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 9, 0, 0, 0);
+    if (d.getMonth() !== Number(m[2]) - 1 || d.getTime() <= Date.now()) return null;
+    return d;
+  }
+  const d = new Date(Date.now() + daysAhead * 24 * 3600 * 1000);
+  d.setMinutes(0, 0, 0);
+  return d;
+}
+
+const ALERT_TYPES = [
+  { id: 'exam', label: 'Exam / test' },
+  { id: 'deadline', label: 'Deadline' },
+  { id: 'admission', label: 'Admission' },
+  { id: 'scholarship', label: 'Scholarship' },
+  { id: 'session', label: 'Mentor session' },
+  { id: 'study', label: 'Study reminder' },
+  { id: 'custom', label: 'Other' },
 ];
 
 export function CalendarNotifScreen() {
   const { dark, colors: c } = useTheme();
+  const { user } = useAuth();
   const [admissionAlerts, setAdmissionAlerts] = useState(true);
   const [scholarshipAlerts, setScholarshipAlerts] = useState(true);
   const [examReminders, setExamReminders] = useState(true);
@@ -25,15 +55,25 @@ export function CalendarNotifScreen() {
   const [newTitle, setNewTitle] = useState('');
   const [creating, setCreating] = useState(false);
   const [alertType, setAlertType] = useState('deadline');
+  const [daysAhead, setDaysAhead] = useState(1);
+  const [dateText, setDateText] = useState('');
+  const [level, setLevel] = useState<string | null>(null);
   const [sessions, setSessions] = useState<any[]>([]);
-  const load = async () => {
+  // Re-runs when the role is known, so mentors get their own session list.
+  const isMentor = getAppRole(user?.role || '') === 'MENTOR';
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const result = await fetchAlertsAndNotifications();
       setAlerts(result.alerts);
       setNotifications(result.notifications);
-      const [profile, mySessions] = await Promise.all([fetchProfile().catch(() => null), fetchMentorSessions().catch(() => [])]);
-      setSessions(mySessions);
+      // Mentors see the sessions they run; students see the ones they booked (same as the website).
+      const sessionsRequest = isMentor
+        ? apiClient.get('/api/mentorship/mentor/sessions').then(({ data }) => (Array.isArray(data?.data) ? data.data : []))
+        : fetchMentorSessions();
+      const [profile, mySessions] = await Promise.all([fetchProfile().catch(() => null), sessionsRequest.catch(() => [])]);
+      setSessions(mySessions.filter((x: any) => !x.status || x.status === 'upcoming'));
+      setLevel(profile?.education?.level ?? null);
       if (profile?.preferences) {
         setAdmissionAlerts(profile.preferences.pushNotif !== false);
         setScholarshipAlerts(profile.preferences.scholarshipAlerts !== false);
@@ -42,8 +82,8 @@ export function CalendarNotifScreen() {
     } catch (error: any) {
       Alert.alert('Could not load alerts', error?.response?.data?.error ?? 'Please try again.');
     } finally { setLoading(false); }
-  };
-  useEffect(() => { void load(); }, []);
+  }, [isMentor]);
+  useEffect(() => { void load(); }, [load]);
   const complete = async (item: any) => {
     await updateAlert(item.id, { ...item, status: 'done' });
     await load();
@@ -64,12 +104,28 @@ export function CalendarNotifScreen() {
       <Card dark={dark} elevated style={styles.card}>
         <Text style={[styles.cardTitle, { color: c.text }]}>Create a reminder</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {['deadline', 'exam', 'admission', 'scholarship', 'session', 'custom', 'other'].map((t) => (
+          {/* Same types and labels as the website; no admissions before Class 10. */}
+          {ALERT_TYPES.filter((t) => !(t.id === 'admission' && (level === 'class8' || level === 'class9'))).map(({ id: t, label }) => (
             <TouchableOpacity key={t} onPress={() => setAlertType(t)} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: alertType === t ? Colors.primary : c.surface2 }}>
-              <Text style={{ color: alertType === t ? '#06110d' : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{t}</Text>
+              <Text style={{ color: alertType === t ? '#06110d' : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{label}</Text>
             </TouchableOpacity>
           ))}
         </View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+          {WHEN_OPTIONS.map((o) => (
+            <TouchableOpacity key={o.days} onPress={() => { setDaysAhead(o.days); setDateText(''); }} style={{ paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: !dateText && daysAhead === o.days ? Colors.primary : c.surface2 }}>
+              <Text style={{ color: !dateText && daysAhead === o.days ? '#06110d' : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{o.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+        <TextInput
+          value={dateText}
+          onChangeText={setDateText}
+          placeholder="Or type a date: YYYY-MM-DD"
+          placeholderTextColor={c.muted}
+          keyboardType="numbers-and-punctuation"
+          style={{ borderWidth: 1, borderColor: c.border, borderRadius: Radius.md, padding: Spacing.md, color: c.text }}
+        />
         <TextInput
           value={newTitle}
           onChangeText={setNewTitle}
@@ -82,10 +138,11 @@ export function CalendarNotifScreen() {
           onPress={async () => {
             setCreating(true);
             try {
-              const when = new Date(Date.now() + 24 * 3600 * 1000);
-              when.setMinutes(0, 0, 0);
+              const when = reminderDate(daysAhead, dateText);
+              if (!when) { Alert.alert('Check the date', 'Type a future date as YYYY-MM-DD, or pick one of the options.'); return; }
               await createAlert({ type: alertType, title: newTitle.trim(), alertAt: when.toISOString(), remindBeforeMinutes: 60, repeat: 'none' });
               setNewTitle('');
+              setDateText('');
               Alert.alert('Reminder saved', 'You will get an in-app alert and an email to your Gmail one hour before.');
               await load();
             } catch (error: any) {
@@ -110,7 +167,7 @@ export function CalendarNotifScreen() {
       <Card dark={dark} elevated style={styles.card}>
         <Text style={[styles.cardTitle, { color: c.text }]}>Upcoming Deadlines</Text>
         {loading && alerts.length === 0 && <ActivityIndicator color={Colors.primary} />}
-        {!loading && alerts.length === 0 && <Text style={{ color: c.muted }}>No personal alerts yet. Create them on NexStep web and they will appear here instantly.</Text>}
+        {!loading && alerts.length === 0 && <Text style={{ color: c.muted }}>No personal alerts yet. Create one above, or on NexStep web; both appear here.</Text>}
         {alerts.map((item) => (
           <View key={item.id} style={[styles.deadlineRow, { backgroundColor: c.surface2 }]}> 
             <View style={{ flex: 1 }}>

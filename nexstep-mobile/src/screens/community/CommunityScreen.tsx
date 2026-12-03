@@ -25,6 +25,12 @@ interface Post {
   time: string;
 }
 
+/** Example posts shown when the forum is empty or offline. */
+const SAMPLE: Post[] = [
+  { id: 's1', author: 'Usama Farooq', role: 'FSc Pre-Eng', title: 'Is 82% in FSc enough for CS in COMSATS Islamabad?', category: 'ECAT & Entry Tests', content: 'I scored 82% in FSc Pre-Engineering and 78 in NTS-NAT.', likes: 18, comments: 6, time: '2 hours ago' },
+  { id: 's2', author: 'Fatima Noor', role: 'Grade 10', title: 'Pre-Medical vs ICS: which has better scope?', category: 'Grade 8 & Matric', content: 'I scored 94% in 9th. Should I stay Pre-Medical or shift to ICS?', likes: 34, comments: 12, time: '5 hours ago' },
+];
+
 export function CommunityScreen() {
   const { dark, colors: c } = useTheme();
   const [posts, setPosts] = useState<Post[]>([]);
@@ -34,10 +40,6 @@ export function CommunityScreen() {
   const [category, setCategory] = useState('All');
   const [query, setQuery] = useState('');
   const CATEGORIES = ['All', 'ECAT & Entry Tests', 'Grade 8 & Matric', 'Scholarships', 'Transnational / O-A Levels', 'University Life', 'Career Guidance'];
-  const SAMPLE: Post[] = [
-    { id: 's1', author: 'Usama Farooq', role: 'FSc Pre-Eng', title: 'Is 82% in FSc enough for CS in COMSATS Islamabad?', category: 'ECAT & Entry Tests', content: 'I scored 82% in FSc Pre-Engineering and 78 in NTS-NAT.', likes: 18, comments: 6, time: '2 hours ago' },
-    { id: 's2', author: 'Fatima Noor', role: 'Grade 10', title: 'Pre-Medical vs ICS: which has better scope?', category: 'Grade 8 & Matric', content: 'I scored 94% in 9th. Should I stay Pre-Medical or shift to ICS?', likes: 34, comments: 12, time: '5 hours ago' },
-  ];
 
   const loadPosts = useCallback(async () => {
     try {

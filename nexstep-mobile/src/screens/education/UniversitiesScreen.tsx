@@ -11,6 +11,7 @@ import { Card } from '../../components/Card';
 import { fetchProfile, fetchUniversities } from '../../api/careers';
 import { addBookmark, fetchBookmarks, removeBookmark } from '../../api/features';
 import { buildCityMapHtml, groupUniversitiesByCity, sortCitiesNear } from '../../data/pakistanCities';
+import { FIELD_GROUPS, fieldsForPrograms } from '../../utils/fieldOfStudy';
 
 const Building2Icon: any = Building2;
 const SearchIcon: any = Search;
@@ -29,6 +30,7 @@ interface University {
   annualFeePkr: number;
   hecRankTier: string;
   disciplines: string[];
+  verifiedYear?: number;
   description: string;
   websiteUrl: string;
 }
@@ -52,6 +54,7 @@ function toUniversity(u: any, index: number): University {
     annualFeePkr: Number(u.annualFeePkr) || 0,
     hecRankTier: String(u.hecRankTier ?? ''),
     disciplines: Array.isArray(u.programs) ? u.programs : [],
+    verifiedYear: Number(u.verifiedYear) || undefined,
     description: String(u.description ?? ''),
     websiteUrl: String(u.websiteUrl || u.officialWebsite || u.official_website || u.official_url || 'https://www.hec.gov.pk/english/universities/pages/recognised.aspx'),
   };
@@ -75,6 +78,7 @@ export function UniversitiesScreen() {
   const [compareWarning, setCompareWarning] = useState('');
   const [hecTier, setHecTier] = useState('All');
   const [maxFee, setMaxFee] = useState(1500000);
+  const [field, setField] = useState('All');
   const [saved, setSaved] = useState<Set<string>>(new Set());
 
   useEffect(() => {
@@ -97,7 +101,8 @@ export function UniversitiesScreen() {
     const matchesSector = selectedSector === 'All' || u.sector === selectedSector;
     const matchesTier = hecTier === 'All' || u.hecRankTier === hecTier || u.ranking === hecTier;
     const matchesFee = !u.annualFeePkr || u.annualFeePkr <= maxFee;
-    return matchesSearch && matchesProvince && matchesSector && matchesTier && matchesFee;
+    const matchesField = field === 'All' || fieldsForPrograms(u.disciplines).includes(field);
+    return matchesSearch && matchesProvince && matchesSector && matchesTier && matchesFee && matchesField;
   });
   const streamUnis = studentStream
     ? filteredUnis.filter((u) => matchesStream(`${u.name} ${u.disciplines.join(' ')} ${u.description}`, studentStream))
@@ -200,6 +205,15 @@ export function UniversitiesScreen() {
                 </TouchableOpacity>
               ))}
             </View>
+            {/* Field of study, same groups as the website. */}
+            <Text style={[styles.filterLabel, { color: c.muted, marginTop: 4 }]}>Field of study</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
+              {['All', ...FIELD_GROUPS.map(([name]) => name)].map((name) => (
+                <TouchableOpacity key={name} onPress={() => setField(name)} style={[styles.chip, { backgroundColor: field === name ? Colors.primary : c.surface2 }]}>
+                  <Text style={[styles.chipText, { color: field === name ? '#06110d' : c.text }]}>{name === 'All' ? 'All fields' : name}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
 
             {view === 'map' && (
               <View style={{ gap: Spacing.sm, marginTop: Spacing.sm }}>
@@ -291,6 +305,7 @@ export function UniversitiesScreen() {
                   <Text style={[styles.infoItem, { color: c.text }]}>Sector: {selectedUni.sector}</Text>
                   <Text style={[styles.infoItem, { color: c.text }]}>Fee: {selectedUni.annualFee} per year</Text>
                   <Text style={[styles.infoItem, { color: c.text }]}>Merit cutoff: {selectedUni.lastMerit}</Text>
+                  {!!selectedUni.verifiedYear && <Text style={[styles.infoItem, { color: c.muted }]}>Details checked {selectedUni.verifiedYear}</Text>}
                   <TouchableOpacity onPress={() => Linking.openURL(selectedUni.websiteUrl)} style={[styles.compareBtn, { borderColor: Colors.primary, marginBottom: Spacing.md }]}>
                     <Text style={{ color: Colors.primary, fontSize: FontSize.sm, fontWeight: FontWeight.bold }}>Open official website</Text>
                   </TouchableOpacity>

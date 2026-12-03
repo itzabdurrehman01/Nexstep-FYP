@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Linking } from 'react-native';
+import { apiClient } from '../../api/client';
+import { fetchProfile } from '../../api/careers';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Briefcase } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
@@ -17,6 +19,67 @@ const DEGREE_CAREER_MAP = [
   { degree: 'BBA / MBA', jobs: ['Product Manager', 'Marketing Director', 'HR Business Partner', 'Management Consultant'], salaryRange: 'PKR 65k - 350k/mo', growth: '+18% Moderate' },
   { degree: 'BS Accounting & Finance / CA', jobs: ['Chartered Accountant', 'Financial Controller', 'Internal Auditor', 'Investment Banker'], salaryRange: 'PKR 80k - 500k/mo', growth: '+20% High Demand' },
 ];
+
+type Outcomes = {
+  data: { id: string; title: string; category?: string; streamRequired?: string; jobTitles: string[]; demandLevel?: string; avgSalaryPkr?: string;
+    hiringSectors?: string[]; salaryBands?: { entryPkrMonth: number; midPkrMonth: number; seniorPkrMonth: number };
+    postgraduatePaths?: { degree: string; test: string; note: string }[] }[];
+  postgraduateOptions: { degree: string; test: string; note: string }[];
+  certifications: { provider: string; title: string; url: string }[];
+};
+
+const pkr = (n: number) => `PKR ${Number(n).toLocaleString('en-PK')}`;
+
+/** University Student module — same content as the website's "For students already in a degree" panel. */
+function UniversityStudentPanel() {
+  const { dark, colors: c } = useTheme();
+  const [outcomes, setOutcomes] = useState<Outcomes | null>(null);
+  const [degree, setDegree] = useState('');
+
+  useEffect(() => {
+    apiClient.get('/api/degree-outcomes').then(({ data }) => setOutcomes(data)).catch(() => setOutcomes(null));
+    fetchProfile().then((p) => setDegree(p?.education?.stream || p?.preferredStream || '')).catch(() => {});
+  }, []);
+
+  if (!outcomes?.data?.length) return null;
+  // Match careers to the student's degree by keyword, as the website does.
+  const words = degree.toLowerCase().split(/s+/).filter((w) => w.length > 3);
+  const matches = outcomes.data.filter((career) => words.some((w) => `${career.title} ${career.streamRequired} ${career.category}`.toLowerCase().includes(w))).slice(0, 2);
+  const shown = matches.length ? matches : outcomes.data.slice(0, 2);
+  const postgrad = [...shown.flatMap((career) => (career.postgraduatePaths || []).map((p) => ({ ...p, career: career.title }))).slice(0, 4),
+    ...outcomes.postgraduateOptions.map((p) => ({ ...p, career: 'Any degree' }))];
+
+  return (
+    <Card dark={dark} elevated style={styles.card}>
+      <Text style={[styles.degreeTitle, { color: c.text }]}>For students already in a degree</Text>
+      <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Mapped from {degree || 'your degree'}. Job titles, salary bands, hiring sectors and postgraduate routes.</Text>
+      {shown.map((career) => (
+        <View key={career.id} style={{ gap: 2, marginTop: Spacing.sm }}>
+          <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>{career.title}</Text>
+          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Jobs: {career.jobTitles.slice(0, 4).join(', ')}</Text>
+          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Salary band: {career.salaryBands ? `${pkr(career.salaryBands.entryPkrMonth)} → ${pkr(career.salaryBands.midPkrMonth)} → ${pkr(career.salaryBands.seniorPkrMonth)} / month` : career.avgSalaryPkr}</Text>
+          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Hiring sectors: {(career.hiringSectors || [career.category]).join(' · ')}</Text>
+          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Demand: {career.demandLevel || 'See directory'}</Text>
+        </View>
+      ))}
+      <Text style={[styles.label, { color: c.text, marginTop: Spacing.sm }]}>Free certificates</Text>
+      {outcomes.certifications.map((cert) => (
+        <TouchableOpacity key={cert.provider} onPress={() => Linking.openURL(cert.url)}>
+          <Text style={{ fontSize: FontSize.xs, color: c.muted }}><Text style={{ color: Colors.primary, fontWeight: FontWeight.bold }}>{cert.provider}</Text> — {cert.title}</Text>
+        </TouchableOpacity>
+      ))}
+      <Text style={[styles.label, { color: c.text, marginTop: Spacing.sm }]}>Postgraduate pathways</Text>
+      {postgrad.map((p) => (
+        <View key={`${p.career}-${p.degree}`} style={{ backgroundColor: c.surface2, borderRadius: Radius.md, padding: Spacing.sm, gap: 2 }}>
+          <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>{p.degree}</Text>
+          <Text style={{ color: Colors.primary, fontSize: FontSize.xs }}>{p.career}</Text>
+          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{p.note}</Text>
+          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Test: {p.test}</Text>
+        </View>
+      ))}
+    </Card>
+  );
+}
 
 export function DegreeCareerScreen() {
   const { dark, colors: c } = useTheme();
@@ -48,6 +111,8 @@ export function DegreeCareerScreen() {
           </TouchableOpacity>
         </View>
       </Animated.View>
+
+      <UniversityStudentPanel />
 
       {viewMode === 'compare' ? (
         <CareerComparisonScreen embedded />

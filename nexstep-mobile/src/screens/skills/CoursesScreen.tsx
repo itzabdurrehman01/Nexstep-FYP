@@ -25,11 +25,11 @@ interface Course {
 }
 
 const COURSES_DATA: Course[] = [
-  { id: '1', title: 'Full-Stack Web Development Bootcamp', provider: 'Coursera / Meta', category: 'Web Dev', level: 'Beginner to Intermediate', duration: '12 Weeks', rating: 4.8, isFree: true },
-  { id: '2', title: 'Python for Data Science & Machine Learning', provider: 'edX / Harvard', category: 'Data Science', level: 'Intermediate', duration: '8 Weeks', rating: 4.9, isFree: true },
-  { id: '3', title: 'React Native & Expo Mobile App Engineering', provider: 'Udemy', category: 'Mobile Dev', level: 'Intermediate', duration: '10 Weeks', rating: 4.7, isFree: false },
-  { id: '4', title: 'Google Cybersecurity Professional Certificate', provider: 'Coursera / Google', category: 'Cyber Security', level: 'Beginner', duration: '6 Months', rating: 4.8, isFree: true },
-  { id: '5', title: 'AWS Certified Cloud Practitioner', provider: 'AWS Training', category: 'Cloud Computing', level: 'Beginner', duration: '4 Weeks', rating: 4.9, isFree: true },
+  { id: '1', title: 'Full-Stack Web Development Bootcamp', provider: 'Coursera / Meta', category: 'Web Dev', level: 'Beginner to Intermediate', duration: '12 Weeks', rating: 0, isFree: true },
+  { id: '2', title: 'Python for Data Science & Machine Learning', provider: 'edX / Harvard', category: 'Data Science', level: 'Intermediate', duration: '8 Weeks', rating: 0, isFree: true },
+  { id: '3', title: 'React Native & Expo Mobile App Engineering', provider: 'Udemy', category: 'Mobile Dev', level: 'Intermediate', duration: '10 Weeks', rating: 0, isFree: false },
+  { id: '4', title: 'Google Cybersecurity Professional Certificate', provider: 'Coursera / Google', category: 'Cyber Security', level: 'Beginner', duration: '6 Months', rating: 0, isFree: true },
+  { id: '5', title: 'AWS Certified Cloud Practitioner', provider: 'AWS Training', category: 'Cloud Computing', level: 'Beginner', duration: '4 Weeks', rating: 0, isFree: true },
 ];
 
 export function CoursesScreen() {
@@ -102,7 +102,7 @@ export function CoursesScreen() {
           <View style={styles.badgeRow}>
             <Text style={styles.levelBadge}>{item.level}</Text>
             <Text style={[styles.metaBadge, { color: c.text }]}>⏱️ {item.duration}</Text>
-            <Text style={styles.ratingBadge}>⭐ {item.rating}</Text>
+            {item.rating > 0 ? <Text style={styles.ratingBadge}>⭐ {item.rating}</Text> : null}
             {item.isFree && <Text style={styles.freeBadge}>FREE Audit</Text>}
           </View>
 

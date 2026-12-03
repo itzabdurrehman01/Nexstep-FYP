@@ -195,7 +195,8 @@ export async function fetchMentorReviewQueue() {
 
 export async function fetchScholarships(params?: Record<string, string>) {
   const { data } = await apiClient.get('/api/scholarships', { params });
-  return list(data?.data);
+  // The API sends the scholarship name as `title`; screens read `name`.
+  return list<any>(data?.data).map((s) => ({ ...s, name: s.name ?? s.title }));
 }
 
 export async function fetchCareerMatches(sort: 'balanced' | 'interest' | 'marks' = 'balanced') {
@@ -220,13 +221,25 @@ export async function fetchQuizResults() {
   return list<any>(data?.data);
 }
 
-export async function fetchRiasecQuestions(attempt = 0) {
-  const { data } = await apiClient.get('/api/riasec/questions', { params: { attempt } });
+export async function fetchRiasecQuestions(
+  attempt = 0,
+  opts?: { level?: string | null; stream?: string | null; interest?: string | null },
+) {
+  const { data } = await apiClient.get('/api/riasec/questions', {
+    params: {
+      attempt,
+      ...(opts?.level ? { level: opts.level } : {}),
+      ...(opts?.stream ? { stream: opts.stream } : {}),
+      ...(opts?.interest ? { interest: opts.interest } : {}),
+    },
+    timeout: 60_000,
+  });
   return list<any>(data?.data).map((question, index) => ({
-    id: Number(question?.id ?? index + 1),
+    id: question?.id ?? index + 1,
     category: String(question?.category ?? 'I'),
     textEn: String(question?.textEn ?? ''),
     textUr: String(question?.textUr ?? question?.textEn ?? ''),
+    source: data?.source,
   }));
 }
 

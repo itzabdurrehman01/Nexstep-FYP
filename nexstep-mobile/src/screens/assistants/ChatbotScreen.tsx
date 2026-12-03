@@ -8,6 +8,8 @@ import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme
 import { Card } from '../../components/Card';
 import { fetchProfile } from '../../api/careers';
 import { fetchAiStatus, fetchConversationMessages, fetchConversations, sendChat } from '../../api/features';
+import { chatPromptsForLevel } from '../../config/classSuggestions';
+import { ChatText } from '../../components/ChatText';
 
 const SendIcon: any = Send;
 
@@ -20,8 +22,9 @@ interface Message {
 
 export function ChatbotScreen() {
   const { dark, colors: c } = useTheme();
-  const { language } = useLanguage();
+  const { language, setLanguage } = useLanguage();
   const [input, setInput] = useState('');
+  const [level, setLevel] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [aiLive, setAiLive] = useState<string>('');
@@ -37,6 +40,7 @@ export function ChatbotScreen() {
   ]);
 
   useEffect(() => {
+    fetchProfile().then((p) => setLevel(p?.education?.level ?? null)).catch(() => {});
     fetchAiStatus().then((s) => setAiLive(s?.status === 'offline' ? 'AI counselor is offline right now.' : '')).catch(() => {});
     fetchConversations().then(async (convs) => {
       if (!convs[0]?.id) return;
@@ -115,10 +119,17 @@ export function ChatbotScreen() {
         ListHeaderComponent={
           <Animated.View entering={FadeInDown.duration(350)} style={styles.header}>
             <Text style={styles.eyebrow}>AI CAREER ASSISTANT</Text>
-            <Text style={[styles.title, { color: c.text }]}>NexStep Chatbot</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text style={[styles.title, { color: c.text }]}>NexStep Chatbot</Text>
+              {/* Language toggle inside the chat, as on the website (scope Screen 6). */}
+              <TouchableOpacity onPress={() => setLanguage(language === 'ur' ? 'en' : 'ur')} accessibilityLabel="Switch language"
+                style={{ paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: c.surface2 }}>
+                <Text style={{ color: Colors.primary, fontWeight: FontWeight.bold }}>{language === 'ur' ? 'EN' : 'اردو'}</Text>
+              </TouchableOpacity>
+            </View>
             <View style={[styles.discBox, { backgroundColor: c.surface2 }]}>
               <Text style={[styles.discText, { color: c.muted }]}>
-                {aiLive || 'AI advice follows HEC/BISE rules. Check official prospectuses for fees and deadlines.'}
+                {aiLive ? `${aiLive} ` : ''}{language === 'ur' ? 'نیکسٹ سٹیپ اے آئی صرف مشورہ دیتا ہے، ضمانت نہیں۔ یہ داخلہ افسر یا لائسنس یافتہ کونسلر نہیں — فیصلے سے پہلے میرٹ، فیس اور تاریخیں یونیورسٹی سے تصدیق کریں۔' : 'NexStep AI gives suggestions, not guarantees. It is not an admissions officer or a licensed counsellor — confirm merit, fees and deadlines with the university before you decide.'}
               </Text>
             </View>
           </Animated.View>
@@ -133,7 +144,9 @@ export function ChatbotScreen() {
                 borderBottomLeftRadius: item.sender === 'bot' ? 4 : Radius.xl,
               }
             ]}>
-              <Text style={[styles.msgText, { color: item.sender === 'user' ? '#06110d' : c.text }]}>{item.text}</Text>
+              {item.sender === 'user'
+                ? <Text style={[styles.msgText, { color: '#06110d' }]}>{item.text}</Text>
+                : <ChatText text={item.text} style={[styles.msgText, { color: c.text }]} />}
               <Text style={[styles.msgTime, { color: item.sender === 'user' ? 'rgba(6,17,13,0.6)' : c.muted }]}>{item.timestamp}</Text>
             </View>
           </View>
@@ -151,7 +164,7 @@ export function ChatbotScreen() {
       {/* Suggested Prompts */}
       <View style={styles.promptBar}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.xs, paddingHorizontal: Spacing.md }}>
-          {['Best CS Universities in Pakistan?', 'Ehsaas Scholarship Eligibility', 'F.Sc Pre-Med vs Pre-Eng', 'How to build ATS resume?'].map((p, i) => (
+          {chatPromptsForLevel(level, language).map((p, i) => (
             <TouchableOpacity key={i} onPress={() => setInput(p)} style={[styles.promptChip, { backgroundColor: c.surface2 }]}>
               <Text style={[styles.promptText, { color: c.text }]}>{p}</Text>
             </TouchableOpacity>

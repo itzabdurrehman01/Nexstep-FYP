@@ -9,16 +9,11 @@ import { Button } from '../../components/Button';
 import { FeatureGate } from '../../components/FeatureGate';
 import { evaluateInterview, fetchMockInterviewHistory, fetchProfile } from '../../api/careers';
 import { createMockInterview, fetchMyMentors, submitMockInterview } from '../../api/features';
+import { getQuestionsForCategory, interviewCategoriesFor } from '../../config/interviewQuestions';
 
 const RefreshCwIcon: any = RefreshCw;
 const AwardIcon: any = Award;
 
-const INTERVIEW_QUESTIONS = [
-  'Can you explain the difference between state and props in React Native?',
-  'How do you optimize SQL database query performance for large tables?',
-  'Describe a challenging project you worked on and how you handled technical trade-offs.',
-  'What is the event loop in JavaScript and how does asynchronous execution work?',
-];
 
 export function MockInterviewScreen() {
   const { dark, colors: c } = useTheme();
@@ -28,10 +23,28 @@ export function MockInterviewScreen() {
   const [feedback, setFeedback] = useState<any>(null);
   const [history, setHistory] = useState<any[]>([]);
   const [answers, setAnswers] = useState<{ question: string; transcript: string }[]>([]);
+  // Interview types that fit this class and group (same list as the website).
+  const [categories, setCategories] = useState<string[]>(interviewCategoriesFor(null, null));
+  const [category, setCategory] = useState<string>(categories[0]);
+  const questions = getQuestionsForCategory(category, 5);
+  const INTERVIEW_QUESTIONS = questions.map((q) => q.q);
 
   React.useEffect(() => {
     fetchMockInterviewHistory().then(setHistory).catch(() => {});
+    fetchProfile().then((p) => {
+      const list = interviewCategoriesFor(p?.education?.level, p?.education?.stream || p?.preferredStream);
+      setCategories(list);
+      setCategory(list[0]);
+    }).catch(() => {});
   }, []);
+
+  const chooseCategory = (next: string) => {
+    setCategory(next);
+    setQIndex(0);
+    setAnswers([]);
+    setFeedback(null);
+    setUserAnswer('');
+  };
 
   const handleSubmitAnswer = async () => {
     if (!userAnswer.trim()) {
@@ -44,7 +57,7 @@ export function MockInterviewScreen() {
       const result = await evaluateInterview({
         question: INTERVIEW_QUESTIONS[qIndex],
         answer: userAnswer.trim(),
-        category: 'Career and technical interview',
+        category,
         difficulty: 'Medium',
         profile,
       });
@@ -60,7 +73,7 @@ export function MockInterviewScreen() {
       if (nextAnswers.length >= 2) {
         const mentors = await fetchMyMentors().catch(() => []);
         if (mentors[0]?.id) {
-          const saved = await createMockInterview({ mentorId: mentors[0].id, category: 'Career and technical interview', answers: nextAnswers }).catch(() => null);
+          const saved = await createMockInterview({ mentorId: mentors[0].id, category, answers: nextAnswers }).catch(() => null);
           if (saved?.id) await submitMockInterview(saved.id).catch(() => {});
           fetchMockInterviewHistory().then(setHistory).catch(() => {});
         }
@@ -89,13 +102,22 @@ export function MockInterviewScreen() {
           <Text style={styles.eyebrow}>AI INTERVIEW SIMULATOR</Text>
           <Text style={[styles.title, { color: c.text }]}>Mock Interview AI</Text>
           <Text style={[styles.subtitle, { color: c.muted }]}>
-            Practice software, medical, or engineering interview questions with instant AI scoring.
+            Practise the interviews that fit your class, with instant AI scoring.
           </Text>
         </Animated.View>
+
+        <View style={styles.chips}>
+          {categories.map((item) => (
+            <TouchableOpacity key={item} onPress={() => chooseCategory(item)} style={[styles.chip, { backgroundColor: category === item ? Colors.primary : c.surface2 }]}>
+              <Text style={{ color: category === item ? '#06110d' : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{item}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
 
         <Card dark={dark} elevated style={styles.card}>
           <Text style={[styles.qBadge, { color: Colors.primary }]}>QUESTION {qIndex + 1} OF {INTERVIEW_QUESTIONS.length}</Text>
           <Text style={[styles.qText, { color: c.text }]}>{INTERVIEW_QUESTIONS[qIndex]}</Text>
+          {!!questions[qIndex]?.hint && <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Tip: {questions[qIndex].hint}</Text>}
 
           <Text style={[styles.label, { color: c.text, marginTop: Spacing.sm }]}>Your Answer Response:</Text>
           <TextInput
@@ -166,6 +188,8 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: Spacing['2xl'], paddingBottom: 60, gap: Spacing.lg },
   header: { gap: Spacing.xs },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
+  chip: { paddingHorizontal: Spacing.md, paddingVertical: 8, borderRadius: Radius.lg },
   eyebrow: { color: Colors.primary, fontSize: FontSize.xs, letterSpacing: 1.2, fontWeight: FontWeight.extrabold },
   title: { fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
   subtitle: { fontSize: FontSize.sm, lineHeight: 20 },

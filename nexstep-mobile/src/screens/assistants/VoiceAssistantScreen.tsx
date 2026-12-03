@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import * as Speech from 'expo-speech';
@@ -9,17 +9,13 @@ import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme
 import { Card } from '../../components/Card';
 import { fetchProfile } from '../../api/careers';
 import { sendChat } from '../../api/features';
+import { chatPromptsForLevel } from '../../config/classSuggestions';
+import { ChatText } from '../../components/ChatText';
 
 const MicIcon: any = Mic;
 const Volume2Icon: any = Volume2;
 const SparklesIcon: any = Sparkles;
 
-const SAMPLE = [
-  'What is the merit cutoff for NUST CS?',
-  'List top need-based scholarships in Punjab',
-  'Suggest careers for Science Computer group',
-  'How to prepare for ECAT entrance test?',
-];
 
 export function VoiceAssistantScreen() {
   const { dark, colors: c } = useTheme();
@@ -27,6 +23,11 @@ export function VoiceAssistantScreen() {
   const [spoken, setSpoken] = useState('');
   const [aiResponse, setAiResponse] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [level, setLevel] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetchProfile().then((p) => setLevel(p?.education?.level ?? null)).catch(() => {});
+  }, []);
 
   const ask = async (text: string) => {
     const message = text.trim();
@@ -79,13 +80,13 @@ export function VoiceAssistantScreen() {
             <Volume2Icon size={20} color={Colors.primary} />
             <Text style={[styles.respTitle, { color: c.text }]}>AI Voice Response</Text>
           </View>
-          <Text style={[styles.respText, { color: c.text }]}>{aiResponse}</Text>
+          <ChatText text={aiResponse} style={[styles.respText, { color: c.text }]} />
         </Card>
       )}
 
       <Card dark={dark} elevated style={styles.card}>
         <Text style={[styles.cardTitle, { color: c.text }]}>Sample voice commands</Text>
-        {SAMPLE.map((cmd) => (
+        {chatPromptsForLevel(level, language).slice(0, 4).map((cmd) => (
           <TouchableOpacity key={cmd} onPress={() => ask(cmd)} style={[styles.cmdRow, { backgroundColor: c.surface2 }]}>
             <SparklesIcon size={16} color={Colors.primary} />
             <Text style={[styles.cmdText, { color: c.text }]}>{cmd}</Text>

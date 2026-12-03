@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Linking } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { Compass, CheckCircle2, ArrowRight, BookOpen, GraduationCap, Award, Calculator } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
@@ -8,6 +8,7 @@ import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { fetchProfile } from '../../api/careers';
 import { normalizeStream } from '../../config/access';
+import { apiClient } from '../../api/client';
 
 function groupFromStream(stream?: string | null) {
   const s = normalizeStream(stream).toLowerCase();
@@ -43,12 +44,21 @@ export function FscMapperScreen({ onNavigate }: Props) {
   const { dark, colors: c } = useTheme();
   const [selectedStream, setSelectedStream] = useState(FSC_GROUPS[2]); // Default ICS
   const [fscPct, setFscPct] = useState('76');
-  const [entryScore, setEntryScore] = useState('145');
+  const [entryScore, setEntryScore] = useState('75');
   const [calcResult, setCalcResult] = useState<any>(null);
+  const [calculating, setCalculating] = useState(false);
+  // Entry test guide (same data as the website): pattern, cut-offs, careers, dates, tips.
+  const [tests, setTests] = useState<any[]>([]);
+  const [openTest, setOpenTest] = useState<string | null>(null);
+  useEffect(() => {
+    apiClient.get('/api/entry-tests').then(({ data }) => setTests(Array.isArray(data?.data) ? data.data : [])).catch(() => setTests([]));
+  }, []);
+  const [profile, setProfile] = useState<any>(null);
 
   useEffect(() => {
     fetchProfile().then((p) => {
       if (!p) return;
+      setProfile(p);
       const group = groupFromStream(p.preferredStream || p.education?.stream);
       if (group) setSelectedStream(group);
       if (p.marks?.fscPct) setFscPct(String(p.marks.fscPct));
@@ -62,19 +72,23 @@ export function FscMapperScreen({ onNavigate }: Props) {
   const [sub3Grade, setSub3Grade] = useState('B');
   const [ibccResult, setIbccResult] = useState<any>(null);
 
-  const handleCalculateMerit = () => {
-    const fsc = Number(fscPct);
-    const test = Number(entryScore);
-    const agg = Math.round((fsc * 0.5) + ((test / 200) * 100 * 0.5));
-    setCalcResult({
-      aggregatePct: agg,
-      eligibleUnis: [
-        { name: 'NUST Islamabad', program: 'BS Computer Science', status: agg >= 78 ? 'Safe (78%+ Cutoff)' : 'Borderline' },
-        { name: 'FAST-NUCES Lahore', program: 'BS Software Engineering', status: agg >= 74 ? 'Safe (74%+ Cutoff)' : 'Reach' },
-        { name: 'COMSATS Islamabad', program: 'BS AI & Data Science', status: agg >= 70 ? 'Safe (70%+ Cutoff)' : 'Reach' },
-        { name: 'UET Lahore', program: 'BS Computer Engineering', status: agg >= 72 ? 'Safe (72%+ Cutoff)' : 'Reach' },
-      ]
-    });
+  // Same server calculation as the website, so both apps show the same careers and campuses for the same marks.
+  const handleCalculateMerit = async () => {
+    setCalculating(true);
+    try {
+      const { data } = await apiClient.post('/api/calculate-fsc', {
+        fscPct: Number(fscPct) || 0,
+        entryTestScore: Number(entryScore) || 0,
+        stream: selectedStream.title,
+        city: profile?.city || '',
+        budgetAnnualPkr: profile?.budgetAnnualPkr || 0,
+        interests: Array.isArray(profile?.interests) ? profile.interests.join(', ') : (profile?.interests || ''),
+        topRiasecCluster: profile?.topRiasecCluster || '',
+      });
+      setCalcResult({ aggregateScore: Number(data?.aggregateScore) || 0, matches: Array.isArray(data?.matches) ? data.matches.slice(0, 6) : [] });
+    } catch {
+      setCalcResult({ aggregateScore: 0, matches: [], error: 'Could not calculate right now. Please try again.' });
+    } finally { setCalculating(false); }
   };
 
   const handleCalculateIBCC = () => {
@@ -186,31 +200,67 @@ export function FscMapperScreen({ onNavigate }: Props) {
             <TextInput value={fscPct} onChangeText={setFscPct} keyboardType="numeric" style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.label, { color: c.text }]}>ECAT / NET / NTS (out of 200)</Text>
+            <Text style={[styles.label, { color: c.text }]}>Entry Test Score %</Text>
             <TextInput value={entryScore} onChangeText={setEntryScore} keyboardType="numeric" style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]} />
           </View>
         </View>
 
-        <Button title="Calculate University Aggregate" onPress={handleCalculateMerit} style={{ marginTop: Spacing.sm }} />
+        <Button title={calculating ? 'Calculating…' : 'Calculate University Aggregate'} onPress={handleCalculateMerit} disabled={calculating} style={{ marginTop: Spacing.sm }} />
 
         {calcResult && (
           <View style={styles.resultBox}>
             <View style={styles.resultHeader}>
               <Text style={[styles.resultTitle, { color: c.text }]}>Estimated Merit Aggregate</Text>
-              <Text style={styles.aggBadge}>{calcResult.aggregatePct}%</Text>
+              <Text style={styles.aggBadge}>{calcResult.aggregateScore}%</Text>
             </View>
-            {calcResult.eligibleUnis.map((u: any, i: number) => (
-              <View key={i} style={[styles.uniRow, { backgroundColor: c.surface2 }]}>
+            {!!calcResult.error && <Text style={{ color: Colors.danger }}>{calcResult.error}</Text>}
+            {calcResult.matches.map((car: any) => (
+              <View key={car.id} style={[styles.uniRow, { backgroundColor: c.surface2 }]}>
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.uniName, { color: c.text }]}>{u.name}</Text>
-                  <Text style={[styles.uniProg, { color: c.muted }]}>{u.program}</Text>
+                  <Text style={[styles.uniName, { color: c.text }]}>{car.title}</Text>
+                  <Text style={[styles.uniProg, { color: c.muted }]}>
+                    {(car.topUniversities || []).slice(0, 3).map((u: any) => (typeof u === 'string' ? u : `${u.name}${u.city ? ` (${u.city})` : ''}`)).join(', ') || 'Review university options'}
+                  </Text>
                 </View>
-                <Text style={styles.uniStatus}>{u.status}</Text>
+                {/* Strong / Possible / Reach each get their own colour, as on the website. */}
+                <Text style={[styles.uniStatus, { color: car.fitCategory === 'Strong Match' ? Colors.primary : car.fitCategory === 'Possible Match' ? Colors.warning : Colors.danger }]}>{car.fitCategory}</Text>
               </View>
             ))}
           </View>
         )}
       </Card>
+
+      {tests.length > 0 && (
+        <Card dark={dark} elevated style={{ padding: Spacing.lg, gap: Spacing.sm }}>
+          <Text style={[styles.detailHeading, { color: c.text }]}>Entry test guide</Text>
+          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Which test unlocks which career, the paper pattern, typical cut-offs and when to register.</Text>
+          {tests.map((t) => {
+            const open = openTest === t.id;
+            return (
+              <View key={t.id} style={{ borderWidth: 1, borderColor: c.border, borderRadius: Radius.lg, padding: Spacing.md, gap: 4 }}>
+                <TouchableOpacity onPress={() => setOpenTest(open ? null : t.id)}>
+                  <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>{t.name} {open ? '▾' : '▸'}</Text>
+                  <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{t.fullName}</Text>
+                </TouchableOpacity>
+                {open && (
+                  <View style={{ gap: 3 }}>
+                    <Text style={{ color: c.text, fontSize: FontSize.xs }}><Text style={{ fontWeight: FontWeight.bold }}>Unlocks: </Text>{(t.targetCareers || []).join(', ')}</Text>
+                    <Text style={{ color: c.text, fontSize: FontSize.xs }}><Text style={{ fontWeight: FontWeight.bold }}>Syllabus / pattern: </Text>{t.testPattern}</Text>
+                    <Text style={{ color: c.text, fontSize: FontSize.xs }}><Text style={{ fontWeight: FontWeight.bold }}>Cut-offs: </Text>{t.cutoffRangePct}</Text>
+                    <Text style={{ color: c.text, fontSize: FontSize.xs }}><Text style={{ fontWeight: FontWeight.bold }}>Registration: </Text>{t.registrationMonth} · {t.conductedBy}</Text>
+                    {(t.preparationTips || []).map((tip: string) => <Text key={tip} style={{ color: c.muted, fontSize: FontSize.xs }}>• {tip}</Text>)}
+                    {!!t.officialUrl && (
+                      <TouchableOpacity onPress={() => Linking.openURL(t.officialUrl)}>
+                        <Text style={{ color: Colors.primary, fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>Official website ↗</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </Card>
+      )}
     </ScrollView>
   );
 }
@@ -234,7 +284,7 @@ const styles = StyleSheet.create({
   detailRow: { gap: 2 },
   detailLabel: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
   detailVal: { fontSize: FontSize.sm },
-  ibccHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  ibccHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.xs },
   ibccBadge: { backgroundColor: Colors.accent + '20', color: Colors.accent, fontSize: FontSize.xs, fontWeight: FontWeight.extrabold, paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: Radius.md },
   grid2: { flexDirection: 'row', gap: Spacing.md },
   grid3: { gap: Spacing.sm, marginTop: Spacing.xs },

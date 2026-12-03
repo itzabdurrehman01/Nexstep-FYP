@@ -5,6 +5,7 @@ import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme
 import { Card } from '../../components/Card';
 import { apiClient } from '../../api/client';
 import { fetchProfile } from '../../api/careers';
+import { profileStream, programmesForStream } from '../../utils/streamMatch';
 
 const FALLBACK_PROGRAMS = ['Computer Science', 'Software Engineering', 'Electrical Engineering', 'MBBS', 'BBA'];
 
@@ -13,6 +14,7 @@ export function MeritCalculatorScreen() {
   const [fscPct, setFscPct] = useState('');
   const [testScore, setTestScore] = useState('');
   const [program, setProgram] = useState('Computer Science');
+  const [stream, setStream] = useState<string | null>(null);
   const [year, setYear] = useState('2024-25');
   const [cutoffs, setCutoffs] = useState<any[]>([]);
   const [results, setResults] = useState<any>(null);
@@ -22,16 +24,18 @@ export function MeritCalculatorScreen() {
   useEffect(() => {
     apiClient.get('/api/merit-cutoffs').then(({ data }) => setCutoffs(Array.isArray(data?.data) ? data.data : [])).catch(() => {});
     fetchProfile().then((profile) => {
+      setStream(profileStream(profile) || null);
       if (profile?.marks?.fscPct) setFscPct(String(profile.marks.fscPct));
       if (profile?.marks?.entryTestScore) setTestScore(String(profile.marks.entryTestScore));
       if (profile?.targetCareer) setProgram(profile.targetCareer);
     }).catch(() => {});
   }, []);
 
+  // Only programmes the student's group can apply to, best matches first (same rule as the website).
   const programs = useMemo(() => {
     const names = [...new Set(cutoffs.filter((row) => row.academic_year === year).map((row) => row.program_name))].sort();
-    return names.length ? names : FALLBACK_PROGRAMS;
-  }, [cutoffs, year]);
+    return programmesForStream(names.length ? names : FALLBACK_PROGRAMS, stream);
+  }, [cutoffs, year, stream]);
   const years = useMemo(() => {
     const list = [...new Set(cutoffs.map((row) => row.academic_year))].sort().reverse();
     return list.length ? list : ['2024-25', '2023-24'];
@@ -88,7 +92,7 @@ export function MeritCalculatorScreen() {
           </TouchableOpacity>
         ))}
       </View>
-      {!!aggregate && <Text style={{ color: c.text }}>Your aggregate (50/50): {aggregate}%</Text>}
+      {!!aggregate && <Text style={{ color: c.text }}>Quick estimate (FSc 50% + test 50%): {aggregate}%. Each university below uses its own weighting.</Text>}
       {!!error && <Text style={{ color: Colors.danger }}>{error}</Text>}
       <TouchableOpacity onPress={calculate} disabled={loading} style={[styles.button, { backgroundColor: Colors.primary }]}>
         {loading ? <ActivityIndicator color="#06110d" /> : <Text style={styles.buttonText}>Calculate my chances</Text>}
@@ -99,7 +103,7 @@ export function MeritCalculatorScreen() {
           <Text style={[styles.cardTitle, { color: c.text }]}>{row.universityName}</Text>
           <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{row.programName}</Text>
           <Text style={{ color: Colors.primary, fontWeight: FontWeight.bold, marginTop: 6 }}>{String(row.chance || 'Result').split('_').join(' ')}</Text>
-          <Text style={{ color: c.text, fontSize: FontSize.sm }}>Your score {row.yourAggregate}% · Cutoff {row.meritCutoff}% · Gap {row.gap}%</Text>
+          <Text style={{ color: c.text, fontSize: FontSize.sm }}>Your score {row.yourAggregate}% · Cutoff {row.meritCutoff}% · Gap {row.gap}%{row.fscWeight ? ` · FSc ${row.fscWeight}% + test ${row.testWeight}%` : ''}</Text>
         </Card>
       ))}
       {results && !results.results?.length && <Text style={{ color: c.muted }}>{results.message || 'No cut-offs matched that programme.'}</Text>}
