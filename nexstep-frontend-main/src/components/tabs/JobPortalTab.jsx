@@ -62,7 +62,8 @@ const toJobListing = (job, index) => {
     stipendSalary: salaryDisplay,
     description: job?.description || 'Open opportunity details are available through the official listing.',
     requirements: rawSkills.length > 0 ? rawSkills : ['Communication', 'Teamwork', 'Problem Solving'],
-    applyUrl: job?.applyUrl || job?.applicationUrl || job?.applyLink || 'https://njp.gov.pk',
+    applyUrl: job?.applyUrl || job?.applicationUrl || job?.applyLink || job?.officialUrl || 'https://njp.gov.pk',
+    officialUrl: job?.officialUrl || job?.applyUrl || job?.applicationUrl || job?.applyLink || 'https://njp.gov.pk',
   };
 };
 
@@ -120,6 +121,8 @@ export function JobPortalTab({ profile, lang = 'en' }) {
   }, [listings]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleApply = (job) => {
+    // Applying happens on the employer's site; NexStep only tracks it.
+    window.open(job.applyUrl, '_blank', 'noopener,noreferrer');
     if (!appliedJobIds.includes(job.id)) {
       setAppliedJobIds(prev => [...prev, job.id]);
       fetch('/api/applications', {
@@ -387,7 +390,7 @@ export function JobPortalTab({ profile, lang = 'en' }) {
                     <button
                       onClick={() => handleApply(job)}
                       disabled={isApplied}
-                      aria-label={isApplied ? `Application submitted for ${job.title}` : `Quick apply to ${job.title} with resume`}
+                      aria-label={isApplied ? `Application submitted for ${job.title}` : `Apply to ${job.title} on the employer's website`}
                       className={`ns-btn ns-btn-sm inline-flex items-center gap-1.5 ${
                         isApplied ? 'ns-btn-secondary' : 'ns-btn-primary'
                       }`}
@@ -399,7 +402,7 @@ export function JobPortalTab({ profile, lang = 'en' }) {
                         </>
                       ) : (
                         <>
-                          <span>Quick Apply with Resume</span>
+                          <span>Apply on Official Site</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </>
                       )}

@@ -25,6 +25,7 @@ import { CityMap } from '../career/CityMap.jsx';
 import { matchesStream, profileStream } from '../../utils/streamMatch.js';
 import { useRestoredValue } from '../../hooks/useRestoredValue.js';
 import { trackUsage } from '../../utils/usageTracker.js';
+import { FIELD_GROUPS, fieldsForPrograms } from '../../utils/fieldOfStudy.js';
 
 const toUniversity = (university, index) => ({
   ...university,
@@ -39,6 +40,7 @@ const toUniversity = (university, index) => ({
   websiteUrl: university?.websiteUrl || university?.admissionsUrl || university?.officialWebsite || university?.official_website || university?.official_url || 'https://www.hec.gov.pk/english/universities/pages/recognised.aspx',
   programs: Array.isArray(university?.programs) ? university.programs : [],
   hasHostel: Boolean(university?.hasHostel),
+  fields: fieldsForPrograms(Array.isArray(university?.programs) ? university.programs : []),
 });
 
 export function UniversitiesTab({ profile, lang }) {
@@ -46,6 +48,7 @@ export function UniversitiesTab({ profile, lang }) {
 
   const [search, setSearch] = useState('');
   const [selectedCity, setSelectedCity] = useRestoredValue('', 'All');
+  const [selectedField, setSelectedField] = useState('All');
   const [selectedType, setSelectedType] = useState('All');
   const [selectedTier, setSelectedTier] = useState('All');
   const [maxFee, setMaxFee] = useState(1500000);
@@ -75,6 +78,7 @@ export function UniversitiesTab({ profile, lang }) {
       if (selectedType !== 'All' && u.type.toLowerCase() !== selectedType.toLowerCase()) return false;
       if (selectedTier !== 'All' && u.hecRankTier.toLowerCase() !== selectedTier.toLowerCase()) return false;
       if (u.annualFeePkr && u.annualFeePkr > maxFee) return false;
+      if (selectedField !== 'All' && !u.fields.includes(selectedField)) return false;
       if (search) {
         const q = search.toLowerCase();
         return u.name.toLowerCase().includes(q) || (u.shortName || '').toLowerCase().includes(q) ||
@@ -85,7 +89,11 @@ export function UniversitiesTab({ profile, lang }) {
     if (!studentStream) return base;
     const matched = base.filter((u) => matchesStream(`${u.name} ${(u.programs || []).join(' ')} ${u.description || ''}`, studentStream));
     return matched.length ? matched : base;
-  }, [allUnis, search, selectedCity, selectedType, selectedTier, maxFee, studentStream]);
+  }, [allUnis, search, selectedCity, selectedType, selectedTier, selectedField, maxFee, studentStream]);
+
+  const fieldOptions = useMemo(() => FIELD_GROUPS.map(([name]) => name)
+    .map((name) => ({ value: name, label: name, hint: `${allUnis.filter((u) => u.fields.includes(name)).length} universities` }))
+    .filter((o) => !o.hint.startsWith('0 ')), [allUnis]);
 
   const recommended = useMemo(() => {
     const marks = Number(profile?.marks?.fscPct || profile?.marks?.matricPct || 0);
@@ -252,7 +260,7 @@ export function UniversitiesTab({ profile, lang }) {
             )}
           </AnimatePresence>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 min-w-0">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 min-w-0">
             <div className="lg:col-span-2 relative">
               <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" aria-hidden="true" />
               <input
@@ -282,6 +290,12 @@ export function UniversitiesTab({ profile, lang }) {
               <label className="ns-input-label sr-only" htmlFor="uni-tier-filter">HEC Tier Filter</label>
               <SearchableSelect id="uni-tier-filter" ariaLabel="Filter by HEC rank tier" value={selectedTier} onChange={setSelectedTier}
                 options={tierOptions} allLabel={tr("All Tiers", lang)} searchPlaceholder="Search tier…" />
+            </div>
+
+            <div>
+              <label className="ns-input-label sr-only" htmlFor="uni-field-filter">Field of study</label>
+              <SearchableSelect id="uni-field-filter" ariaLabel="Filter by field of study" value={selectedField} onChange={setSelectedField}
+                options={fieldOptions} allLabel={lang === 'ur' ? 'تمام شعبے' : 'All fields of study'} searchPlaceholder="Search field…" />
             </div>
           </div>
 
@@ -365,7 +379,7 @@ export function UniversitiesTab({ profile, lang }) {
               </p>
               <div className="ns-empty-actions">
                 <button
-                  onClick={() => { setSearch(''); setSelectedCity('All'); setSelectedType('All'); setSelectedTier('All'); setMaxFee(1500000); }}
+                  onClick={() => { setSearch(''); setSelectedCity('All'); setSelectedType('All'); setSelectedTier('All'); setSelectedField('All'); setMaxFee(1500000); }}
                   className="ns-btn ns-btn-secondary ns-btn-sm"
                 >
                   Reset All Filters
@@ -414,7 +428,7 @@ export function UniversitiesTab({ profile, lang }) {
                           </div>
                           <span className="ns-badge ns-badge-match">
                             <Check className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{uni.sourceName || 'HEC Pakistan Recognized'} • {uni.isSample ? 'SAMPLE' : 'VERIFIED'}</span>
+                            <span className="truncate">{uni.sourceName || 'HEC Pakistan Recognized'} • {uni.isSample ? 'SAMPLE' : 'VERIFIED'}{uni.verifiedYear ? ` • checked ${uni.verifiedYear}` : ''}</span>
                           </span>
                         </div>
                       </div>

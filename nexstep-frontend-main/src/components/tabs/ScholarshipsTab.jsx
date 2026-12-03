@@ -35,6 +35,8 @@ const toScholarship = (scholarship, index) => ({
   applicationUrl: scholarship?.applicationUrl || scholarship?.officialUrl || scholarship?.application_url || scholarship?.official_url || 'https://www.hec.gov.pk/english/scholarshipsgrants/Pages/default.aspx',
   eligibilityScore: Number(scholarship?.eligibilityScore) || 0,
   eligibility: scholarship?.eligibility || '',
+  fieldsOfStudy: Array.isArray(scholarship?.fieldsOfStudy) && scholarship.fieldsOfStudy.length ? scholarship.fieldsOfStudy : ['All fields'],
+  verifiedYear: scholarship?.verifiedYear || null,
 });
 
 export function ScholarshipsTab({ profile = {}, lang }) {
@@ -42,6 +44,10 @@ export function ScholarshipsTab({ profile = {}, lang }) {
 
   const [selectedProvince, setSelectedProvince] = useRestoredValue(normalizeProvince(profile?.province), 'All');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [selectedField, setSelectedField] = useState('All');
+  // Screen 7 filters: family income and the student's own marks, prefilled from the profile.
+  const [incomeFilter, setIncomeFilter] = useState(String(Number(profile?.familyMonthlyIncomePkr) || ''));
+  const [meritFilter, setMeritFilter] = useState(String(Number(profile?.marks?.fscPct || profile?.marks?.matricPct) || ''));
   const [allScholarships, setAllScholarships] = useState(SCHOLARSHIPS_DATA.map(toScholarship));
   const [search, setSearch] = useState('');
   const [bookmarkedIds, setBookmarkedIds] = useState([]);
@@ -72,6 +78,11 @@ export function ScholarshipsTab({ profile = {}, lang }) {
     const base = allScholarships.filter((sch) => {
       if (selectedProvince !== 'All' && !(sch.province || '').toLowerCase().includes(selectedProvince.toLowerCase()) && !isNational(sch.province)) return false;
       if (selectedCategory !== 'All' && (sch.category || '') !== selectedCategory) return false;
+      if (selectedField !== 'All' && !sch.fieldsOfStudy.includes(selectedField) && !sch.fieldsOfStudy.includes('All fields')) return false;
+      const income = Number(incomeFilter) || 0;
+      if (income > 0 && sch.maxFamilyIncomePkr > 0 && income > sch.maxFamilyIncomePkr) return false;
+      const marks = Number(meritFilter) || 0;
+      if (marks > 0 && sch.minAcademicPct > marks) return false;
       if (search) {
         const q = search.toLowerCase();
         return `${sch.title} ${sch.provider} ${sch.description || ''}`.toLowerCase().includes(q);
@@ -81,7 +92,7 @@ export function ScholarshipsTab({ profile = {}, lang }) {
     if (!studentStream) return base;
     const matched = base.filter((sch) => matchesStream(`${sch.title} ${sch.provider} ${sch.description || ''} ${sch.category || ''}`, studentStream));
     return matched.length ? matched : base;
-  }, [allScholarships, selectedProvince, selectedCategory, search, studentStream]);
+  }, [allScholarships, selectedProvince, selectedCategory, selectedField, incomeFilter, meritFilter, search, studentStream]);
 
   // Dropdown options are built from the scholarships themselves.
   const provinceOptions = useMemo(() => {
@@ -93,6 +104,11 @@ export function ScholarshipsTab({ profile = {}, lang }) {
     const m = new Map();
     allScholarships.forEach((s) => { if (s.category) m.set(s.category, (m.get(s.category) || 0) + 1); });
     return [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([c, n]) => ({ value: c, label: c, hint: `${n}` }));
+  }, [allScholarships]);
+  const fieldOptions = useMemo(() => {
+    const m = new Map();
+    allScholarships.forEach((s) => s.fieldsOfStudy.forEach((f) => { if (f !== 'All fields') m.set(f, (m.get(f) || 0) + 1); }));
+    return [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([f, n]) => ({ value: f, label: f, hint: `${n} + open to all fields` }));
   }, [allScholarships]);
   const scholarshipOptions = useMemo(() => allScholarships.map((s) => ({ value: s.id, label: s.title, hint: [s.provider, s.province].filter(Boolean).join(' · ') })), [allScholarships]);
 
@@ -186,13 +202,25 @@ export function ScholarshipsTab({ profile = {}, lang }) {
             </div>
 
             <div>
-              <label className="ns-input-label">Household Income Match</label>
-              <div className="ns-select pointer-events-none flex items-center" aria-hidden="false">
-                <DollarSign className="w-4 h-4 text-emerald-500 shrink-0" />
-                <span className="ml-2 text-sm font-bold text-emerald-700 dark:text-emerald-400 truncate">
-                  PKR {(Number(profile.familyMonthlyIncomePkr) || 0).toLocaleString()} / month
-                </span>
+              <label className="ns-input-label" htmlFor="sch-field">{lang === 'ur' ? 'شعبہ' : 'Field of study'}</label>
+              <SearchableSelect id="sch-field" ariaLabel="Filter scholarships by field of study" value={selectedField} onChange={setSelectedField}
+                options={fieldOptions} allLabel="All fields" searchPlaceholder="Search field…" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
+            <div>
+              <label className="ns-input-label" htmlFor="sch-income">{lang === 'ur' ? 'ماہانہ خاندانی آمدن (روپے)' : 'Monthly family income (PKR)'}</label>
+              <div className="relative">
+                <DollarSign className="w-4 h-4 text-emerald-500 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                <input id="sch-income" type="number" min="0" inputMode="numeric" value={incomeFilter} onChange={(e) => setIncomeFilter(e.target.value)}
+                  className="ns-input pl-9" placeholder="e.g. 45000 — hides schemes with a lower income limit" />
               </div>
+            </div>
+            <div>
+              <label className="ns-input-label" htmlFor="sch-merit">{lang === 'ur' ? 'آپ کے نمبر (%)' : 'Your marks (%) — minimum merit'}</label>
+              <input id="sch-merit" type="number" min="0" max="100" inputMode="decimal" value={meritFilter} onChange={(e) => setMeritFilter(e.target.value)}
+                className="ns-input" placeholder="e.g. 72 — hides schemes needing higher marks" />
             </div>
           </div>
         </div>
@@ -291,7 +319,7 @@ export function ScholarshipsTab({ profile = {}, lang }) {
                           <span className="text-sm text-slate-500 dark:text-slate-400 truncate">{sch.provider}</span>
                           <span className="ns-badge ns-badge-match">
                             <CheckCircle2 className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{sch.sourceName || 'National Scholarship Fund'} • {sch.verificationStatus || 'VERIFIED'}</span>
+                            <span className="truncate">{sch.sourceName || 'National Scholarship Fund'} • {sch.verificationStatus || (sch.isSample ? 'SAMPLE' : 'UNVERIFIED')}{sch.verifiedYear ? ` • checked ${sch.verifiedYear}` : ''}</span>
                           </span>
                         </div>
                       </div>

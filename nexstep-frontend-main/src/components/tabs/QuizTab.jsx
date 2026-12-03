@@ -17,6 +17,31 @@ const btnPrimary = 'inline-flex items-center justify-center gap-2 h-10 px-4 roun
 const btnGhost = 'inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 cursor-pointer';
 const draftKey = (userId, attempt) => `ns_interest_quiz_draft_${userId || 'guest'}_${attempt}`;
 
+async function loadRiasecPack(userId, attempt, level, stream, interest) {
+  const local = buildPersonalQuiz(userId, attempt);
+  const params = new URLSearchParams({ attempt: String(attempt || 0) });
+  if (level) params.set('level', level);
+  if (stream) params.set('stream', stream);
+  if (interest) params.set('interest', interest);
+  try {
+    const res = await fetch(`/api/riasec/questions?${params}`, { credentials: 'include' });
+    if (!res.ok) return { ...local, source: 'static' };
+    const body = await res.json();
+    const questions = Array.isArray(body?.data) ? body.data : [];
+    if (questions.length < 12) return { ...local, source: 'static' };
+    return {
+      riasec: questions,
+      subject: local.subject,
+      seed: body.seed || local.seed,
+      source: body.source || 'api',
+      level: body.level || level,
+      stream: body.stream || stream,
+    };
+  } catch {
+    return { ...local, source: 'static' };
+  }
+}
+
 function Bar({ value, tone = 'bg-emerald-500' }) {
   return <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div className={`h-full ${tone}`} style={{ width: `${value}%` }} /></div>;
 }
@@ -143,8 +168,11 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
   const { user } = useAuth();
   const userId = user?.id || 'guest';
   const level = profile?.education?.level || null;
+  const stream = profile?.education?.stream || profile?.preferredStream || null;
+  const interestHint = String(profile?.topRiasecCluster || '').match(/[RIASEC]/)?.[0] || null;
   const [attempt, setAttempt] = useState(0);
   const [pack, setPack] = useState(() => buildPersonalQuiz(userId, 0));
+  const [packSource, setPackSource] = useState('static');
   const steps = useMemo(() => pack.riasec.slice(0, 30).map((q) => ({ kind: 'riasec', q })), [pack]);
   const [phase, setPhase] = useState('loading'); // loading | intro | quiz | result
   const [step, setStep] = useState(0);
@@ -160,7 +188,7 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
     let alive = true;
     fetch('/api/quiz-results', { credentials: 'include' })
       .then((r) => (r.ok ? r.json() : { data: [] }))
-      .then((d) => {
+      .then(async (d) => {
         if (!alive) return;
         const rows = d.data || [];
         setAttempt(rows.length);
@@ -170,14 +198,14 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
         if (startNow) {
           setAttempt(rows.length);
           setPhase('intro');
-          setTimeout(() => {
-            const next = buildPersonalQuiz(userId, rows.length);
-            setPack(next);
-            setRiasecAnswers({});
-            setSubjectAnswers({});
-            setStep(0);
-            setPhase('quiz');
-          }, 0);
+          const next = await loadRiasecPack(userId, rows.length, level, stream, interestHint);
+          if (!alive) return;
+          setPack(next);
+          setPackSource(next.source || 'static');
+          setRiasecAnswers({});
+          setSubjectAnswers({});
+          setStep(0);
+          setPhase('quiz');
         } else if (last?.fullScores?.result) { setResult(last.fullScores.result); setSavedAt(last.date); setPhase('result'); }
         else setPhase('intro');
       })
@@ -195,15 +223,22 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
   const doneCount = Object.keys(riasecAnswers).length + Object.keys(subjectAnswers).length;
   const pct = Math.round((doneCount / Math.max(steps.length, 1)) * 100);
 
-  const beginQuiz = (nextAttempt = attempt) => {
-    const next = buildPersonalQuiz(userId, nextAttempt);
-    setPack(next);
-    setRiasecAnswers({});
-    setSubjectAnswers({});
-    setStep(0);
+  const beginQuiz = async (nextAttempt = attempt) => {
+    setPhase('loading');
     setError('');
-    setPhase('quiz');
-    try { localStorage.removeItem(draftKey(userId, nextAttempt)); } catch { /* ignore */ }
+    try {
+      const next = await loadRiasecPack(userId, nextAttempt, level, stream, interestHint);
+      setPack(next);
+      setPackSource(next.source || 'static');
+      setRiasecAnswers({});
+      setSubjectAnswers({});
+      setStep(0);
+      setPhase('quiz');
+      try { localStorage.removeItem(draftKey(userId, nextAttempt)); } catch { /* ignore */ }
+    } catch {
+      setError(ur ? 'سوالات لوڈ نہیں ہو سکے۔' : 'Could not load quiz questions.');
+      setPhase('intro');
+    }
   };
 
   const answer = (value) => {
@@ -229,7 +264,7 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
           code: r.code,
           topTrait: `${RIASEC_TYPES[r.code[0]].en} · ${topArea}`,
           streamRecommendation: rec.title,
-          fullScores: { version: 2, level, seed: pack.seed, result: r, answers: { riasec: riasecAnswers, subject: subjectAnswers } },
+          fullScores: { version: 2, level, stream, source: packSource, seed: pack.seed, result: r, answers: { riasec: riasecAnswers, subject: subjectAnswers } },
         }),
       });
       onUpdateProfile?.({ topRiasecCluster: interest });
@@ -246,7 +281,7 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
     <div className="space-y-6 w-full">
       <header>
         <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white inline-flex items-center gap-2"><ListChecks className="w-6 h-6 text-emerald-600" />{ur ? 'دلچسپی کوئز' : 'Interest quiz'}</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{ur ? '30 سوالات — ہالینڈ کے چھ کیریئر کلسٹرز میں سے آپ کا کلسٹر۔ نتیجہ نمبروں کے ساتھ ملا کر کیریئر تجویز کرتا ہے۔' : '30 questions. You are mapped to one of Holland’s six career clusters, then combined with your marks.'}</p>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{ur ? '30 سوالات — آپ کی جماعت اور دلچسپی کے مطابق (Gemini)۔ نتیجہ نمبروں کے ساتھ ملا کر کیریئر تجویز کرتا ہے۔' : '30 questions tailored to your class and interests (Gemini when available), then combined with your marks.'}</p>
       </header>
 
       {error && <p role="alert" className="flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />{error}</p>}

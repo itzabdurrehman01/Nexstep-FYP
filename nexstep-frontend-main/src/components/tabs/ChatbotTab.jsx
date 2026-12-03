@@ -5,6 +5,8 @@ import { translations } from '../../data/translations.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useLanguage } from '../../context/I18nContext.jsx';
 import { AiVoiceAssistant } from '../voice/AiVoiceAssistant.jsx';
+import { chatPromptsForLevel } from '../../config/classSuggestions.js';
+import { ChatText } from '../common/ChatText.jsx';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Generic offline fallback — used ONLY when the server is unreachable.
@@ -121,19 +123,7 @@ export function ChatbotTab({ profile = {}, lang }) {
       .catch(() => {});
   }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const suggestedPrompts = lang === 'ur' ? [
-    'MDCAT کا میرٹ فارمولا کیا ہے؟',
-    'میٹرک کے بعد کون سا گروپ بہتر ہے؟',
-    'احساس اسکالرشپ کے لیے کون اہل ہے؟',
-    'بہترین IT کیریئر کون سا ہے؟',
-    'TEVTA کے مفت کورسز بتائیں',
-  ] : [
-    'What is the MDCAT merit formula?',
-    'Should I choose ICS or Pre-Engineering?',
-    'How do I apply for the Ehsaas Scholarship?',
-    'Top universities for Software Engineering in Pakistan?',
-    'What free IT courses are available in Pakistan?',
-  ];
+  const suggestedPrompts = chatPromptsForLevel(profile?.education?.level, lang);
 
   const buildHistory = useCallback(() =>
     messages.filter(m => m.id !== 1).slice(-8)
@@ -468,7 +458,9 @@ export function ChatbotTab({ profile = {}, lang }) {
                         : ' bg-emerald-500 text-white rounded-tr-md font-medium'
                     }`}
                   >
-                    <div className="whitespace-pre-wrap break-words">{msg.text}</div>
+                    {msg.sender === 'user'
+                      ? <div className="whitespace-pre-wrap break-words">{msg.text}</div>
+                      : <ChatText text={msg.text} />}
                     <div className={`text-[11px] text-right mt-2 font-semibold ${
                       isAi ? 'text-slate-400 dark:text-slate-500' : 'text-emerald-50/80'
                     }`}>
@@ -560,6 +552,9 @@ export function ChatbotTab({ profile = {}, lang }) {
               <Send className="w-4 h-4" strokeWidth={2.25} />
             </button>
           </form>
+          <p className="px-4 pb-3 text-[11px] text-slate-500 dark:text-slate-400" role="note">
+            {lang === 'ur' ? 'نیکسٹ سٹیپ اے آئی صرف مشورہ دیتا ہے، ضمانت نہیں۔ یہ داخلہ افسر یا لائسنس یافتہ کونسلر نہیں — فیصلے سے پہلے میرٹ، فیس اور تاریخیں یونیورسٹی سے تصدیق کریں۔' : 'NexStep AI gives suggestions, not guarantees. It is not an admissions officer or a licensed counsellor — confirm merit, fees and deadlines with the university before you decide.'}
+          </p>
         </motion.div>
       )}
     </div>

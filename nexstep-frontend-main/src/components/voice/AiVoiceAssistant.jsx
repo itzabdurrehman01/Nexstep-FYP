@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { ChatText } from '../common/ChatText.jsx';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Mic, 
@@ -744,7 +745,7 @@ export function AiVoiceAssistant({ profile = { name: 'Student' }, lang = 'en', o
                     : 'bg-emerald-600 text-white rounded-tr-none font-medium'
                 }`}
               >
-                <p className="whitespace-pre-wrap">{msg.text}</p>
+                {isAi ? <ChatText text={msg.text} /> : <p className="whitespace-pre-wrap">{msg.text}</p>}
                 <div className="flex items-center justify-between gap-2 pt-1">
                   <span className={`text-[11px] ${isAi ? 'text-slate-500' : 'text-emerald-200'}`}>
                     {msg.timestamp}

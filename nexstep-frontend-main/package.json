@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node src/auth/accountRole.test.js && vitest run",
+    "test": "node src/auth/accountRole.test.js && node src/auth/accountRules.test.js && vitest run",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

@@ -14,11 +14,33 @@ export function HelpCenterTab({ lang = 'en', onNavigate }) {
   const [activeSubTab, setActiveSubTab] = useState('faq'); // 'faq', 'bug'
   const [bugDesc, setBugDesc] = useState('');
   const [bugSubmitted, setBugSubmitted] = useState(false);
+  const [bugError, setBugError] = useState('');
+  const [sending, setSending] = useState(false);
 
-  const handleBugSubmit = (e) => {
+  // Saved on the server (support_tickets) so the team can reply by email.
+  const handleBugSubmit = async (e) => {
     e.preventDefault();
-    setBugSubmitted(true);
-    setBugDesc('');
+    const message = bugDesc.trim();
+    setBugSubmitted(false);
+    if (message.length < 10) { setBugError('Describe the problem in at least 10 characters.'); return; }
+    setBugError('');
+    setSending(true);
+    try {
+      const res = await fetch('/api/support-tickets', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ message, category: 'bug' }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not send your report.');
+      setBugSubmitted(true);
+      setBugDesc('');
+    } catch (err) {
+      setBugError(err.message || 'Could not send your report.');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -63,7 +85,7 @@ export function HelpCenterTab({ lang = 'en', onNavigate }) {
           {bugSubmitted && (
             <div className="p-3 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-bold flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              <span>Report received! Our engineering team will review it promptly.</span>
+              <span>Report sent. We saved it and will reply to your account email.</span>
             </div>
           )}
 
@@ -77,10 +99,12 @@ export function HelpCenterTab({ lang = 'en', onNavigate }) {
                 placeholder="Describe what went wrong or suggest an improvement..."
                 className="w-full p-2.5 rounded-xl border border-slate-200 text-xs font-medium focus:outline-emerald-500"
                 required
+                maxLength={2000}
               ></textarea>
+              {bugError && <p role="alert" className="mt-1 text-[11px] font-semibold text-red-600">{bugError}</p>}
             </div>
-            <button type="submit" className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs cursor-pointer hover:bg-emerald-700">
-              Submit Feedback
+            <button type="submit" disabled={sending} className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-xs cursor-pointer hover:bg-emerald-700 disabled:opacity-60">
+              {sending ? 'Sending…' : 'Submit Feedback'}
             </button>
           </form>
         </div>

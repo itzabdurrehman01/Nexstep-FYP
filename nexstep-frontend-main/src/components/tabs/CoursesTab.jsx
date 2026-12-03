@@ -25,7 +25,8 @@ const toCourse = (course, index) => ({
   category: course?.category || course?.format || 'Career Skills',
   price: course?.price || (course?.pricePkr ? `PKR ${Number(course.pricePkr).toLocaleString()}` : 'FREE'),
   duration: course?.duration || 'Self-paced',
-  rating: Number(course?.rating) || 4.7,
+  // Only a real rating is shown; never a made-up default.
+  rating: Number(course?.rating) || 0,
   officialUrl: course?.officialUrl || course?.enrollUrl || course?.applicationUrl,
   skills: Array.isArray(course?.skills)
     ? course.skills
@@ -238,10 +239,12 @@ export function CoursesTab({ lang = 'en' }) {
                         <Clock className="w-4 h-4 shrink-0 text-slate-400" />
                         <span className="truncate">{c.duration}</span>
                       </span>
-                      <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400 min-w-0">
-                        <Star className="w-4 h-4 shrink-0 text-amber-500 fill-amber-500" />
-                        <span className="font-bold text-slate-800 dark:text-slate-200">{c.rating}</span>
-                      </span>
+                      {c.rating > 0 && (
+                        <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400 min-w-0">
+                          <Star className="w-4 h-4 shrink-0 text-amber-500 fill-amber-500" />
+                          <span className="font-bold text-slate-800 dark:text-slate-200">{c.rating}</span>
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400 min-w-0 truncate">
                         <Sparkles className="w-4 h-4 shrink-0 text-emerald-500" />
                         <span className="truncate">{c.studentsCount ? `${c.studentsCount.toLocaleString()} Enrolled` : 'New course'}</span>
