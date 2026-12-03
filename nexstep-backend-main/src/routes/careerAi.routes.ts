@@ -20,7 +20,8 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { pool, query, queryOne } from './db.js';
 import { requireAuth } from './auth.middleware.js';
-import { ensureEducationSchema } from './education.routes.js';
+import { ensureEducationSchema, isLevel } from './education.routes.js';
+import { classClause, currentLevel, ensureClassScopeSchema } from '../services/classScope.js';
 import { getUserPlan, FREE_LIMITS } from '../services/plan.service.js';
 import { recordUsage } from '../services/usageAnalytics.js';
 
@@ -132,8 +133,12 @@ export async function loadStudentSignals(userId: string): Promise<StudentSignals
   const p = await queryOne<any>(
     `SELECT education_level, education_stream, preferred_stream, top_riasec_cluster, matric_pct, fsc_pct, target_career
        FROM profiles WHERE user_id = $1`, [userId]).catch(() => null);
-  const quiz = await queryOne<any>(`SELECT code FROM quiz_results WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1`, [userId]).catch(() => null);
-  const skills = await query<any>(`SELECT name FROM user_skills WHERE user_id = $1`, [userId]).catch(() => []);
+  // Quiz and skills from the class the student is in now.
+  await ensureClassScopeSchema().catch(() => {});
+  const params: any[] = [userId];
+  const scope = classClause(params, isLevel(p?.education_level) ? p.education_level : undefined);
+  const quiz = await queryOne<any>(`SELECT code FROM quiz_results WHERE user_id = $1${scope} ORDER BY created_at DESC LIMIT 1`, params).catch(() => null);
+  const skills = await query<any>(`SELECT name FROM user_skills WHERE user_id = $1${scope}`, params).catch(() => []);
   const fromQuiz = String(quiz?.code || '').toUpperCase().replace(/[^RIASEC]/g, '');
   const fromProfile = String(p?.top_riasec_cluster || '').toUpperCase().replace(/[^RIASEC]/g, '');
   return {
@@ -412,14 +417,20 @@ careerAiRouter.post('/skills', async (req, res) => {
   const name = String(req.body?.name || '').trim().slice(0, 80);
   if (name.length < 2) return res.status(400).json({ error: 'Enter a skill name.' });
   const level = SKILL_LEVELS.includes(req.body?.level) ? req.body.level : 'Beginner';
-  const count = await queryOne<any>(`SELECT COUNT(*)::int AS n FROM user_skills WHERE user_id = $1`, [req.user!.id]);
+  await ensureClassScopeSchema();
+  const params: any[] = [req.user!.id];
+  const scope = classClause(params, (await currentLevel(req.user!.id)) ?? undefined);
+  const count = await queryOne<any>(`SELECT COUNT(*)::int AS n FROM user_skills WHERE user_id = $1${scope}`, params);
   if ((count?.n ?? 0) >= 60) return res.status(400).json({ error: 'You can save up to 60 skills.' });
-  const exists = await queryOne<any>(`SELECT 1 FROM user_skills WHERE user_id = $1 AND LOWER(name) = LOWER($2)`, [req.user!.id, name]);
+  const exists = await queryOne<any>(`SELECT 1 FROM user_skills WHERE user_id = $1${scope} AND LOWER(name) = LOWER($${params.length + 1})`, [...params, name]);
   if (!exists) await query(`INSERT INTO user_skills (user_id, name, level, category) VALUES ($1, $2, $3, 'General')`, [req.user!.id, name, level]);
   res.status(201).json({ success: true });
 });
 
 careerAiRouter.delete('/skills/:name', async (req, res) => {
-  await query(`DELETE FROM user_skills WHERE user_id = $1 AND LOWER(name) = LOWER($2)`, [req.user!.id, String(req.params.name).slice(0, 80)]);
+  await ensureClassScopeSchema();
+  const params: any[] = [req.user!.id];
+  const scope = classClause(params, (await currentLevel(req.user!.id)) ?? undefined);
+  await query(`DELETE FROM user_skills WHERE user_id = $1${scope} AND LOWER(name) = LOWER($${params.length + 1})`, [...params, String(req.params.name).slice(0, 80)]);
   res.json({ success: true });
 });

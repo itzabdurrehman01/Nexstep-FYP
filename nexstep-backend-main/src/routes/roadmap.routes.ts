@@ -11,6 +11,7 @@
 import { Router, Request, Response } from 'express';
 import { pool, query, queryOne } from './db.js';
 import { requireAuth } from './auth.middleware.js';
+import { classClause, ensureClassScopeSchema, requestClass } from '../services/classScope.js';
 
 const router = Router();
 // `/api/roadmap/generate` belongs to the public recommendation router. Let it
@@ -25,9 +26,14 @@ router.get('/', async (req: Request, res: Response) => {
   try {
     const uid = req.user!.id;
 
+    // Each class keeps its own roadmap; ?class=… opens an earlier class's one.
+    await ensureClassScopeSchema();
+    const params: any[] = [uid];
+    const scope = classClause(params, await requestClass(req));
     const roadmap = await queryOne<any>(
-      'SELECT id, selected_career_id AS "selectedCareerId", last_updated AS "lastUpdated" FROM roadmaps WHERE user_id=$1',
-      [uid]
+      `SELECT id, selected_career_id AS "selectedCareerId", last_updated AS "lastUpdated", education_level AS "classLevel"
+         FROM roadmaps WHERE user_id=$1${scope} ORDER BY education_level IS NULL, last_updated DESC LIMIT 1`,
+      params
     );
     if (!roadmap) return res.json({ data: null });
 
@@ -58,6 +64,7 @@ router.get('/', async (req: Request, res: Response) => {
         selectedCareerId: roadmap.selectedCareerId,
         milestones:       enriched,
         lastUpdated:      roadmap.lastUpdated,
+        classLevel:       roadmap.classLevel,
       }
     });
   } catch (err: any) {
@@ -76,15 +83,16 @@ router.put('/', async (req: Request, res: Response) => {
     if (!selectedCareerId || !Array.isArray(milestones))
       return res.status(400).json({ error: 'selectedCareerId and milestones are required.' });
 
+    await ensureClassScopeSchema();
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
 
-      // Upsert roadmap header
+      // Upsert roadmap header (one per student per class; the trigger stamps the class)
       const roadmapResult = await client.query(
         `INSERT INTO roadmaps (user_id, selected_career_id, last_updated)
          VALUES ($1, $2, NOW())
-         ON CONFLICT (user_id) DO UPDATE
+         ON CONFLICT (user_id, (COALESCE(education_level, ''))) DO UPDATE
          SET selected_career_id = EXCLUDED.selected_career_id, last_updated = NOW()
          RETURNING id`,
         [uid, selectedCareerId]
@@ -129,8 +137,11 @@ router.put('/', async (req: Request, res: Response) => {
 // ── DELETE /api/roadmap ───────────────────────────────────────────────────────
 router.delete('/', async (req: Request, res: Response) => {
   try {
-    // Cascade deletes milestones and tasks
-    await query('DELETE FROM roadmaps WHERE user_id=$1', [req.user!.id]);
+    // Resets only the class being viewed; cascade deletes milestones and tasks
+    await ensureClassScopeSchema();
+    const params: any[] = [req.user!.id];
+    const scope = classClause(params, await requestClass(req));
+    await query(`DELETE FROM roadmaps WHERE user_id=$1${scope}`, params);
     res.json({ success: true, message: 'Roadmap reset.' });
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to reset roadmap.' });

@@ -16,6 +16,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { pool, query, queryOne } from './db.js';
 import { requireAuth } from './auth.middleware.js';
 import { notifyUser } from '../services/notify.service.js';
+import { classClause, ensureClassScopeSchema, requestClass } from '../services/classScope.js';
 
 export const ALERT_TYPES = ['exam', 'deadline', 'admission', 'scholarship', 'session', 'study', 'custom'] as const;
 const REPEATS = ['none', 'daily', 'weekly', 'monthly'] as const;
@@ -86,7 +87,10 @@ alertsRouter.use(requireAuth(), (_req: Request, res: Response, next: NextFunctio
 });
 
 alertsRouter.get('/', async (req, res) => {
-  const rows = await query<any>(`SELECT * FROM user_alerts WHERE user_id = $1 ORDER BY status = 'done', alert_at ASC LIMIT ${MAX_ALERTS}`, [req.user!.id]);
+  await ensureClassScopeSchema();
+  const params: any[] = [req.user!.id];
+  const scope = classClause(params, await requestClass(req));
+  const rows = await query<any>(`SELECT * FROM user_alerts WHERE user_id = $1${scope} ORDER BY status = 'done', alert_at ASC LIMIT ${MAX_ALERTS}`, params);
   res.json({ data: rows.map(toApi) });
 });
 
