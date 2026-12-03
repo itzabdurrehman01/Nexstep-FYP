@@ -12,10 +12,15 @@ import { useAuth } from '../../context/AuthContext';
 import { fetchCareerMatches, fetchProfile, fetchRoadmap } from '../../api/careers';
 import { fetchInterviews } from '../../api/features';
 import { Card } from '../../components/Card';
+import { ProgressRing } from '../../components/ProgressRing';
 import { Colors, Spacing, FontSize, FontWeight, Radius } from '../../utils/theme';
 import { labelOf, toolsForLevel } from '../../config/navigation';
+import { quickActionsForLevel } from '../../config/classSuggestions';
+import { apiClient } from '../../api/client';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useLiveRefresh } from '../../utils/liveData';
+import { AnimatedBarFill } from '../../components/AnimatedBarFill';
 
 interface Props { onNavigate: (route: string) => void }
 
@@ -27,20 +32,26 @@ export function DashboardScreen({ onNavigate }: Props) {
   const [profile,     setProfile]     = useState<any>(null);
   const [loading,     setLoading]     = useState(true);
   const [refreshing,  setRefreshing]  = useState(false);
-  const [topMatch, setTopMatch] = useState<any>(null);
+  const [topMatches, setTopMatches] = useState<any[]>([]);
   const [roadmapPct, setRoadmapPct] = useState(0);
   const [interviews, setInterviews] = useState<any[]>([]);
+  const [placement, setPlacement] = useState<{ completed: boolean } | null>(null);
+  const [serverReadiness, setServerReadiness] = useState<number | null>(null);
 
   const loadData = useCallback(async () => {
     try {
-      const [p, matches, roadmap, iv] = await Promise.all([
+      const [p, matches, roadmap, iv, tests, progress] = await Promise.all([
         fetchProfile(),
         fetchCareerMatches('balanced').catch(() => null),
         fetchRoadmap().catch(() => null),
         fetchInterviews().catch(() => []),
+        apiClient.get('/api/mock-test/options').then(({ data }) => data).catch(() => null),
+        apiClient.get('/api/progress').then(({ data }) => data).catch(() => null),
       ]);
+      setServerReadiness(typeof progress?.current?.readinessScore === 'number' ? progress.current.readinessScore : null);
       setProfile(p);
-      setTopMatch(matches?.matches?.[0] || null);
+      setPlacement(tests?.placement ?? null);
+      setTopMatches((matches?.matches || []).slice(0, 3));
       const tasks = roadmap?.milestones?.flatMap((m: any) => m.tasks || []) || [];
       setRoadmapPct(tasks.length ? Math.round((tasks.filter((t: any) => t.done).length / tasks.length) * 100) : 0);
       setInterviews(iv);
@@ -49,9 +60,11 @@ export function DashboardScreen({ onNavigate }: Props) {
   }, []);
 
   useEffect(() => { loadData(); }, [loadData]);
+  useLiveRefresh(loadData);
 
-  // Deterministic readiness score from profile completeness
-  const readiness = (() => {
+  // The server score is the one the website and Progress page show; the local
+  // estimate is only a fallback while offline.
+  const readiness = serverReadiness ?? (() => {
     if (!profile) return 0;
     let score = 0;
     if (profile.preferredStream)    score += 20;
@@ -60,13 +73,18 @@ export function DashboardScreen({ onNavigate }: Props) {
     if (profile.marks?.fscPct)      score += 15;
     if (profile.skills?.length > 0) score += 20;
     if (profile.targetCareer)       score += 10;
-    const careerScore = topMatch?.matchScore || 0;
+    const careerScore = topMatches[0]?.matchScore || 0;
     return Math.min(100, Math.round(careerScore * 0.4 + Math.min(100, score) * 0.3 + roadmapPct * 0.3));
   })();
+  const readinessColor = readiness >= 70 ? Colors.primary : readiness >= 40 ? Colors.warning : Colors.danger;
 
   const firstName = user?.firstName ?? 'Student';
   const level = profile?.education?.level || null;
-  const quickActions = toolsForLevel(level);
+  // Same shortcuts as the website's dashboard, limited to pages this class can open.
+  const tools = toolsForLevel(level);
+  const quickActions = quickActionsForLevel(level)
+    .map((id) => tools.find((t) => t.id === id))
+    .filter((t): t is NonNullable<typeof t> => Boolean(t));
 
   const greeting = new Date().getHours() < 12 ? 'Good morning' : new Date().getHours() < 17 ? 'Good afternoon' : 'Good evening';
 
@@ -91,26 +109,29 @@ export function DashboardScreen({ onNavigate }: Props) {
         </View>
       </View>
 
+      {/* Starting test: the first thing a student does for each class (same as the website) */}
+      {level && placement && !placement.completed && (
+        <TouchableOpacity onPress={() => onNavigate('entryTestPrep')} activeOpacity={0.8}>
+          <Card dark={dark} elevated style={{ marginBottom: Spacing.lg, borderWidth: 2, borderColor: Colors.primary }}>
+            <Text style={{ color: Colors.primary, fontSize: FontSize.xs, fontWeight: FontWeight.extrabold }}>{language === 'ur' ? 'پہلا قدم' : 'START HERE'}</Text>
+            <Text style={{ color: c.text, fontWeight: FontWeight.extrabold, fontSize: FontSize.lg }}>{language === 'ur' ? 'اپنی جماعت کا آغاز کا ٹیسٹ دیں' : 'Take your starting test'}</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{language === 'ur' ? 'چند منٹ کا ٹیسٹ جو بتائے گا کہ کس مضمون پر توجہ دیں۔' : 'A few minutes, about 12 questions, to see which subjects to focus on in your class.'}</Text>
+            <Text style={{ color: Colors.primary, fontWeight: FontWeight.bold, marginTop: 6 }}>{language === 'ur' ? 'ٹیسٹ شروع کریں ←' : 'Start test →'}</Text>
+          </Card>
+        </TouchableOpacity>
+      )}
+
       {/* Career Readiness Ring Card */}
       <Card style={styles.ringCard} dark={dark} elevated>
         <View style={styles.ringRow}>
-          {/* SVG ring replaced with a simple circular progress using border */}
-          <View style={styles.ringWrapper}>
-            <View style={[styles.ringOuter, { borderColor: c.border }]}>
-              <View style={[styles.ringInner, {
-                borderColor: readiness >= 70 ? Colors.primary : readiness >= 40 ? Colors.warning : Colors.danger,
-                // Simple arc approximation using border partial rendering
-                borderTopColor:   Colors.primary,
-                borderRightColor: readiness > 25  ? Colors.primary : c.border,
-                borderBottomColor: readiness > 50 ? Colors.primary : c.border,
-                borderLeftColor:  readiness > 75  ? Colors.primary : c.border,
-              }]} />
-            </View>
-            <View style={styles.ringCenter}>
-              <Text style={[styles.ringPct, { color: c.text }]}>{readiness}%</Text>
-              <Text style={[styles.ringLabel, { color: c.muted }]}>Ready</Text>
-            </View>
-          </View>
+          <ProgressRing
+            value={readiness}
+            color={readinessColor}
+            trackColor={c.border}
+          >
+            <Text style={[styles.ringPct, { color: c.text }]}>{readiness}%</Text>
+            <Text style={[styles.ringLabel, { color: c.muted }]}>Ready</Text>
+          </ProgressRing>
           <View style={styles.ringInfo}>
             <Text style={[styles.ringTitle, { color: c.text }]}>Career Readiness</Text>
             <Text style={[styles.ringSubtitle, { color: c.muted }]}>
@@ -119,18 +140,24 @@ export function DashboardScreen({ onNavigate }: Props) {
                 : 'Complete your profile to improve score'}
             </Text>
             <View style={[styles.progressBar, { backgroundColor: c.border }]}>
-              <View style={[styles.progressFill, { width: `${readiness}%` as any, backgroundColor: Colors.primary }]} />
+              <AnimatedBarFill pct={readiness} style={[styles.progressFill, { backgroundColor: readinessColor }]} />
             </View>
           </View>
         </View>
       </Card>
 
-      {topMatch && (
-        <Card dark={dark} style={{ marginBottom: Spacing.lg }}>
-          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Top Career Match</Text>
-          <Text style={{ color: c.text, fontWeight: FontWeight.extrabold, fontSize: FontSize.lg }}>{topMatch.title}</Text>
-          <Text style={{ color: Colors.primary }}>{topMatch.matchScore}% match · Roadmap {roadmapPct}%</Text>
-          <TouchableOpacity onPress={() => onNavigate('career')}><Text style={{ color: Colors.primary, marginTop: 6 }}>Open Career AI</Text></TouchableOpacity>
+      {/* Top three recommended career paths, as on the website (scope Screen 2). */}
+      {topMatches.length > 0 && (
+        <Card dark={dark} style={{ marginBottom: Spacing.lg, gap: 4 }}>
+          <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>{language === 'ur' ? 'آپ کے تین بہترین کیریئر' : 'Your top 3 career paths'}</Text>
+          {topMatches.map((m, i) => (
+            <View key={m.id || m.title} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Text style={{ color: c.text, flex: 1 }} numberOfLines={1}>{i + 1}. {m.title}</Text>
+              <Text style={{ color: Colors.primary, fontSize: FontSize.xs }}>{m.matchScore}% match</Text>
+            </View>
+          ))}
+          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Roadmap {roadmapPct}% complete</Text>
+          <TouchableOpacity onPress={() => onNavigate('career')}><Text style={{ color: Colors.primary, marginTop: 6 }}>See all matches</Text></TouchableOpacity>
         </Card>
       )}
       {interviews.length > 0 && (
@@ -148,7 +175,10 @@ export function DashboardScreen({ onNavigate }: Props) {
           { label: 'Stream',   value: profile?.preferredStream ? profile.preferredStream.split(' ').slice(0,2).join(' ') : '—' },
           { label: 'RIASEC',   value: profile?.topRiasecCluster ? profile.topRiasecCluster.split(' ')[0] : '—' },
           { label: 'Skills',   value: String(profile?.skills?.length ?? 0) },
-          { label: 'Matric',   value: profile?.marks?.matricPct ? `${profile.marks.matricPct}%` : '—' },
+          // Class 8–9 have no Matric result yet, so show their class instead.
+          ['class8', 'class9'].includes(level)
+            ? { label: 'Class', value: level === 'class8' ? '8' : '9' }
+            : { label: 'Matric', value: profile?.marks?.matricPct ? `${profile.marks.matricPct}%` : '—' },
         ].map(s => (
           <Card key={s.label} style={styles.statCard} dark={dark}>
             <Text style={[styles.statValue, { color: Colors.primary }]}>{s.value}</Text>
@@ -199,10 +229,6 @@ const styles = StyleSheet.create({
   roleText:      { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
   ringCard:      { marginBottom: Spacing['2xl'] },
   ringRow:       { flexDirection: 'row', alignItems: 'center', gap: Spacing['2xl'] },
-  ringWrapper:   { position: 'relative', width: 90, height: 90, alignItems: 'center', justifyContent: 'center' },
-  ringOuter:     { position: 'absolute', width: 90, height: 90, borderRadius: 45, borderWidth: 8, borderColor: '#e2e8f0' },
-  ringInner:     { width: 90, height: 90, borderRadius: 45, borderWidth: 8 },
-  ringCenter:    { position: 'absolute', alignItems: 'center' },
   ringPct:       { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold },
   ringLabel:     { fontSize: FontSize.xs },
   ringInfo:      { flex: 1 },

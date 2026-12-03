@@ -6,25 +6,43 @@ import { useTheme } from '../../context/ThemeContext';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { Card } from '../../components/Card';
 import { fetchStudentAnalytics } from '../../api/careers';
+import { useLiveRefresh } from '../../utils/liveData';
+import { AnimatedBarFill } from '../../components/AnimatedBarFill';
+import { apiClient } from '../../api/client';
 
 export function AnalyticsScreen() {
   const { dark, colors: c } = useTheme();
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  // Background refreshes keep the current numbers on screen instead of flashing a spinner.
   const load = async () => {
-    setLoading(true);
-    try { setData(await fetchStudentAnalytics()); } finally { setLoading(false); }
+    try {
+      const [analytics, progress] = await Promise.all([
+        fetchStudentAnalytics(),
+        apiClient.get('/api/progress').then(({ data: d }) => d?.current ?? null).catch(() => null),
+      ]);
+      setData({ ...analytics, progress });
+    } finally { setLoading(false); }
   };
-  useEffect(() => { void load(); }, []);
-  const scores = data?.quizzes?.[0]?.fullScores ?? data?.quizzes?.[0]?.full_scores ?? {};
+  useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useLiveRefresh(load);
+  // Saved results come in two shapes: plain { R: 72, ... } or { result: { riasecPct } }.
+  const rawScores = data?.quizzes?.[0]?.fullScores ?? data?.quizzes?.[0]?.full_scores ?? {};
+  const scores: Record<string, number> = rawScores?.result?.riasecPct ?? rawScores?.riasecPct ?? rawScores;
   const riasec = [
     ['Realistic (R)', 'R', Colors.accent], ['Investigative (I)', 'I', Colors.primary],
     ['Artistic (A)', 'A', Colors.gold], ['Social (S)', 'S', Colors.info],
     ['Enterprising (E)', 'E', Colors.warning], ['Conventional (C)', 'C', c.muted],
-  ].map(([label, code, color]) => ({ code: label, pct: Math.max(0, Math.min(100, Number(scores[code] ?? 0))), barColor: color }));
+  ].map(([label, code, color]) => {
+    const score = Number(scores[code as string] ?? 0);
+    // Raw sums (out of 25) are turned into percentages, the same as the quiz result screen.
+    const pct = score > 25 ? score : (score / 25) * 100;
+    return { code: label, pct: Math.round(Math.max(0, Math.min(100, pct))), barColor: color };
+  });
   const completedProfileFields = data ? ['city', 'gradeLevel', 'preferredStream', 'targetCareer', 'topRiasecCluster']
     .filter((key) => Boolean(data.profile?.[key])).length : 0;
-  const readiness = Math.min(100, completedProfileFields * 12 + (data?.roadmap ? 20 : 0) + Math.min(20, (data?.applications?.length ?? 0) * 4));
+  // The server score is the one shown on both dashboards; the local estimate is a fallback.
+  const readiness = typeof data?.progress?.readinessScore === 'number' ? data.progress.readinessScore : Math.min(100, completedProfileFields * 12 + (data?.roadmap ? 20 : 0) + Math.min(20, (data?.applications?.length ?? 0) * 4));
 
   if (loading && !data) return <View style={[styles.center, { backgroundColor: c.bg }]}><ActivityIndicator color={Colors.primary} size="large" /></View>;
 
@@ -44,7 +62,7 @@ export function AnalyticsScreen() {
         <View style={styles.readinessHeader}>
           <View style={{ flex: 1 }}>
             <Text style={[styles.cardTitle, { color: c.text }]}>Career Readiness Score</Text>
-            <Text style={[styles.cardSub, { color: c.muted }]}>Based on skills, marks, and RIASEC assessment</Text>
+            <Text style={[styles.cardSub, { color: c.muted }]}>Profile, quiz, skills, roadmap, tests and interviews. Same score as your dashboard.</Text>
           </View>
           <View style={[styles.scoreBadge, { backgroundColor: Colors.primary + '25' }]}>
             <Text style={[styles.scoreVal, { color: Colors.primary }]}>{readiness}%</Text>
@@ -63,7 +81,7 @@ export function AnalyticsScreen() {
               <Text style={[styles.riasecPct, { color: item.barColor }]}>{item.pct}%</Text>
             </View>
             <View style={[styles.barBg, { backgroundColor: c.surface2 }]}>
-              <View style={[styles.barFill, { width: `${item.pct}%` as any, backgroundColor: item.barColor }]} />
+              <AnimatedBarFill pct={item.pct} style={[styles.barFill, { backgroundColor: item.barColor }]} />
             </View>
           </View>
         ))}

@@ -1,4 +1,5 @@
 import axios, { InternalAxiosRequestConfig } from 'axios';
+import { isDataChangingRequest, notifyDataChanged } from '../utils/liveData';
 
 const BASE_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:3001';
 type TokenGetter = ((opts?: { skipCache?: boolean }) => Promise<string | null>) | null;
@@ -24,4 +25,10 @@ apiClient.interceptors.request.use(async (config: InternalAxiosRequestConfig) =>
   const token = tokenGetter ? await tokenGetter({ skipCache }).catch(() => null) : null;
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
+});
+
+// Tell open screens that saved data changed, so numbers like the readiness ring update straight away.
+apiClient.interceptors.response.use((response) => {
+  if (isDataChangingRequest(response.config?.method, response.config?.url)) notifyDataChanged();
+  return response;
 });

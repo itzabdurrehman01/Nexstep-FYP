@@ -1,5 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { ActivityIndicator, View, Text, StyleSheet, SafeAreaView, StatusBar, TouchableOpacity, Modal, ScrollView, TextInput } from 'react-native';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { ActivityIndicator, BackHandler, View, Text, StyleSheet, SafeAreaView, StatusBar, TouchableOpacity, Modal, ScrollView, TextInput } from 'react-native';
 import { ArrowLeft, ChevronRight, Crown, Languages, LogOut, Moon, Search, Sun, X } from 'lucide-react-native';
 import { TabBar } from '../components/TabBar';
 import { useTheme } from '../context/ThemeContext';
@@ -22,7 +22,7 @@ const LanguagesIcon: any = Languages;
 const LogOutIcon: any = LogOut;
 
 import {
-  AnalyticsScreen, AssessmentScreen, CalendarNotifScreen, CareerAIScreen,
+  AnalyticsScreen, ProgressScreen, AssessmentScreen, CalendarNotifScreen, CareerAIScreen,
   CareerComparisonScreen, ChatbotScreen, CommunityScreen, CoursesScreen, DashboardScreen,
   DegreeCareerScreen, EntryTestPrepScreen, FscMapperScreen, Grade8MatricScreen, HelpCenterScreen,
   JobsScreen, MentorshipScreen, MentorPortalScreen, MeritCalculatorScreen, MockInterviewScreen,
@@ -99,6 +99,23 @@ export function MainNavigator() {
       setActiveTab(homeTab);
     }
   };
+
+  // Android back button: close the pages menu, else go to the previous screen,
+  // else to Home; only leave the app from Home.
+  const backRef = useRef({ handleBack, isServicesOpen, atHome: visibleTab === homeTab && navHistory.length <= 1 });
+  useEffect(() => {
+    backRef.current = { handleBack, isServicesOpen, atHome: visibleTab === homeTab && navHistory.length <= 1 };
+  });
+  useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      const { handleBack: back, isServicesOpen: menuOpen, atHome } = backRef.current;
+      if (menuOpen) { setIsServicesOpen(false); return true; }
+      if (atHome) return false;
+      back();
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
 
   const isMainTab = mainTabs.has(visibleTab);
 
@@ -181,6 +198,7 @@ export function MainNavigator() {
         {visibleTab === 'mentorship' && <MentorshipScreen />}
         {visibleTab === 'calendarNotif' && <CalendarNotifScreen />}
         {visibleTab === 'analytics' && <AnalyticsScreen />}
+        {visibleTab === 'progressTracker' && <ProgressScreen onNavigate={handleNavigate} />}
         {visibleTab === 'settings' && <SettingsScreen />}
         {visibleTab === 'helpCenter' && <HelpCenterScreen />}
         {visibleTab === 'mentorPortal' && role === 'MENTOR' && <MentorPortalScreen />}
@@ -214,7 +232,7 @@ export function MainNavigator() {
               />
             </View>
 
-            <ScrollView contentContainerStyle={styles.drawerScroll}>
+            <ScrollView contentContainerStyle={styles.drawerScroll} keyboardShouldPersistTaps="handled">
               {pages.map((group) => (
                 <View key={group.id} style={{ gap: Spacing.xs }}>
                   <Text style={[styles.catHeading, { color: c.muted }]}>{group.title.toUpperCase()}</Text>
