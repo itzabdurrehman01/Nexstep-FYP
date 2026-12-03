@@ -45,7 +45,8 @@
         }
       ],
       "@clerk/expo",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-sharing"
     ],
     "scheme": "nexstep",
     "experiments": {

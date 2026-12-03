@@ -13,7 +13,7 @@ if "%SCRIPT_DIR:~-1%"=="\" set "SCRIPT_DIR=%SCRIPT_DIR:~0,-1%"
 set "MOBILE_DIR=%SCRIPT_DIR%\.."
 for %%I in ("%MOBILE_DIR%") do set "MOBILE_DIR=%%~fI"
 set "APK_PATH=%MOBILE_DIR%\apks\NexStep.apk"
-set "ADB_PATH=C:\Users\%USERNAME%\AppData\Local\Android\Sdk\platform-tools\adb.exe"
+set "ADB_PATH=%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe"
 
 if not exist "%ADB_PATH%" (
     set "ADB_PATH=adb.exe"
