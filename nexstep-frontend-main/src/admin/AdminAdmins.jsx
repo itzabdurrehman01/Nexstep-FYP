@@ -28,6 +28,7 @@ function ResetPassword({ admin, onDone, onError }) {
 }
 
 export function AdminAdmins({ me }) {
+  const isSuper = Boolean(me?.isSuper);
   const [list, setList] = useState(null);
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [error, setError] = useState('');
@@ -61,10 +62,12 @@ export function AdminAdmins({ me }) {
 
   return (
     <div>
-      <PageHeader title="Admins" description="Admin accounts are separate from student and mentor accounts and can only sign in here." />
+      <PageHeader title="Admins" description={isSuper
+        ? 'You are the super admin. You can add and remove admins. Admins you add cannot remove anyone.'
+        : 'Only the super admin can add or remove admins. Your account cannot remove other admins.'} />
 
-      <div className="grid xl:grid-cols-3 gap-6">
-        <Card title="Add an admin" className="self-start">
+      <div className={`grid gap-6 ${isSuper ? 'xl:grid-cols-3' : ''}`}>
+        {isSuper && <Card title="Add an admin" className="self-start">
           <form onSubmit={add} className="space-y-3">
             <Field label="Full name" id="na-name">
               <input id="na-name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={inputClass} required />
@@ -77,9 +80,9 @@ export function AdminAdmins({ me }) {
             </Field>
             <Button type="submit" loading={busy} className="w-full">Add admin</Button>
           </form>
-        </Card>
+        </Card>}
 
-        <div className="xl:col-span-2 space-y-4">
+        <div className={`${isSuper ? 'xl:col-span-2' : ''} space-y-4`}>
           <Notice>{error}</Notice>
           <Notice kind="success">{notice}</Notice>
           <Card title={`Admin accounts${list ? ` (${list.length})` : ''}`}>
@@ -92,12 +95,13 @@ export function AdminAdmins({ me }) {
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
                           {a.name}
+                          {a.isSuper && <Badge tone="blue">Super admin</Badge>}
                           {isMe && <Badge tone="blue">You</Badge>}
                           {!a.isActive && <Badge tone="red">Disabled</Badge>}
                         </p>
                         <p className="text-xs text-slate-500 truncate">{a.email} · last sign-in {formatDateTime(a.lastLoginAt)}{a.createdBy ? ` · added by ${a.createdBy}` : ''}</p>
                       </div>
-                      {!isMe && (
+                      {isSuper && !isMe && !a.isSuper && (
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
                           <ResetPassword admin={a} onDone={(m) => { setError(''); setNotice(m); }} onError={(m) => { setNotice(''); setError(m); }} />
                           <Button variant="secondary" loading={busyId === a.id}

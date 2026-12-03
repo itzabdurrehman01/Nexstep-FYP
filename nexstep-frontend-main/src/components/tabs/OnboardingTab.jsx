@@ -3,7 +3,9 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { InstitutionPicker, SelectField } from '../common/SearchableSelect.jsx';
 import { streamOptionsForProfile, profileStream, profileInstitution, normalizeStream } from '../../config/educationLevels.js';
 import { provinceOptionsFor, normalizeProvince, skillNames, fetchSavedProfile, nextSetupPage } from '../../utils/profileFields.js';
+import { nameProblem, cleanPersonName, phoneProblem, percentProblem, amountProblem } from '../../auth/accountRules.js';
 import { SaveNotice } from '../common/SaveNotice.jsx';
+import { careerSuggestionsForLevel, skillSuggestionsForLevel } from '../../config/classSuggestions.js';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   User, Mail, Briefcase, GraduationCap, Target, MapPin, Calendar,
@@ -11,17 +13,6 @@ import {
   Sparkles, Save, Loader2, Compass, BookOpen, Languages, AlertCircle
 } from 'lucide-react';
 
-const CAREER_SUGGESTIONS = [
-  'Software Engineer', 'Data Scientist', 'Doctor (MBBS)', 'Mechanical Engineer',
-  'Civil Engineer', 'AI / ML Engineer', 'Chartered Accountant', 'Product Designer',
-  'Cyber Security Analyst', 'Full Stack Developer', 'Business Analyst', 'Researcher',
-];
-
-const SKILL_SUGGESTIONS = [
-  'Python', 'JavaScript', 'React', 'TypeScript', 'Java', 'C++',
-  'Machine Learning', 'Data Analysis', 'SQL', 'UI/UX Design', 'Problem Solving',
-  'Communication', 'Leadership', 'Project Management', 'Research',
-];
 
 
 function TagInput({ id, label, value = [], onChange, suggestions = [], placeholder, maxTags = 12 }) {
@@ -232,6 +223,7 @@ export function OnboardingTab({ profile: rawProfile = {}, onSave, onUpdateProfil
   const [matricPct, setMatricPct] = useState(profile.marks?.matricPct ? String(profile.marks.matricPct) : '');
   const [fscPct, setFscPct] = useState(profile.marks?.fscPct ? String(profile.marks.fscPct) : '');
   const [budgetAnnualPkr, setBudgetAnnualPkr] = useState(profile.budgetAnnualPkr ? String(profile.budgetAnnualPkr) : '');
+  const [monthlyIncome, setMonthlyIncome] = useState(profile.familyMonthlyIncomePkr ? String(profile.familyMonthlyIncomePkr) : '');
 
   const applySaved = (p) => {
     if (!p) return;
@@ -254,6 +246,7 @@ export function OnboardingTab({ profile: rawProfile = {}, onSave, onUpdateProfil
     setMatricPct(p.marks?.matricPct ? String(p.marks.matricPct) : '');
     setFscPct(p.marks?.fscPct ? String(p.marks.fscPct) : '');
     setBudgetAnnualPkr(p.budgetAnnualPkr ? String(p.budgetAnnualPkr) : '');
+    setMonthlyIncome(p.familyMonthlyIncomePkr ? String(p.familyMonthlyIncomePkr) : '');
   };
 
   useEffect(() => {
@@ -320,14 +313,37 @@ export function OnboardingTab({ profile: rawProfile = {}, onSave, onUpdateProfil
       (bio || '') !== (base.bio || '') ||
       String(matricPct || '') !== String(base.marks?.matricPct || '') ||
       String(fscPct || '') !== String(base.marks?.fscPct || '') ||
-      String(budgetAnnualPkr || '') !== String(base.budgetAnnualPkr || '')
+      String(budgetAnnualPkr || '') !== String(base.budgetAnnualPkr || '') ||
+      String(monthlyIncome || '') !== String(base.familyMonthlyIncomePkr || '')
     );
-  }, [profile, firstName, lastName, email, phone, city, province, stream, educationLevel, institution, graduationYear, targetCareer, avatarUrl, languages, skills, interests, bio, matricPct, fscPct, budgetAnnualPkr]);
+  }, [profile, firstName, lastName, email, phone, city, province, stream, educationLevel, institution, graduationYear, targetCareer, avatarUrl, languages, skills, interests, bio, matricPct, fscPct, budgetAnnualPkr, monthlyIncome]);
 
   const handleSave = async () => {
-    const nameFirst = firstName.trim() || profile.firstName || authUser?.firstName || '';
-    const nameLast = lastName.trim() || profile.lastName || authUser?.lastName || '';
-    setErrors({});
+    const nameFirst = cleanPersonName(firstName || profile.firstName || authUser?.firstName || '');
+    const nameLast = cleanPersonName(lastName || profile.lastName || authUser?.lastName || '');
+    const nextErrors = {};
+    const firstErr = nameProblem(nameFirst, 'First name');
+    if (firstErr) nextErrors.firstName = firstErr;
+    if (nameLast) {
+      const lastErr = nameProblem(nameLast, 'Last name');
+      if (lastErr) nextErrors.lastName = lastErr;
+    }
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length) {
+      setSaveState('idle');
+      setNotice({ tone: 'error', text: 'Fix the highlighted name fields, then save again.' });
+      return;
+    }
+    const fieldProblem = phoneProblem(phone)
+      || percentProblem(matricPct, 'Matric percentage')
+      || percentProblem(fscPct, 'FSc percentage')
+      || amountProblem(monthlyIncome, 'Family monthly income', 10_000_000)
+      || amountProblem(budgetAnnualPkr, 'Annual budget');
+    if (fieldProblem) {
+      setSaveState('idle');
+      setNotice({ tone: 'error', text: fieldProblem });
+      return;
+    }
 
     setSaveState('saving');
     setNotice(null);
@@ -352,6 +368,7 @@ export function OnboardingTab({ profile: rawProfile = {}, onSave, onUpdateProfil
           fscPct: fscPct === '' ? null : Number(fscPct),
         },
         budgetAnnualPkr: budgetAnnualPkr === '' ? null : Number(budgetAnnualPkr),
+        familyMonthlyIncomePkr: monthlyIncome === '' ? null : Number(monthlyIncome),
       };
       if (nameFirst) payload.firstName = nameFirst;
       if (nameLast) payload.lastName = nameLast;
@@ -594,6 +611,13 @@ export function OnboardingTab({ profile: rawProfile = {}, onSave, onUpdateProfil
               placeholder="Leave blank if not in Inter yet" />
           </div>
           <div className="sm:col-span-2 space-y-1.5">
+            {/* Scope Screen 1: monthly family income, used for scholarship matching. */}
+            <label htmlFor="ob-income" className="block text-xs font-bold text-slate-700 dark:text-slate-300">Monthly family income (PKR)</label>
+            <input id="ob-income" type="number" min="0" value={monthlyIncome} onChange={(e) => setMonthlyIncome(e.target.value)}
+              className="ns-input w-full px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium text-slate-900 dark:text-white outline-hidden bg-slate-50 dark:bg-slate-800 focus:border-emerald-500"
+              placeholder="e.g. 60000 — used to match need-based scholarships" />
+          </div>
+          <div className="sm:col-span-2 space-y-1.5">
             <label htmlFor="ob-budget" className="block text-xs font-bold text-slate-700 dark:text-slate-300">Annual education budget (PKR)</label>
             <input id="ob-budget" type="number" min="0" value={budgetAnnualPkr} onChange={(e) => setBudgetAnnualPkr(e.target.value)}
               className="ns-input w-full px-4 py-2.5 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-medium text-slate-900 dark:text-white outline-hidden bg-slate-50 dark:bg-slate-800 focus:border-emerald-500"
@@ -646,7 +670,7 @@ export function OnboardingTab({ profile: rawProfile = {}, onSave, onUpdateProfil
                 placeholder="e.g. Software Engineer, Doctor, Architect…"
               />
               <datalist id="ob-career-options">
-                {CAREER_SUGGESTIONS.map(c => <option key={c} value={c} />)}
+                {careerSuggestionsForLevel(educationLevel).map(c => <option key={c} value={c} />)}
               </datalist>
             </div>
           </div>
@@ -681,7 +705,7 @@ export function OnboardingTab({ profile: rawProfile = {}, onSave, onUpdateProfil
             label="Current Skills"
             value={skills}
             onChange={setSkills}
-            suggestions={SKILL_SUGGESTIONS}
+            suggestions={skillSuggestionsForLevel(educationLevel)}
             placeholder="Add skills like Python, React, Data Analysis…"
             maxTags={15}
           />

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import { parseEmail, phoneProblem } from '../../auth/accountRules.js';
 import {
   FileText, Download, Plus, Trash2, ChevronDown, ChevronRight,
   X, Mail, Phone, MapPin, Linkedin, Globe, Printer,
@@ -685,7 +686,12 @@ export function ResumeTab({ profile, lang = 'en' }) {
     setResumeData(prev => ({ ...prev, certifications: prev.certifications.filter(c => c.id !== id) }));
   };
 
+  const [printError, setPrintError] = useState('');
   const handlePrint = useCallback(() => {
+    const p = resumeData.personal;
+    const problem = (p.email && parseEmail(p.email).error) || phoneProblem(p.phone);
+    if (problem) { setPrintError(`Fix your contact details first: ${problem}`); return; }
+    setPrintError('');
     try { document.body.classList.add('printing-resume'); } catch {}
     setTimeout(() => {
       window.print();
@@ -693,7 +699,7 @@ export function ResumeTab({ profile, lang = 'en' }) {
         try { document.body.classList.remove('printing-resume'); } catch {}
       }, 500);
     }, 150);
-  }, []);
+  }, [resumeData.personal]);
 
   const handleReset = () => {
     const reset = {
@@ -728,6 +734,8 @@ export function ResumeTab({ profile, lang = 'en' }) {
   };
 
   const { personal, objective, education, experience, skills, projects, certifications } = resumeData;
+  const emailError = personal.email ? parseEmail(personal.email).error : null;
+  const phoneError = phoneProblem(personal.phone);
 
   const sectionConfigs = [
     { key: 'personal', title: 'Personal Information', icon: User, index: 0 },
@@ -782,7 +790,9 @@ export function ResumeTab({ profile, lang = 'en' }) {
                     value={personal.email}
                     onChange={(e) => updatePersonal('email', e.target.value)}
                     aria-label="Email address"
+                    aria-invalid={!!emailError}
                   />
+                  {emailError && <p className="ns-input-error text-[11px] text-red-500 dark:text-red-400 font-semibold mt-1">{emailError}</p>}
                 </div>
                 <div>
                   <label className="ns-input-label">Phone</label>
@@ -792,7 +802,10 @@ export function ResumeTab({ profile, lang = 'en' }) {
                     value={personal.phone}
                     onChange={(e) => updatePersonal('phone', e.target.value)}
                     aria-label="Phone number"
+                    aria-invalid={!!phoneError}
+                    placeholder="e.g. 0300 1234567"
                   />
+                  {phoneError && <p className="ns-input-error text-[11px] text-red-500 dark:text-red-400 font-semibold mt-1">{phoneError}</p>}
                 </div>
                 <div>
                   <label className="ns-input-label">City / Location</label>
@@ -1405,6 +1418,7 @@ export function ResumeTab({ profile, lang = 'en' }) {
               >
                 <Printer className="w-3.5 h-3.5" /> Print / Save PDF
               </button>
+              {printError && <p role="alert" className="text-[11px] font-semibold text-red-500 dark:text-red-400">{printError}</p>}
             </div>
           </div>
 

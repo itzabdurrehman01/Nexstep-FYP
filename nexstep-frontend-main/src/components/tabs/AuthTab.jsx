@@ -1,9 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useSignIn, useSignUp } from '@clerk/react';
+import { useClerk, useSignIn, useSignUp } from '@clerk/react';
 import { ArrowRight, CheckCircle2, KeyRound, Loader2, Mail, ShieldCheck } from 'lucide-react';
 import { getRoleHomePath, useAuth } from '../../context/AuthContext.jsx';
-import { checkGmail, clerkAuthError, completePasswordSignUp, parseGmail, passwordProblem, PASSWORD_RULES } from '../../auth/accountRules.js';
+import {
+  checkGmail,
+  clerkAuthError,
+  completePasswordSignIn,
+  ensureAccountPassword,
+  completePasswordSignUp,
+  parseGmail,
+  passwordProblem,
+  nameProblem,
+  cleanPersonName,
+  startPasswordReset,
+  PASSWORD_RULES,
+} from '../../auth/accountRules.js';
 import { startGoogleGmailSso } from '../../auth/googleSso.js';
 import { GoogleGmailButton } from '../auth/GoogleGmailButton.jsx';
 
@@ -60,6 +72,7 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { authStatus, authError, user, logout } = useAuth();
+  const clerk = useClerk();
   const { signIn } = useSignIn();
   const { signUp } = useSignUp();
   const isUr = lang === 'ur';
@@ -112,7 +125,7 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
     setBusy(true);
     setError('');
     try {
-      await startGoogleGmailSso(signIn, signUp);
+      await startGoogleGmailSso(signIn, signUp, clerk);
     } catch (err) {
       setError(clerkAuthError(err, 'Could not continue with Gmail. Enable Google in the Clerk dashboard, then try again.'));
     } finally {
@@ -126,18 +139,46 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
     setBusy(true);
     setError('');
     try {
-      const parsed = parseGmail(email);
-      if (!parsed.ok) throw new Error(parsed.error);
-      const { error: passwordError } = await signIn.password({ identifier: parsed.email, password });
-      if (passwordError) throw passwordError;
+      const checked = await checkGmail(email, 'signin');
+      if (!checked.ok) throw new Error(checked.error);
+      let result;
+      try {
+        result = await completePasswordSignIn(signIn, { email: checked.email, password });
+      } catch (err) {
+        const msg = String(err?.errors?.[0]?.message || err?.message || '');
+        const noPassword = checked.passwordEnabled === false
+          || /strategy is not valid|does not use a password|strategy_for_user_invalid/i.test(msg);
+        if (!noPassword) throw err;
+        await ensureAccountPassword(checked.email, password);
+        result = await completePasswordSignIn(signIn, { email: checked.email, password });
+      }
+      if (result.next === 'trust_otp') {
+        setStep('trust_otp');
+        setInfo(`We sent a device-verification OTP to ${checked.email}. Enter that code to finish signing in.`);
+      }
+    } catch (err) {
+      setError(clerkAuthError(err, 'Email or password is wrong.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitTrustOtp = async (event) => {
+    event.preventDefault();
+    if (!signIn) return;
+    setBusy(true);
+    setError('');
+    try {
+      const { error: verifyError } = await signIn.mfa.verifyEmailCode({ code: code.trim() });
+      if (verifyError) throw verifyError;
       if (signIn.status === 'complete') {
         const { error: finalizeError } = await signIn.finalize();
         if (finalizeError) throw finalizeError;
         return;
       }
-      throw new Error('Could not complete sign in. Check your password or use Forgot password.');
+      throw new Error('Invalid OTP. Check the code in your email inbox.');
     } catch (err) {
-      setError(clerkAuthError(err, 'This Gmail does not exist or the password is wrong.'));
+      setError(clerkAuthError(err, 'Invalid OTP. Check the code in your email inbox.'));
     } finally {
       setBusy(false);
     }
@@ -148,7 +189,14 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
     if (!signUp) return;
     const parsed = parseGmail(email);
     if (!parsed.ok) { setError(parsed.error); return; }
-    if (!firstName.trim()) { setError('Enter your first name.'); return; }
+    const first = cleanPersonName(firstName);
+    const last = cleanPersonName(lastName);
+    const firstErr = nameProblem(first, 'First name');
+    if (firstErr) { setError(firstErr); return; }
+    if (last) {
+      const lastErr = nameProblem(last, 'Last name');
+      if (lastErr) { setError(lastErr); return; }
+    }
     const problem = passwordProblem(password);
     if (problem) { setError(problem); return; }
     if (password !== confirm) { setError('Passwords do not match.'); return; }
@@ -160,14 +208,14 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
       const result = await completePasswordSignUp(signUp, signIn, {
         email: checked.email,
         password,
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
+        firstName: first,
+        lastName: last,
       });
       if (result.next === 'done') return;
       setStep('otp');
-      setInfo(`We sent a 6-digit OTP to ${checked.email}. If this Gmail does not exist, you will not receive a code.`);
+      setInfo(`We sent a 6-digit OTP to ${checked.email}. Check your inbox (and spam folder) for the code.`);
     } catch (err) {
-      setError(clerkAuthError(err, 'Could not create the account. Use a real Gmail and a password of 15 characters or more.'));
+      setError(clerkAuthError(err, 'Could not create the account. Use a real email and a password with 10 characters, upper and lower case, a number, and a special character.'));
     } finally {
       setBusy(false);
     }
@@ -189,9 +237,9 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
       if (signUp.missingFields?.length) {
         throw new Error(`Add the missing details to finish: ${signUp.missingFields.join(', ').replace(/_/g, ' ')}.`);
       }
-      throw new Error('Invalid OTP. Check the code in your Gmail inbox.');
+      throw new Error('Invalid OTP. Check the code in your email inbox.');
     } catch (err) {
-      setError(clerkAuthError(err, 'Invalid OTP. Check the code in your Gmail inbox.'));
+      setError(clerkAuthError(err, 'Invalid OTP. Check the code in your email inbox.'));
     } finally {
       setBusy(false);
     }
@@ -205,14 +253,11 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
     try {
       const checked = await checkGmail(email, 'forgot');
       if (!checked.ok) throw new Error(checked.error);
-      const { error: createError } = await signIn.create({ identifier: checked.email });
-      if (createError) throw createError;
-      const { error: sendError } = await signIn.resetPasswordEmailCode.sendCode();
-      if (sendError) throw sendError;
+      await startPasswordReset(signIn, checked.email);
       setStep('otp');
       setInfo(`We sent a password-reset OTP to ${checked.email}.`);
     } catch (err) {
-      setError(clerkAuthError(err, 'This Gmail does not exist.'));
+      setError(clerkAuthError(err, 'This email is not registered.'));
     } finally {
       setBusy(false);
     }
@@ -256,7 +301,7 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
     }
     : {
       signIn: 'Sign in', signUp: 'Create account', forgot: 'Forgot password?',
-      titleIn: 'Sign in with Gmail', titleUp: 'Create account', titleForgot: 'Reset password',
+      titleIn: 'Sign in', titleUp: 'Create account', titleForgot: 'Reset password',
     };
 
   const title = view === 'signup' ? copy.titleUp : view === 'forgot' ? copy.titleForgot : copy.titleIn;
@@ -278,7 +323,7 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
             ))}
           </ul>
           <p className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <ShieldCheck className="w-4 h-4" strokeWidth={1.75} /> Only a real Gmail is accepted. We send an OTP to that inbox.
+            <ShieldCheck className="w-4 h-4" strokeWidth={1.75} /> Any email provider is accepted. We check whether that address is already registered.
           </p>
         </section>
 
@@ -293,8 +338,8 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
                 <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{title}</h1>
                 <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
                   {view === 'signup'
-                    ? 'Use your Gmail only. Fake or non-Gmail addresses are rejected. After the address is checked, we send an OTP to that inbox.'
-                    : 'Use your Gmail only. Fake or non-Gmail addresses are rejected. If this Gmail is not registered, you will see “This Gmail does not exist.”'}
+                    ? 'Use any email provider. If that address is already registered, sign in instead. New accounts get an OTP to prove the inbox is yours.'
+                    : 'Use any email provider. If this address is not registered, you will be asked to create an account.'}
                 </p>
               </div>
 
@@ -310,7 +355,19 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
                 </div>
               )}
 
-              {view === 'signin' && (
+              {view === 'signin' && step === 'trust_otp' && (
+                <form className="space-y-4" onSubmit={submitTrustOtp}>
+                  <Field id="trust-otp" label="Device verification code from your email">
+                    <input id="trust-otp" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className={inputClass} required />
+                  </Field>
+                  <button type="submit" disabled={busy} className="ns-btn-solid ns-btn-lg w-full">
+                    {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Verify and sign in'}
+                  </button>
+                  <button type="button" onClick={() => { setStep('form'); setCode(''); setInfo(''); }} className="text-sm text-slate-600 dark:text-slate-300">Back</button>
+                </form>
+              )}
+
+              {view === 'signin' && step !== 'trust_otp' && (
                 <form className="space-y-4" onSubmit={submitSignIn}>
                   <GoogleGmailButton onClick={continueWithGmail} busy={busy} disabled={!signIn} label={isUr ? 'Gmail سے جاری رکھیں' : 'Continue with Gmail'} />
                   <div className="flex items-center gap-3 text-xs text-slate-400">
@@ -318,8 +375,8 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
                     or use email and password
                     <span className="flex-1 h-px bg-slate-200 dark:bg-slate-700" />
                   </div>
-                  <Field id="gmail" label="Gmail">
-                    <input id="gmail" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@gmail.com" className={inputClass} required />
+                  <Field id="gmail" label="Email">
+                    <input id="gmail" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={inputClass} required />
                   </Field>
                   <Field id="password" label="Password">
                     <input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} required />
@@ -350,8 +407,8 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
                       <input id="last" value={lastName} onChange={(e) => setLastName(e.target.value)} className={inputClass} />
                     </Field>
                   </div>
-                  <Field id="gmail-up" label="Gmail">
-                    <input id="gmail-up" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@gmail.com" className={inputClass} required />
+                  <Field id="gmail-up" label="Email">
+                    <input id="gmail-up" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={inputClass} required />
                   </Field>
                   <Field id="pw-up" label="Password">
                     <input id="pw-up" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} required />
@@ -361,7 +418,7 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
                     <input id="pw-up2" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} className={inputClass} required />
                   </Field>
                   <button type="submit" disabled={busy} className="ns-btn-solid ns-btn-lg w-full">
-                    {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Verify Gmail and send OTP'}
+                    {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Check email and send OTP'}
                   </button>
                   <button type="button" onClick={() => go('signin')} className="text-sm text-slate-600 dark:text-slate-300">{copy.signIn}</button>
                 </form>
@@ -369,7 +426,7 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
 
               {view === 'signup' && step === 'otp' && (
                 <form className="space-y-4" onSubmit={submitSignUpOtp}>
-                  <Field id="otp" label="OTP from Gmail">
+                  <Field id="otp" label="6-digit code from your email">
                     <input id="otp" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} className={inputClass} required />
                   </Field>
                   <button type="submit" disabled={busy} className="ns-btn-solid ns-btn-lg w-full">
@@ -380,19 +437,25 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
 
               {view === 'forgot' && step === 'form' && (
                 <form className="space-y-4" onSubmit={submitForgot}>
-                  <Field id="gmail-fg" label="Registered Gmail">
-                    <input id="gmail-fg" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@gmail.com" className={inputClass} required />
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Password reset works only for accounts created with email and password. If you used Continue with Gmail, go back and use that button instead.
+                  </p>
+                  <Field id="gmail-fg" label="Registered email">
+                    <input id="gmail-fg" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={inputClass} required />
                   </Field>
                   <button type="submit" disabled={busy} className="ns-btn-solid ns-btn-lg w-full">
                     {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Send reset OTP'}
                   </button>
-                  <button type="button" onClick={() => go('signin')} className="text-sm text-slate-600 dark:text-slate-300">{copy.signIn}</button>
+                  <div className="flex items-center justify-between text-sm gap-3">
+                    <button type="button" onClick={() => go('signin')} className="text-slate-600 dark:text-slate-300">{copy.signIn}</button>
+                    <button type="button" onClick={continueWithGmail} disabled={busy || !signIn} className="text-emerald-700 dark:text-emerald-400 font-medium">Continue with Gmail</button>
+                  </div>
                 </form>
               )}
 
               {view === 'forgot' && step === 'otp' && (
                 <form className="space-y-4" onSubmit={submitReset}>
-                  <Field id="otp-fg" label="OTP from Gmail">
+                  <Field id="otp-fg" label="6-digit code from your email">
                     <input id="otp-fg" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} className={inputClass} required />
                   </Field>
                   <Field id="pw-fg" label="New password">
@@ -410,7 +473,7 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
 
               <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                 <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} />
-                OTP is sent only after the Gmail is checked. Password: 15 characters or more.
+                OTP is sent only after the email is checked. New passwords need 10 characters, with an uppercase letter, a lowercase letter, a number, and a special character. Signing in keeps your existing password.
               </p>
             </div>
           )}

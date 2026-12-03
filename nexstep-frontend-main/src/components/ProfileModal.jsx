@@ -10,6 +10,7 @@ import { streamsForLevel, profileStream, profileInstitution, normalizeStream } f
 import { InstitutionPicker } from './common/SearchableSelect.jsx';
 import { PROVINCE_OPTIONS, provinceOptionsFor, normalizeProvince, fetchSavedProfile } from '../utils/profileFields.js';
 import { SaveNotice } from './common/SaveNotice.jsx';
+import { nameProblem, cleanPersonName, phoneProblem, percentProblem, amountProblem } from '../auth/accountRules.js';
 
 // ── Reusable field wrapper ────────────────────────────────────────────────────
 function Field({ label, children }) {
@@ -118,6 +119,15 @@ export function ProfileModal({ isOpen, onClose, profile, onSaveProfile, lang, on
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const fieldProblem = phoneProblem(formData.phone)
+      || percentProblem(formData.marks?.matricPct, 'Matric percentage')
+      || percentProblem(formData.marks?.fscPct, 'FSc percentage')
+      || percentProblem(formData.marks?.entryTestScore, 'Entry test score')
+      || amountProblem(formData.familyMonthlyIncomePkr, 'Family monthly income', 10_000_000);
+    if (fieldProblem) {
+      setSaveStatus({ type: 'error', msg: fieldProblem });
+      return;
+    }
     setSaving(true);
     setSaveStatus(null);
     try {
@@ -151,7 +161,7 @@ export function ProfileModal({ isOpen, onClose, profile, onSaveProfile, lang, on
         message: 'Your profile has been saved. The options you selected will stay selected when you reopen this page.',
       });
     } catch (err) {
-      setSaveStatus({ type: 'error', msg: 'Failed to save. Please try again.' });
+      setSaveStatus({ type: 'error', msg: err?.message || 'Failed to save. Please try again.' });
       setNotice({ tone: 'error', title: 'Could not save', message: err?.message || 'Failed to save. Please try again.' });
     } finally {
       setSaving(false);

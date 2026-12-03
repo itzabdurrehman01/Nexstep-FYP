@@ -12,7 +12,9 @@ import { useAuth, getUserRole } from '../../context/AuthContext.jsx';
 import { InstitutionPicker, SelectField } from '../common/SearchableSelect.jsx';
 import { streamOptionsForProfile, profileStream, profileInstitution, normalizeStream } from '../../config/educationLevels.js';
 import { provinceOptionsFor, normalizeProvince, skillNames, optionsWithSaved } from '../../utils/profileFields.js';
+import { nameProblem, cleanPersonName, phoneProblem } from '../../auth/accountRules.js';
 import { SaveNotice } from '../common/SaveNotice.jsx';
+import { skillSuggestionsForLevel } from '../../config/classSuggestions.js';
 
 const SETTING_TABS = [
   { id: 'profile', label: 'Profile', icon: UserCog },
@@ -20,11 +22,6 @@ const SETTING_TABS = [
   { id: 'preferences', label: 'Preferences', icon: Settings2 },
 ];
 
-const SKILL_SUGGESTIONS = [
-  'Python', 'JavaScript', 'React', 'TypeScript', 'Java', 'C++',
-  'Machine Learning', 'Data Analysis', 'SQL', 'UI/UX Design', 'Problem Solving',
-  'Communication', 'Leadership', 'Project Management', 'Research',
-];
 
 
 function TagInput({ id, label, value = [], onChange, suggestions = [], placeholder, maxTags = 12 }) {
@@ -314,13 +311,21 @@ export function SettingsSubTab({ profile = {}, onProfileSaved, onNavigate, lang 
   };
 
   const handleSave = async () => {
+    const first = cleanPersonName(form.firstName);
+    const last = cleanPersonName(form.lastName);
     const nextErrors = {
+      firstName: first ? (nameProblem(first, 'First name') || '') : 'Enter your first name.',
+      lastName: last ? (nameProblem(last, 'Last name') || '') : '',
+      phone: phoneProblem(form.phone) || '',
       graduationYear: !form.graduationYear || /^(19|20|21)\d\d$/.test(form.graduationYear) ? '' : 'Enter a 4-digit year.',
       linkedinUrl: !isMentor || !form.mentor.linkedinUrl || /^https?:\/\//i.test(form.mentor.linkedinUrl) ? '' : 'Link must start with https://',
     };
     setErrors(nextErrors);
-    if (nextErrors.graduationYear || nextErrors.linkedinUrl) {
+    if (nextErrors.firstName || nextErrors.lastName || nextErrors.phone || nextErrors.graduationYear || nextErrors.linkedinUrl) {
       setActiveTab('profile');
+      setSaveState('idle');
+      setSaveError('Fix the highlighted fields, then save again.');
+      return;
     }
 
     setSaveState('saving'); setSaveError('');
@@ -332,8 +337,8 @@ export function SettingsSubTab({ profile = {}, onProfileSaved, onNavigate, lang 
       languages: form.languages,
       preferences: form.preferences,
     };
-    if (form.firstName.trim()) body.firstName = form.firstName.trim();
-    if (form.lastName.trim()) body.lastName = form.lastName.trim();
+    if (first) body.firstName = first;
+    if (last) body.lastName = last;
     if (isMentor) {
       body.mentorProfile = {
         ...form.mentor,
@@ -441,7 +446,7 @@ export function SettingsSubTab({ profile = {}, onProfileSaved, onNavigate, lang 
                       <button type="button" onClick={() => setActiveTab('account')} className="text-xs font-medium text-emerald-700 dark:text-emerald-400 shrink-0 cursor-pointer">Change</button>
                     </div>
                   </div>
-                  <FieldInput id="st-phone" label="Phone (optional)" type="tel" value={form.phone} onChange={(v) => set('phone', v)} icon={Smartphone} placeholder="e.g. 0300 1234567" />
+                  <FieldInput id="st-phone" label="Phone (optional)" type="tel" value={form.phone} onChange={(v) => set('phone', v)} error={errors.phone} icon={Smartphone} placeholder="e.g. 0300 1234567" />
                   <FieldInput id="st-city" label="City" value={form.city} onChange={(v) => set('city', v)} icon={MapPin} />
                   <div className="sm:col-span-2"><SelectField id="st-province" label="Province / region" value={normalizeProvince(form.province)} onChange={(v) => set('province', normalizeProvince(v))} options={provinceOptionsFor(form.province)} placeholder="Select a province" icon={Globe} /></div>
                 </div>
@@ -499,7 +504,7 @@ export function SettingsSubTab({ profile = {}, onProfileSaved, onNavigate, lang 
                     <FieldInput id="st-graduation" label="Expected completion year" type="number" value={form.graduationYear} onChange={(v) => set('graduationYear', v)} error={errors.graduationYear} icon={Calendar} placeholder="e.g. 2028" />
                     <FieldInput id="st-career" label="Target career (optional)" value={form.targetCareer} onChange={(v) => set('targetCareer', v)} icon={Target} />
                     <div className="sm:col-span-2">
-                      <TagInput id="st-skills" label="Skills" value={form.skills} onChange={(v) => set('skills', v)} suggestions={SKILL_SUGGESTIONS} placeholder="Type and press Enter" maxTags={15} />
+                      <TagInput id="st-skills" label="Skills" value={form.skills} onChange={(v) => set('skills', v)} suggestions={skillSuggestionsForLevel(profile.education?.level || profile.educationLevel)} placeholder="Type and press Enter" maxTags={15} />
                     </div>
                     <div className="sm:col-span-2">
                       <TagInput id="st-interests" label="Interests & hobbies" value={form.interests} onChange={(v) => set('interests', v)} suggestions={['Reading', 'Coding', 'Gaming', 'Photography', 'Volunteering', 'Sports', 'Music', 'Art', 'Robotics', 'Debates']} placeholder="Type and press Enter" maxTags={12} />
@@ -725,7 +730,7 @@ function StickySaveBar({ saveState, isDirty, onSave }) {
               <span className="ns-badge inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 text-[11px] font-black border border-amber-200 dark:border-amber-800/40">Unsaved</span>
             )}
           </div>
-          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">All changes are encrypted before being saved.</div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">Changes are saved to your account and also show in the mobile app.</div>
         </div>
         <button type="button" onClick={onSave} disabled={saveState === 'saving'}
           className="ns-btn ns-btn-primary flex-1 sm:flex-none px-6 py-2.5 rounded-2xl text-xs font-black cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 shadow-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 flex items-center justify-center gap-2">

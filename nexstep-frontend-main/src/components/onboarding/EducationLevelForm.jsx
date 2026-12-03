@@ -3,6 +3,7 @@ import { CheckCircle2, Loader2, CalendarClock, AlertCircle } from 'lucide-react'
 import { LEVELS, LEVEL_BY_ID, streamsForLevel, normalizeStream } from '../../config/educationLevels.js';
 import { InstitutionPicker } from '../common/SearchableSelect.jsx';
 import { SaveNotice } from '../common/SaveNotice.jsx';
+import { percentProblem } from '../../auth/accountRules.js';
 
 const NEXT = { class8: 'class9', class9: 'class10', class10: 'class11', class11: 'class12', class12: 'university', dae: 'university', university: null };
 const DURATION = { dae: 36 };
@@ -102,6 +103,13 @@ export function EducationLevelForm({ initial, lang = 'en', onSaved, submitLabel,
     e.preventDefault();
     if (!canSave) {
       setNotice({ tone: 'error', title: 'Could not save yet', message: 'Choose your class, group / stream, institute and marks, then tap Continue again.' });
+      return;
+    }
+    const marksProblem = percentProblem(matricPct, 'Matric percentage')
+      || percentProblem(fscPct, 'FSc percentage')
+      || percentProblem(entryTestScore, 'Entry test score');
+    if (marksProblem) {
+      setNotice({ tone: 'error', title: 'Check your marks', message: marksProblem });
       return;
     }
     setBusy(true); setError('');

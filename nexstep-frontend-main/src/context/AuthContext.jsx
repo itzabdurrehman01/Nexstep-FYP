@@ -92,6 +92,7 @@ function ClerkAuthProvider({ children }) {
       setAuthStatus('unauthenticated');
       return;
     }
+
     let cancelled = false;
     if (!meRef.current) setAuthStatus('loading');
     loadMe()
