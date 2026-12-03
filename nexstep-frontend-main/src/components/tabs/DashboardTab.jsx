@@ -14,7 +14,16 @@ import { RecentActivityTimeline } from '../dashboard/RecentActivityTimeline.jsx'
 import { rankAllCareers }         from '../../utils/careerMatchService.js';
 import { JourneyPanel }           from '../dashboard/JourneyPanel.jsx';
 import { computeRoadmapProgress, loadRoadmap } from '../../services/roadmapService.js';
+import { useLiveRefresh } from '../../utils/liveData.js';
 import { isPageAllowedForLevel, normalizeStream } from '../../config/educationLevels.js';
+import { quickActionsForLevel } from '../../config/classSuggestions.js';
+import { NAV_ITEMS, navLabel } from '../../config/navigation.js';
+
+const QUICK_ACTION_TONES = [
+  { col: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/60' },
+  { col: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-950/60' },
+  { col: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60' },
+];
 import { useAuth } from '../../context/AuthContext.jsx';
 
 function ReadinessRing({ score }) {
@@ -69,12 +78,12 @@ export function DashboardTab({ profile, onNavigate, lang }) {
   const [loading]                        = useState(false);
   const [roadmapData, setRoadmapData]    = useState(null);
   const [interviews,  setInterviews]     = useState([]);
+  const [serverProgress, setServerProgress] = useState(null);
+  const [placement,   setPlacement]      = useState(null);
 
-  const topCareer = useMemo(() => {
-    if (!profile) return null;
-    const ranked = rankAllCareers(profile);
-    return ranked[0] ?? null;
-  }, [profile]);
+  // Ranked once; the dashboard shows the top three (scope Screen 2) and details for the first.
+  const topCareers = useMemo(() => (profile ? rankAllCareers(profile).slice(0, 3) : []), [profile]);
+  const topCareer = topCareers[0] ?? null;
 
   const careerScore   = topCareer?.matchResult?.totalScore ?? 0;
   const missingSkills = topCareer?.matchResult?.explanation?.missingSkills ?? [];
@@ -109,6 +118,14 @@ export function DashboardTab({ profile, onNavigate, lang }) {
     if (saved?.milestones) setRoadmapData(computeRoadmapProgress(saved.milestones));
   }, []);
 
+  // Has the student taken their class's starting test yet?
+  useEffect(() => {
+    fetch('/api/mock-test/options')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => setPlacement(d?.placement ?? null))
+      .catch(() => {});
+  }, [profile?.education?.level]);
+
   useEffect(() => {
     fetch('/api/interviews', { credentials: 'include' })
       .then(r => r.ok ? r.json() : null)
@@ -116,7 +133,31 @@ export function DashboardTab({ profile, onNavigate, lang }) {
       .catch(() => {});
   }, []);
 
-  const readinessScore = Math.round(
+  // The server's readiness is the one number the mobile app and Progress page show too.
+  const loadServerProgress = () => {
+    fetch('/api/progress', { credentials: 'include' })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (d?.current) setServerProgress(d.current); })
+      .catch(() => {});
+  };
+  useEffect(() => { loadServerProgress(); }, [profile]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Live refresh: roadmap, starting test and interviews follow saves made anywhere.
+  useLiveRefresh(() => {
+    loadServerProgress();
+    const saved = loadRoadmap();
+    if (saved?.milestones) setRoadmapData(computeRoadmapProgress(saved.milestones));
+    fetch('/api/mock-test/options')
+      .then(r => r.ok ? r.json() : null)
+      .then(d => setPlacement(d?.placement ?? null))
+      .catch(() => {});
+    fetch('/api/interviews', { credentials: 'include' })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (Array.isArray(d?.data)) setInterviews(d.data.slice(0, 3)); })
+      .catch(() => {});
+  });
+
+  const readinessScore = typeof serverProgress?.readinessScore === 'number' ? serverProgress.readinessScore : Math.round(
     careerScore * 0.4 + profilePct * 0.3 + (roadmapData?.pct ?? 0) * 0.3
   );
 
@@ -131,10 +172,12 @@ export function DashboardTab({ profile, onNavigate, lang }) {
   const firstName = profile?.name?.split(' ')[0] || authUser?.firstName || authUser?.name?.split(' ')[0] || 'Student';
 
   const studentLevel = profile?.education?.level || null;
+  const hasBoardMarks = !['class8', 'class9'].includes(studentLevel); // no Matric result before Class 10
   const setupSteps = [
     { done: !!(profile?.education?.level || profile?.educationLevel), label: 'Grade / class saved', action: 'Set your class', tab: 'pathway' },
+    ...(studentLevel ? [{ done: !!placement?.completed, label: 'Starting test taken', action: 'Take your starting test', tab: 'entryTestPrep' }] : []),
     { done: !!profile?.city, label: 'City saved', action: 'Add your city', tab: 'onboarding' },
-    { done: !!(profile?.marks?.matricPct || profile?.marks?.fscPct), label: 'Marks saved', action: 'Add your marks', tab: 'onboarding' },
+    ...(hasBoardMarks ? [{ done: !!(profile?.marks?.matricPct || profile?.marks?.fscPct), label: 'Marks saved', action: 'Add your marks', tab: 'onboarding' }] : []),
     { done: Number(profile?.budgetAnnualPkr) > 0, label: 'Budget saved', action: 'Add your annual budget', tab: 'onboarding' },
     { done: Array.isArray(profile?.interests) && profile.interests.length > 0, label: 'Interests saved', action: 'Add your interests', tab: 'onboarding' },
     { done: !!profile?.topRiasecCluster, label: 'Interest quiz completed', action: 'Take the 30-question quiz', tab: 'quiz' },
@@ -198,6 +241,20 @@ export function DashboardTab({ profile, onNavigate, lang }) {
   return (
     <motion.div variants={stagger} initial="hidden" animate="show" className="space-y-6 pb-8">
 
+      {/* ── Starting test: the first thing a student does for each class ── */}
+      {studentLevel && placement && !placement.completed && (
+        <motion.section variants={item} className="ns-card p-5 sm:p-6 border-2 border-emerald-300 dark:border-emerald-700 flex flex-col sm:flex-row sm:items-center gap-4">
+          <div className="flex-1 min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">{lang === 'ur' ? 'پہلا قدم' : 'Start here'}</p>
+            <h2 className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">{lang === 'ur' ? 'اپنی جماعت کا آغاز کا ٹیسٹ دیں' : 'Take your starting test'}</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-400">{lang === 'ur' ? 'چند منٹ کا ٹیسٹ جو بتائے گا کہ کس مضمون پر توجہ دیں۔' : 'A few minutes, about 12 questions, to see which subjects to focus on in your class.'}</p>
+          </div>
+          <button type="button" onClick={() => onNavigate('entryTestPrep')} className="ns-btn-solid shrink-0">
+            {lang === 'ur' ? 'ٹیسٹ شروع کریں' : 'Start test'} <ChevronRight className="w-4 h-4" aria-hidden="true" />
+          </button>
+        </motion.section>
+      )}
+
       {/* ── Hero Section ── */}
       <motion.section variants={item} className="ns-card p-5 sm:p-7">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
@@ -245,6 +302,29 @@ export function DashboardTab({ profile, onNavigate, lang }) {
       <motion.div variants={item}>
         <JourneyPanel profile={profile} onNavigate={onNavigate} />
       </motion.div>
+
+      {/* ── Top three recommended career paths ── */}
+      {topCareers.length > 0 && (
+        <motion.section variants={item} className="ns-card p-5 sm:p-6">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">{lang === 'ur' ? 'آپ کے تین بہترین کیریئر' : 'Your top 3 career paths'}</h2>
+            {can('careerAi') && (
+              <button type="button" onClick={() => onNavigate('careerAi')} className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">
+                {lang === 'ur' ? 'سب دیکھیں' : 'See all matches'}
+              </button>
+            )}
+          </div>
+          <ol className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {topCareers.map((career, i) => (
+              <li key={career.id || career.title} className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3">
+                <p className="text-xs text-slate-500">#{i + 1}</p>
+                <p className="text-sm font-semibold text-slate-900 dark:text-white">{lang === 'ur' && career.titleUr ? career.titleUr : career.title}</p>
+                <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5">{Math.round(career.matchResult?.totalScore ?? 0)}% match</p>
+              </li>
+            ))}
+          </ol>
+        </motion.section>
+      )}
 
       {/* ── KPI Cards ── */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
@@ -598,13 +678,12 @@ export function DashboardTab({ profile, onNavigate, lang }) {
               <h2 className="text-sm font-extrabold text-slate-900 dark:text-white tracking-tight">Quick Actions</h2>
             </div>
             <div className="space-y-1.5">
-              {[
-                { label: 'Practice Interview', icon: Mic,          col: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-950/60',   tab: 'mockInterview' },
-                { label: 'Update Resume',      icon: FileText,     col: 'text-blue-600 dark:text-blue-400',    bg: 'bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-950/60',       tab: 'resume'        },
-                { label: 'Browse Jobs',        icon: Briefcase,    col: 'text-amber-600 dark:text-amber-400',  bg: 'bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60',     tab: 'jobs'          },
-                { label: 'Find Scholarship',   icon: GraduationCap,col: 'text-emerald-600 dark:text-emerald-400',   bg: 'bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/60',       tab: 'scholarships'  },
-                { label: 'View Analytics',     icon: BarChart3,    col: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/60', tab: 'analytics' },
-              ].filter((a) => can(a.tab)).map((a, i) => {
+              {quickActionsForLevel(studentLevel).filter((tab) => can(tab) && NAV_ITEMS[tab]).map((tab, i) => ({
+                tab,
+                label: navLabel(NAV_ITEMS[tab], lang),
+                icon: NAV_ITEMS[tab].icon,
+                ...QUICK_ACTION_TONES[i % QUICK_ACTION_TONES.length],
+              })).map((a, i) => {
                 const Icon = a.icon;
                 return (
                   <button key={i} onClick={() => onNavigate(a.tab)}

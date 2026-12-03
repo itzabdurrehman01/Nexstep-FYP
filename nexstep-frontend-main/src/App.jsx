@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useState, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLocation, useNavigate, Routes, Route, Navigate } from 'react-router-dom';
 import { Sidebar } from './components/Sidebar.jsx';
@@ -63,6 +63,7 @@ import { useTheme } from './context/ThemeContext.jsx';
 import { useAuth, getUserRole, getRoleHomePath as roleHomePath } from './context/AuthContext.jsx';
 import { ProtectedRoute } from './components/auth/ProtectedRoute.jsx';
 import { SsoCallback } from './auth/SsoCallback.jsx';
+import { useLiveRefresh } from './utils/liveData.js';
 
 const TAB_TO_PATH = {
   landing: '/',
@@ -379,6 +380,20 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
       .catch(err => console.log('Profile fetch note:', err));
   }, [authStatus, user?.id, user?.fullProfile]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Keep the profile live: reload it after any save, when the tab is shown again,
+  // and on a slow poll, so the readiness ring and skills follow changes made anywhere.
+  const refreshProfile = useCallback(() => {
+    if (authStatus !== 'authenticated') return;
+    fetch('/api/profile', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((resData) => {
+        if (!resData?.data) return;
+        setProfile((p) => (JSON.stringify(p) === JSON.stringify(resData.data) ? p : resData.data));
+      })
+      .catch(() => {});
+  }, [authStatus]);
+  useLiveRefresh(refreshProfile);
+
   const handleUpdateProfile = async (updatedFields) => {
     const nextProfile = { ...profile, ...updatedFields };
     setProfile(nextProfile);
@@ -493,7 +508,7 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
                   <Route path="/ai-chatbot" element={<ProtectedRoute><ChatbotTab profile={profile} lang={lang} /></ProtectedRoute>} />
                   <Route path="/community" element={<CommunityTab profile={profile} lang={lang} />} />
                   <Route path="/mentorship" element={<MentorshipTab profile={profile} lang={lang} />} />
-                  <Route path="/calendar-notif" element={<ProtectedRoute><CalendarNotifTab lang={lang} /></ProtectedRoute>} />
+                  <Route path="/calendar-notif" element={<ProtectedRoute><CalendarNotifTab profile={profile} lang={lang} /></ProtectedRoute>} />
                   <Route path="/help-center" element={<HelpCenterTab lang={lang} onNavigate={handleSelectTab} />} />
                   <Route path="/portal/mentor" element={<ProtectedRoute roles={['MENTOR']}><MentorPortalTab lang={lang} /></ProtectedRoute>} />
                   <Route path="/mentor-portal" element={<Navigate to="/portal/mentor" replace />} />

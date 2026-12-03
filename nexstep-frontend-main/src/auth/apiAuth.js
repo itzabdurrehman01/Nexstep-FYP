@@ -7,6 +7,8 @@
  * an expired session on a non-GET, which is what produced
  * `session-token-expired-refresh-non-eligible-non-get` on alert polls.
  */
+
+import { isDataChangingRequest, notifyDataChanged } from '../utils/liveData.js';
 let tokenGetter = null;
 let installed = false;
 
@@ -69,11 +71,14 @@ export function installApiAuth() {
     };
 
     await applyToken(false);
-    const res = await nativeFetch(input, { ...init, headers, credentials: init.credentials ?? 'include' });
-    if (res.status !== 401 || hadAuth) return res;
-    headers.delete('Authorization');
-    await applyToken(true);
-    if (!headers.has('Authorization')) return res;
-    return nativeFetch(input, { ...init, headers, credentials: init.credentials ?? 'include' });
+    let res = await nativeFetch(input, { ...init, headers, credentials: init.credentials ?? 'include' });
+    if (res.status === 401 && !hadAuth) {
+      headers.delete('Authorization');
+      await applyToken(true);
+      if (headers.has('Authorization')) res = await nativeFetch(input, { ...init, headers, credentials: init.credentials ?? 'include' });
+    }
+    // Tell open pages that saved data changed, so numbers like the readiness ring update straight away.
+    if (res.ok && isDataChangingRequest(method, url)) notifyDataChanged();
+    return res;
   };
 }

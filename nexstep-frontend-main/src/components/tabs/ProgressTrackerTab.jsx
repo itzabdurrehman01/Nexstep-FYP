@@ -7,6 +7,8 @@ import {
 import { useAuth } from '../../context/AuthContext.jsx';
 import { LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import { JourneyPanel } from '../dashboard/JourneyPanel.jsx';
+import { isPageAllowedForLevel } from '../../config/educationLevels.js';
+import { useLiveRefresh } from '../../utils/liveData.js';
 
 function StatCard({ icon: Icon, label, value, sub, color = 'emerald' }) {
   const colors = {
@@ -41,8 +43,20 @@ function ReadinessArc({ score }) {
   );
 }
 
+/** Readiness milestones that apply to this class (same list on mobile). */
+function readinessSteps(c, level) {
+  return [
+    { done: (c.mockTestSessions || 0) >= 1, label: `Mock test taken (${c.mockTestSessions || 0} sessions)` },
+    { done: c.riasecCompleted, label: 'RIASEC Assessment completed' },
+    { done: (c.skillsCount || 0) >= 3, label: `Skills added (${c.skillsCount || 0}/3 minimum)` },
+    ...(isPageAllowedForLevel('careerRoadmap', level) ? [{ done: (c.roadmapPct || 0) >= 25, label: `Career roadmap started (${Math.round(c.roadmapPct || 0)}%)` }] : []),
+    ...(isPageAllowedForLevel('mockInterview', level) ? [{ done: (c.interviewSessions || 0) >= 1, label: `Mock interview practised (${c.interviewSessions || 0} sessions)` }] : []),
+  ];
+}
+
 export function ProgressTrackerTab({ profile, lang = 'en', onNavigate }) {
   const { apiFetch } = useAuth();
+  const level = profile?.education?.level || null;
   const [data, setData]       = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -56,7 +70,8 @@ export function ProgressTrackerTab({ profile, lang = 'en', onNavigate }) {
     finally { setLoading(false); setRefreshing(false); }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useLiveRefresh(() => load());
 
   if (loading) return (
     <div className="flex items-center justify-center h-64">
@@ -105,13 +120,7 @@ export function ProgressTrackerTab({ profile, lang = 'en', onNavigate }) {
             <h2 className="text-xl font-bold text-slate-800 dark:text-white">{readinessLabel}</h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">Complete the milestones below to improve your score.</p>
             <div className="space-y-2 pt-1">
-              {[
-                { done: c.riasecCompleted, label: 'RIASEC Assessment completed' },
-                { done: (c.skillsCount || 0) >= 3, label: `Skills added (${c.skillsCount || 0}/3 minimum)` },
-                { done: (c.roadmapPct || 0) >= 25, label: `Career roadmap started (${Math.round(c.roadmapPct || 0)}%)` },
-                { done: (c.interviewSessions || 0) >= 1, label: `Mock interview practised (${c.interviewSessions || 0} sessions)` },
-                { done: (c.mockTestSessions || 0) >= 1, label: `Entry test practice done (${c.mockTestSessions || 0} sessions)` },
-              ].map((item, i) => (
+              {readinessSteps(c, level).map((item, i) => (
                 <div key={i} className="flex items-center gap-2 text-sm">
                   {item.done
                     ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -129,7 +138,9 @@ export function ProgressTrackerTab({ profile, lang = 'en', onNavigate }) {
         <StatCard icon={Target}   label="Skills"       value={c.skillsCount}       sub="added to profile"      color="emerald" />
         <StatCard icon={TrendingUp} label="Roadmap"    value={`${Math.round(c.roadmapPct || 0)}%`} sub="milestones done" color="blue" />
         <StatCard icon={Briefcase} label="Applications" value={c.applicationsCount} sub="submitted"             color="purple" />
-        <StatCard icon={Mic}       label="Interviews"  value={c.interviewSessions} sub={c.avgInterviewScore ? `avg ${c.avgInterviewScore}%` : 'none yet'} color="amber" />
+        {isPageAllowedForLevel('mockInterview', level) && (
+          <StatCard icon={Mic}       label="Interviews"  value={c.interviewSessions} sub={c.avgInterviewScore ? `avg ${c.avgInterviewScore}%` : 'none yet'} color="amber" />
+        )}
         <StatCard icon={BookOpen}  label="Mock Tests"  value={c.mockTestSessions}  sub={c.avgMockTestScore ? `avg ${c.avgMockTestScore}%` : 'none yet'}  color="rose" />
       </div>
 
