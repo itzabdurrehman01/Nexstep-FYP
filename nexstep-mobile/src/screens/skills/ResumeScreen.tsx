@@ -1,97 +1,165 @@
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TextInput, Alert } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { FileText, Sparkles, CheckCircle2, Download, Eye, Award } from 'lucide-react-native';
+import * as Print from 'expo-print';
+import * as Sharing from 'expo-sharing';
 import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
+import { fetchProfile } from '../../api/careers';
+import { nameProblem, parseEmail, phoneProblem } from '../../auth/accountRules';
+
+/** Resume checks, each worth points; the score is the share of points earned. */
+function resumeChecks(r: { fullName: string; email: string; phone: string; summary: string; skills: string[] }) {
+  const words = r.summary.trim().split(/\s+/).filter(Boolean).length;
+  return [
+    { ok: !nameProblem(r.fullName), points: 15, tip: 'Add your full name.' },
+    { ok: parseEmail(r.email).ok, points: 15, tip: 'Add a valid email address so employers can reach you.' },
+    { ok: !!r.phone.trim() && !phoneProblem(r.phone), points: 10, tip: 'Add a phone number, e.g. 0300 1234567.' },
+    { ok: words >= 25, points: 20, tip: 'Write a summary of at least 25 words about your strengths and goals.' },
+    { ok: words <= 80, points: 5, tip: 'Keep the summary under 80 words so it is quick to read.' },
+    { ok: /\d/.test(r.summary), points: 10, tip: 'Add a number to your summary (a result, a grade or a project size).' },
+    { ok: r.skills.length >= 5, points: 15, tip: 'List at least 5 skills, separated by commas.' },
+    { ok: r.skills.length <= 15, points: 10, tip: 'Keep to your 15 strongest skills.' },
+  ];
+}
+
+const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] as string));
 
 export function ResumeScreen() {
   const { dark, colors: c } = useTheme();
-  const [fullName, setFullName] = useState('Abdur Rehman');
-  const [email, setEmail] = useState('abdur@example.com');
-  const [phone, setPhone] = useState('+92 300 1234567');
-  const [summary, setSummary] = useState('Dedicated Software Engineering student passionate about full-stack web and mobile development, React Native, and AI tools.');
-  const [skills, setSkills] = useState('React, React Native, Node.js, Python, PostgreSQL, Git, TypeScript');
-  const [atsScore, setAtsScore] = useState<number | null>(85);
+  const { user } = useAuth();
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [summary, setSummary] = useState('');
+  const [skillsText, setSkillsText] = useState('');
+  const [exporting, setExporting] = useState(false);
 
-  const handleAnalyzeATS = () => {
-    Alert.alert('AI ATS Analysis Complete', `Your resume score is ${atsScore}%!\n\nStrengths:\n• Clear contact details & layout\n• Strong tech stack keyword density\n\nSuggestions:\n• Add metrics/quantifiable outcomes to experience.`);
+  // Start from the student's own account and profile; every field stays editable.
+  useEffect(() => {
+    setFullName((v) => v || [user?.firstName, user?.lastName].filter(Boolean).join(' '));
+    setEmail((v) => v || user?.email || '');
+    fetchProfile().then((p) => {
+      if (!p) return;
+      setPhone((v) => v || p.phone || '');
+      setSummary((v) => v || p.goals || p.bio || '');
+      const skills = (p.skills ?? []).map((s: any) => (typeof s === 'string' ? s : s?.name)).filter(Boolean);
+      setSkillsText((v) => v || skills.join(', '));
+    }).catch(() => {});
+  }, [user?.firstName, user?.lastName, user?.email]);
+
+  const skills = skillsText.split(',').map((s) => s.trim()).filter(Boolean);
+  const checks = resumeChecks({ fullName, email, phone, summary, skills });
+  const total = checks.reduce((sum, ch) => sum + ch.points, 0);
+  const score = Math.round((checks.filter((ch) => ch.ok).reduce((sum, ch) => sum + ch.points, 0) / total) * 100);
+  const tips = checks.filter((ch) => !ch.ok).map((ch) => ch.tip);
+
+  const emailError = email.trim() && !parseEmail(email).ok ? 'That is not a valid email address.' : null;
+  const phoneError = phoneProblem(phone);
+  const nameError = fullName.trim() ? nameProblem(fullName, 'Full name') : null;
+
+  const exportPdf = async () => {
+    const problem = nameProblem(fullName, 'Full name')
+      || (parseEmail(email).ok ? null : 'Enter a valid email address.')
+      || phoneError;
+    if (problem) { Alert.alert('Check your details', problem); return; }
+    setExporting(true);
+    try {
+      const html = `<html><head><meta name="viewport" content="width=device-width, initial-scale=1" />
+        <style>body{font-family:Helvetica,Arial,sans-serif;color:#0f172a;padding:32px}h1{margin:0;font-size:26px}
+        .contact{color:#475569;margin:6px 0 20px}h2{font-size:14px;letter-spacing:1px;color:#0f766e;border-bottom:1px solid #cbd5e1;padding-bottom:4px;margin-top:22px}
+        p{line-height:1.5}ul{padding-left:18px}</style></head><body>
+        <h1>${escapeHtml(fullName.trim())}</h1>
+        <div class="contact">${escapeHtml(email.trim())}${phone.trim() ? ` · ${escapeHtml(phone.trim())}` : ''}</div>
+        ${summary.trim() ? `<h2>SUMMARY</h2><p>${escapeHtml(summary.trim())}</p>` : ''}
+        ${skills.length ? `<h2>SKILLS</h2><ul>${skills.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ul>` : ''}
+        </body></html>`;
+      const { uri } = await Print.printToFileAsync({ html });
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Save or share your resume', UTI: 'com.adobe.pdf' });
+      } else {
+        Alert.alert('Resume ready', `Your PDF was saved to ${uri}`);
+      }
+    } catch (error: any) {
+      Alert.alert('Could not create the PDF', error?.message || 'Please try again.');
+    } finally { setExporting(false); }
   };
 
+  const inputStyle = [styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }];
+
   return (
-    <ScrollView style={[styles.container, { backgroundColor: c.bg }]} contentContainerStyle={styles.content}>
+    <ScrollView style={[styles.container, { backgroundColor: c.bg }]} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Animated.View entering={FadeInDown.duration(350)} style={styles.header}>
-        <Text style={styles.eyebrow}>AI RESUME ENGINE</Text>
-        <Text style={[styles.title, { color: c.text }]}>AI Resume Builder</Text>
+        <Text style={styles.eyebrow}>RESUME BUILDER</Text>
+        <Text style={[styles.title, { color: c.text }]}>Resume Builder</Text>
         <Text style={[styles.subtitle, { color: c.muted }]}>
-          Build an ATS-optimized professional resume tailored for Pakistani and global tech employers.
+          Fill in your details, follow the checklist, then export a PDF to share with employers.
         </Text>
       </Animated.View>
 
-      {/* ATS Score Card */}
       <Card dark={dark} elevated style={styles.card}>
         <View style={styles.scoreRow}>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.cardTitle, { color: c.text }]}>Resume ATS Match Score</Text>
-            <Text style={[styles.scoreDesc, { color: c.muted }]}>Optimized for Automated Resume Screeners</Text>
+            <Text style={[styles.cardTitle, { color: c.text }]}>Resume checklist score</Text>
+            <Text style={[styles.scoreDesc, { color: c.muted }]}>Based on what you have filled in below</Text>
           </View>
           <View style={[styles.scoreBadge, { backgroundColor: Colors.primary + '25' }]}>
-            <Text style={[styles.scoreText, { color: Colors.primary }]}>{atsScore}%</Text>
+            <Text style={[styles.scoreText, { color: Colors.primary }]}>{score}%</Text>
           </View>
         </View>
-
-        <Button title="Analyze Resume with AI" onPress={handleAnalyzeATS} variant="secondary" />
+        {tips.length === 0
+          ? <Text style={[styles.tip, { color: Colors.primary }]}>Everything on the checklist is done.</Text>
+          : tips.map((tip) => <Text key={tip} style={[styles.tip, { color: c.muted }]}>• {tip}</Text>)}
       </Card>
 
-      {/* Personal Info Editor */}
       <Card dark={dark} elevated style={styles.card}>
-        <Text style={[styles.cardTitle, { color: c.text }]}>1. Personal Information</Text>
+        <Text style={[styles.cardTitle, { color: c.text }]}>1. Personal information</Text>
 
-        <Text style={[styles.label, { color: c.text }]}>Full Name</Text>
-        <TextInput value={fullName} onChangeText={setFullName} style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]} />
+        <Text style={[styles.label, { color: c.text }]}>Full name</Text>
+        <TextInput value={fullName} onChangeText={setFullName} placeholder="e.g. Ayesha Khan" placeholderTextColor={c.muted} style={inputStyle} />
+        {!!nameError && <Text style={styles.error}>{nameError}</Text>}
 
-        <View style={styles.grid2}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.label, { color: c.text }]}>Email Address</Text>
-            <TextInput value={email} onChangeText={setEmail} style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.label, { color: c.text }]}>Phone</Text>
-            <TextInput value={phone} onChangeText={setPhone} style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]} />
-          </View>
-        </View>
+        <Text style={[styles.label, { color: c.text }]}>Email address</Text>
+        <TextInput value={email} onChangeText={setEmail} placeholder="you@gmail.com" placeholderTextColor={c.muted}
+          keyboardType="email-address" autoCapitalize="none" autoCorrect={false} style={inputStyle} />
+        {!!emailError && <Text style={styles.error}>{emailError}</Text>}
+
+        <Text style={[styles.label, { color: c.text }]}>Phone</Text>
+        <TextInput value={phone} onChangeText={setPhone} placeholder="e.g. 0300 1234567" placeholderTextColor={c.muted}
+          keyboardType="phone-pad" style={inputStyle} />
+        {!!phoneError && <Text style={styles.error}>{phoneError}</Text>}
       </Card>
 
-      {/* Professional Summary */}
       <Card dark={dark} elevated style={styles.card}>
-        <Text style={[styles.cardTitle, { color: c.text }]}>2. Professional Summary</Text>
+        <Text style={[styles.cardTitle, { color: c.text }]}>2. Summary</Text>
         <TextInput
           value={summary}
           onChangeText={setSummary}
+          placeholder="Two or three sentences about your strengths, results and goals."
+          placeholderTextColor={c.muted}
           multiline
           numberOfLines={4}
-          style={[styles.input, styles.textarea, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]}
+          style={[...inputStyle, styles.textarea]}
         />
       </Card>
 
-      {/* Core Skills */}
       <Card dark={dark} elevated style={styles.card}>
-        <Text style={[styles.cardTitle, { color: c.text }]}>3. Technical & Core Skills</Text>
+        <Text style={[styles.cardTitle, { color: c.text }]}>3. Skills</Text>
         <TextInput
-          value={skills}
-          onChangeText={setSkills}
+          value={skillsText}
+          onChangeText={setSkillsText}
+          placeholder="Separate skills with commas, e.g. Excel, Python, Public speaking"
+          placeholderTextColor={c.muted}
           multiline
           numberOfLines={3}
-          style={[styles.input, styles.textarea, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]}
+          style={[...inputStyle, styles.textarea]}
         />
       </Card>
 
-      <Button
-        title="Export Professional PDF Resume"
-        onPress={() => Alert.alert('Export Resume', 'PDF generation initiated. File will download shortly.')}
-      />
+      <Button title={exporting ? 'Creating PDF…' : 'Export PDF resume'} onPress={exportPdf} disabled={exporting} />
     </ScrollView>
   );
 }
@@ -107,10 +175,11 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: FontSize.base, fontWeight: FontWeight.bold },
   scoreRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.xs },
   scoreDesc: { fontSize: FontSize.xs },
-  scoreBadge: { width: 50, height: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center' },
+  scoreBadge: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   scoreText: { fontSize: FontSize.base, fontWeight: FontWeight.extrabold },
-  grid2: { flexDirection: 'row', gap: Spacing.md },
+  tip: { fontSize: FontSize.xs, lineHeight: 18 },
   label: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, marginTop: Spacing.xs },
   input: { borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: FontSize.sm, marginTop: 4 },
   textarea: { minHeight: 80, textAlignVertical: 'top' },
+  error: { color: Colors.danger, fontSize: FontSize.xs },
 });

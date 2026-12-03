@@ -35,7 +35,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [authError, setAuthError] = useState<string | null>(null);
   const getTokenRef = useRef(getToken);
   const localUserRef = useRef(localUser);
-  localUserRef.current = localUser;
+  // Keep the ref current without writing to it during render; this runs before the restore effect below.
+  useEffect(() => { localUserRef.current = localUser; }, [localUser]);
 
   // Clerk may return a new getToken function reference after session updates. Keep
   // the latest function in a ref so that it cannot retrigger session restoration.

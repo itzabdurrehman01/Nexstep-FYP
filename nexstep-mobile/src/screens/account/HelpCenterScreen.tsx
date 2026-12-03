@@ -6,6 +6,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
+import { apiClient } from '../../api/client';
 
 const ChevronDownIcon: any = ChevronDown;
 
@@ -21,13 +22,21 @@ export function HelpCenterScreen() {
   const [expandedIndex, setExpandedIndex] = useState<number | null>(null);
   const [ticketMsg, setTicketMsg] = useState('');
 
-  const handleSubmitTicket = () => {
-    if (!ticketMsg.trim()) {
-      Alert.alert('Empty Message', 'Please enter your support query details.');
+  const [sending, setSending] = useState(false);
+  const handleSubmitTicket = async () => {
+    const message = ticketMsg.trim();
+    if (message.length < 10) {
+      Alert.alert('Add a little more detail', 'Describe the problem in at least 10 characters.');
       return;
     }
-    Alert.alert('Support Ticket Submitted', 'Thank you! Our academic counseling team will respond to your registered email within 24 hours.');
-    setTicketMsg('');
+    setSending(true);
+    try {
+      const { data } = await apiClient.post('/api/support-tickets', { message, category: 'general' });
+      setTicketMsg('');
+      Alert.alert('Request sent', `We saved your request${data?.data?.email ? ` and will reply to ${data.data.email}` : ''}.`);
+    } catch (error: any) {
+      Alert.alert('Could not send', error?.response?.data?.error || 'Check your connection and try again.');
+    } finally { setSending(false); }
   };
 
   return (
@@ -69,7 +78,7 @@ export function HelpCenterScreen() {
           numberOfLines={4}
           style={[styles.input, styles.textarea, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]}
         />
-        <Button title="Submit Support Request" onPress={handleSubmitTicket} style={{ marginTop: Spacing.xs }} />
+        <Button title="Submit Support Request" onPress={handleSubmitTicket} loading={sending} style={{ marginTop: Spacing.xs }} />
       </Card>
     </ScrollView>
   );

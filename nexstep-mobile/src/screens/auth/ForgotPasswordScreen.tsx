@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSignIn } from '@clerk/expo';
 import { checkGmail } from '../../api/auth';
-import { clerkAuthError, passwordProblem } from '../../auth/accountRules';
+import { clerkAuthError, isStrategyInvalid, passwordProblem } from '../../auth/accountRules';
 import { PasswordRules } from '../../auth/PasswordRules';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
@@ -87,7 +87,7 @@ export function ForgotPasswordScreen({ onNavigateLogin }: { onNavigateLogin: () 
             {step === 'form' ? (
               <>
                 <Input
-                  label="Registered Gmail"
+                  label="Registered email"
                   value={email}
                   onChangeText={setEmail}
                   placeholder="you@gmail.com"

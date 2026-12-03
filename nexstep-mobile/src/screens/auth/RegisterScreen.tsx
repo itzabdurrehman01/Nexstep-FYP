@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSignIn, useSignUp } from '@clerk/expo';
 import { checkGmail } from '../../api/auth';
-import { clerkAuthError, parseGmail, passwordProblem } from '../../auth/accountRules';
+import { clerkAuthError, parseGmail, passwordProblem, nameProblem, cleanPersonName } from '../../auth/accountRules';
 import { completePasswordSignUp } from '../../auth/completePasswordSignUp';
 import { PasswordRules } from '../../auth/PasswordRules';
 import { Button } from '../../components/Button';
@@ -30,7 +30,14 @@ export function RegisterScreen({ onNavigateLogin }: { onNavigateLogin: () => voi
     if (!signUp) return;
     const parsed = parseGmail(email);
     if (!parsed.ok) { setError(parsed.error); return; }
-    if (!firstName.trim()) { setError('Enter your first name.'); return; }
+    const first = cleanPersonName(firstName);
+    const last = cleanPersonName(lastName);
+    const firstErr = nameProblem(first, 'First name');
+    if (firstErr) { setError(firstErr); return; }
+    if (last) {
+      const lastErr = nameProblem(last, 'Last name');
+      if (lastErr) { setError(lastErr); return; }
+    }
     const problem = passwordProblem(password);
     if (problem) { setError(problem); return; }
     if (password !== confirm) { setError('Passwords do not match.'); return; }
@@ -42,14 +49,14 @@ export function RegisterScreen({ onNavigateLogin }: { onNavigateLogin: () => voi
       const result = await completePasswordSignUp(signUp, signIn, {
         email: checked.email,
         password,
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
+        firstName: first,
+        lastName: last,
       });
       if (result.next === 'done') return;
       setStep('otp');
-      setInfo(`We sent a 6-digit OTP to ${checked.email}. If this Gmail does not exist, you will not receive a code.`);
+      setInfo(`We sent a 6-digit OTP to ${checked.email}. Enter that code to prove this inbox is yours.`);
     } catch (err: any) {
-      setError(clerkAuthError(err, 'Could not create the account. Use a real Gmail and a password of 15 characters or more.'));
+      setError(clerkAuthError(err, 'Could not create the account. Use a real email and a password with 10 characters, upper and lower case, a number, and a special character.'));
     } finally {
       setLoading(false);
     }
@@ -70,9 +77,9 @@ export function RegisterScreen({ onNavigateLogin }: { onNavigateLogin: () => voi
       if (signUp.missingFields?.length) {
         throw new Error(`Add the missing details to finish: ${signUp.missingFields.join(', ').replace(/_/g, ' ')}.`);
       }
-      throw new Error('Invalid OTP. Check the code in your Gmail inbox.');
+      throw new Error('Invalid OTP. Check the code in your email inbox.');
     } catch (err: any) {
-      setError(clerkAuthError(err, 'Invalid OTP. Check the code in your Gmail inbox.'));
+      setError(clerkAuthError(err, 'Invalid OTP. Check the code in your email inbox.'));
     } finally {
       setLoading(false);
     }
@@ -83,9 +90,9 @@ export function RegisterScreen({ onNavigateLogin }: { onNavigateLogin: () => voi
       <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.logo}><Text style={styles.logoText}>NS</Text></View>
-          <Text style={[styles.title, { color: c.text }]}>{step === 'otp' ? 'Verify Gmail OTP' : 'Create account'}</Text>
+          <Text style={[styles.title, { color: c.text }]}>{step === 'otp' ? 'Verify your email' : 'Create account'}</Text>
           <Text style={[styles.subtitle, { color: c.muted }]}>
-            Use your Gmail only. Fake or non-Gmail addresses are rejected. We send an OTP after the address is checked.
+            Use an email you can open. We check the address, then send a 6-digit code to prove it is yours.
           </Text>
           <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
             {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -98,7 +105,7 @@ export function RegisterScreen({ onNavigateLogin }: { onNavigateLogin: () => voi
                 <Input label="First name" value={firstName} onChangeText={setFirstName} autoComplete="given-name" />
                 <Input label="Last name" value={lastName} onChangeText={setLastName} autoComplete="family-name" />
                 <Input
-                  label="Gmail"
+                  label="Email"
                   value={email}
                   onChangeText={setEmail}
                   placeholder="you@gmail.com"
@@ -123,12 +130,12 @@ export function RegisterScreen({ onNavigateLogin }: { onNavigateLogin: () => voi
                   secureToggle
                   autoComplete="new-password"
                 />
-                <Button title="Verify Gmail and send OTP" onPress={submitForm} loading={loading} disabled={!signUp} />
+                <Button title="Check email and send code" onPress={submitForm} loading={loading} disabled={!signUp} />
               </>
             ) : (
               <>
                 <Input
-                  label="OTP from Gmail"
+                  label="6-digit code from your email"
                   value={code}
                   onChangeText={setCode}
                   placeholder="6-digit code"
@@ -137,7 +144,7 @@ export function RegisterScreen({ onNavigateLogin }: { onNavigateLogin: () => voi
                 />
                 <Button title="Verify OTP and create account" onPress={submitOtp} loading={loading} disabled={!signUp} />
                 <TouchableOpacity onPress={() => { setStep('form'); setError(''); }} style={styles.linkRow}>
-                  <Text style={styles.link}>Use a different Gmail</Text>
+                  <Text style={styles.link}>Use a different email</Text>
                 </TouchableOpacity>
               </>
             )}

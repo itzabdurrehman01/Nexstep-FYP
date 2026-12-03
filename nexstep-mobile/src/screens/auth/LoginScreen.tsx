@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, SafeAreaView, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSignIn } from '@clerk/expo';
+import { checkGmail, ensureAccountPassword } from '../../api/auth';
 import { clerkAuthError, parseGmail } from '../../auth/accountRules';
 import { Button } from '../../components/Button';
 import { GoogleGmailButton } from '../../components/GoogleGmailButton';
@@ -28,14 +29,21 @@ export function LoginScreen({ onNavigateRegister, onNavigateForgot }: Props) {
     try {
       const parsed = parseGmail(email);
       if (!parsed.ok) throw new Error(parsed.error);
-      const { error: passwordError } = await signIn.password({ identifier: parsed.email, password });
+      const checked = await checkGmail(parsed.email, 'signin');
+      if (!checked.ok) throw new Error(checked.error);
+      let passwordError: any = (await signIn.password({ identifier: checked.email, password })).error;
+      const msg = String(passwordError?.message || passwordError?.errors?.[0]?.message || '');
+      if (passwordError && (checked.passwordEnabled === false || /strategy is not valid|strategy_for_user_invalid/i.test(msg))) {
+        await ensureAccountPassword(checked.email, password);
+        passwordError = (await signIn.password({ identifier: checked.email, password })).error;
+      }
       if (passwordError) throw passwordError;
       if (signIn.status === 'complete') {
         const { error: finalizeError } = await signIn.finalize();
         if (finalizeError) throw finalizeError;
         return;
       }
-      throw new Error('Could not complete sign in. Check your password or use Forgot password.');
+      throw new Error('Could not complete sign in. Try Continue with Gmail, or use Forgot password if you use email and password.');
     } catch (err: any) {
       setError(clerkAuthError(err, 'This Gmail does not exist or the password is wrong.'));
     } finally {
@@ -48,16 +56,16 @@ export function LoginScreen({ onNavigateRegister, onNavigateForgot }: Props) {
       <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.logo}><Text style={styles.logoText}>NS</Text></View>
-          <Text style={[styles.title, { color: c.text }]}>Sign in with Gmail</Text>
+          <Text style={[styles.title, { color: c.text }]}>Sign in to NexStep</Text>
           <Text style={[styles.subtitle, { color: c.muted }]}>
-            Only a real Gmail is accepted. If this Gmail is not registered, you will see “This Gmail does not exist.”
+            Continue with Gmail, or use the email and password you registered with.
           </Text>
           <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
             {error ? <Text style={styles.error}>{error}</Text> : null}
             <GoogleGmailButton onError={setError} />
             <Text style={[styles.or, { color: c.muted }]}>or use email and password</Text>
             <Input
-              label="Gmail"
+              label="Email"
               value={email}
               onChangeText={setEmail}
               placeholder="you@gmail.com"

@@ -8,6 +8,7 @@ import { Card } from '../../components/Card';
 import { EducationLevelForm } from '../../components/EducationLevelForm';
 import { fetchProfile, updateProfile } from '../../api/careers';
 import { normalizeStream, normalizeProvince } from '../../config/access';
+import { amountProblem, phoneProblem } from '../../auth/accountRules';
 
 interface Props {
   onDone?: () => void;
@@ -44,6 +45,13 @@ export function OnboardingScreen({ onDone }: Props) {
   }, []);
 
   const handleNext = async () => {
+    // Phone and money fields are on step 2; check them before moving on or saving.
+    if (step >= 2) {
+      const problem = phoneProblem(phone)
+        || amountProblem(monthlyIncome, 'Family monthly income', 10_000_000)
+        || amountProblem(annualBudget, 'Annual budget');
+      if (problem) { Alert.alert('Check your details', problem); return; }
+    }
     if (step < 3) {
       setStep(step + 1);
       return;
@@ -64,8 +72,8 @@ export function OnboardingScreen({ onDone }: Props) {
       Alert.alert('Profile Setup Complete!', 'Your profile preferences have been updated.', [
         { text: 'Go to Dashboard', onPress: () => onDone?.() },
       ]);
-    } catch {
-      Alert.alert('Could not save', 'Check your connection and try again.');
+    } catch (error: any) {
+      Alert.alert('Could not save', error?.response?.data?.error || 'Check your connection and try again.');
     } finally {
       setSaving(false);
     }

@@ -5,6 +5,7 @@ import { saveEducation, updateProfile, fetchProfile } from '../api/careers';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../utils/theme';
+import { percentProblem } from '../auth/accountRules';
 
 const NEXT: Record<string, EducationLevel | null> = {
   class8: 'class9', class9: 'class10', class10: 'class11', class11: 'class12',
@@ -67,6 +68,8 @@ export function EducationLevelForm({ initialLevel, initialStream, initialInstitu
 
   const save = async () => {
     if (!canSave) return;
+    const marksProblem = percentProblem(matricPct, isUr ? 'میٹرک فیصد' : 'Matric %') || percentProblem(fscPct, isUr ? 'ایف ایس سی فیصد' : 'FSc %');
+    if (marksProblem) { setError(marksProblem); Alert.alert(isUr ? 'نمبر چیک کریں' : 'Check your marks', marksProblem); return; }
     setBusy(true);
     setError('');
     try {
@@ -157,6 +160,7 @@ export function EducationLevelForm({ initialLevel, initialStream, initialInstitu
       {level ? (
         <View style={{ gap: Spacing.sm }}>
           <Text style={[styles.legend, { color: c.text }]}>{isUr ? 'بنیادی نمبر / فیصد' : 'Your latest marks / %'}</Text>
+          <Text style={[styles.fieldLabel, { color: c.muted }]}>{['class8', 'class9'].includes(level) ? (isUr ? 'آخری امتحان %' : 'Last exam %') : (isUr ? 'میٹرک / او لیول %' : 'Matric / O-Level %')}</Text>
           <TextInput
             value={matricPct}
             onChangeText={setMatricPct}
@@ -165,6 +169,7 @@ export function EducationLevelForm({ initialLevel, initialStream, initialInstitu
             placeholderTextColor={c.muted}
             style={[styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.surface }]}
           />
+          {needsFsc ? <Text style={[styles.fieldLabel, { color: c.muted }]}>{isUr ? 'ایف ایس سی / انٹر %' : 'FSc / Inter %'}</Text> : null}
           {needsFsc ? (
             <TextInput
               value={fscPct}
@@ -202,6 +207,7 @@ export function EducationLevelForm({ initialLevel, initialStream, initialInstitu
 const styles = StyleSheet.create({
   wrap: { gap: Spacing.lg },
   legend: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
+  fieldLabel: { fontSize: FontSize.xs, fontWeight: FontWeight.bold, marginBottom: -4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   tile: { width: '48%', minHeight: 78, borderWidth: 1, borderRadius: Radius.lg, padding: Spacing.md, gap: 4 },
   tileTitle: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },

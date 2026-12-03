@@ -3,6 +3,7 @@
  * Profile management and settings screen — pure React Native.
  */
 import React, { useEffect, useState, useCallback } from 'react';
+import { percentProblem, phoneProblem, yearProblem } from '../../auth/accountRules';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
   ActivityIndicator, Alert, Switch,
@@ -16,6 +17,8 @@ import { Button } from '../../components/Button';
 import { Colors, Spacing, FontSize, FontWeight, Radius } from '../../utils/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
+import { useLiveRefresh } from '../../utils/liveData';
+import { AnimatedBarFill } from '../../components/AnimatedBarFill';
 
 
 export function ProfileScreen({ onNavigate }: { onNavigate?: (tab: string) => void }) {
@@ -50,8 +53,16 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (tab: string) => vo
   }, []);
 
   useEffect(() => { loadProfile(); }, [loadProfile]);
+  // Never reload into the form while the student is editing it.
+  useLiveRefresh(useCallback(() => { if (!editMode) void loadProfile(); }, [editMode, loadProfile]));
 
   const saveProfile = async () => {
+    const problem = phoneProblem(form.phone || '')
+      || yearProblem(form.graduationYear, 'Expected graduation year')
+      || percentProblem(form.marks?.matricPct, 'Matric %')
+      || percentProblem(form.marks?.fscPct, 'FSc %')
+      || percentProblem(form.marks?.entryTestScore, 'Entry test score');
+    if (problem) { Alert.alert('Check your details', problem); return; }
     setSaving(true);
     try {
       const updated = await updateProfile({
@@ -80,8 +91,8 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (tab: string) => vo
       setForm(fresh ?? updated ?? form);
       setEditMode(false);
       Alert.alert('Data updated and saved', 'Your profile has been saved. The options you selected will stay selected when you reopen this page.');
-    } catch {
-      Alert.alert('Error', 'Could not save profile. Please try again.');
+    } catch (error: any) {
+      Alert.alert('Could not save profile', error?.response?.data?.error || 'Please try again.');
     } finally {
       setSaving(false);
     }
@@ -97,9 +108,10 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (tab: string) => vo
   const completionPct = (() => {
     if (!profile) return 0;
     const checks = [
-      !!profile.gradeLevel, !!profile.city, !!profile.preferredStream,
+      // Same nine checks as the website and the server's profilePct.
+      !!(profile.firstName || profile.name), !!profile.city, !!profile.preferredStream,
       !!profile.topRiasecCluster, !!profile.marks?.matricPct, !!profile.marks?.fscPct,
-      !!profile.targetCareer, !!(profile.skills?.length > 0),
+      !!profile.targetCareer, !!profile.goals, !!(profile.skills?.length > 0),
     ];
     return Math.round((checks.filter(Boolean).length / checks.length) * 100);
   })();
@@ -134,7 +146,7 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (tab: string) => vo
           <Text style={[styles.completionPct, { color: Colors.primary }]}>{completionPct}%</Text>
         </View>
         <View style={[styles.progressBar, { backgroundColor: c.border }]}>
-          <View style={[styles.progressFill, { width: `${completionPct}%` as any }]} />
+          <AnimatedBarFill pct={completionPct} style={styles.progressFill} />
         </View>
         <Text style={[styles.completionHint, { color: c.muted }]}>
           {completionPct < 100 ? 'Complete your profile for better career matches.' : 'Profile complete! ✓'}
