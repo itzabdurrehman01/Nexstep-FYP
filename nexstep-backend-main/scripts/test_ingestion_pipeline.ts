@@ -95,4 +95,4 @@ async function runPipelineTests() {
   console.log('==================================================\n');
 }
 
-runPipelineTests().then(() => process.exit(0)).catch(console.error);
+runPipelineTests().then(() => process.exit(0)).catch((err) => { console.error(err); process.exit(1); });

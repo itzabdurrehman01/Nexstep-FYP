@@ -6,6 +6,7 @@
  * from serving API recommendations or predictions until explicitly approved.
  */
 import { spawnSync } from 'child_process';
+import { PYTHON } from './pythonPath.js';
 
 export function checkServingApprovalGate(modelMetadata: { approvalStatus: string; modelName: string }): { allowed: boolean; reason?: string } {
   if (modelMetadata.approvalStatus !== 'APPROVED_BASELINE' && modelMetadata.approvalStatus !== 'VERIFIED') {
@@ -42,7 +43,7 @@ baseline = registry.get_registry_metadata()
 print(json.dumps({"candidate": registered, "activeBaseline": baseline}))
 `;
 
-  const pyRun = spawnSync('python', ['-c', pyScript], {
+  const pyRun = spawnSync(PYTHON, ['-c', pyScript], {
     encoding: 'utf-8',
     cwd: process.cwd(),
     env: { ...process.env, PYTHONPATH: process.cwd() },

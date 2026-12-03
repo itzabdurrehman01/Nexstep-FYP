@@ -8,6 +8,7 @@
  */
 import { spawnSync } from 'child_process';
 import { rankCareerDynamic, StudentInput, CareerRecord } from '../src/services/hybridRanker.js';
+import { PYTHON } from './pythonPath.js';
 
 interface TestPair {
   name: string;
@@ -96,7 +97,7 @@ career = json.loads(sys.argv[2])
 res = rank_career_for_student(student, career)
 print(json.dumps(res))
 `;
-    const pyRun = spawnSync('python', ['-c', pyScript, JSON.stringify(pair.student), JSON.stringify(pair.career)], {
+    const pyRun = spawnSync(PYTHON, ['-c', pyScript, JSON.stringify(pair.student), JSON.stringify(pair.career)], {
       encoding: 'utf-8',
       cwd: process.cwd(),
       env: { ...process.env, PYTHONPATH: process.cwd() },

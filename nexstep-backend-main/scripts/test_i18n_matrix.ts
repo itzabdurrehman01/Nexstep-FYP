@@ -9,13 +9,14 @@
  */
 import fs from 'fs';
 import path from 'path';
+import { FRONTEND_DIR } from './pythonPath.js';
 
 function runI18nMatrixTest() {
   console.log('\n==================================================');
   console.log('🌐 NexStep i18n & Locale Bundle Matrix Audit Test');
   console.log('==================================================\n');
 
-  const localesDir = path.join(process.cwd(), '..', 'frontend', 'src', 'i18n', 'locales');
+  const localesDir = path.join(FRONTEND_DIR, 'src', 'i18n', 'locales');
   const enNavPath = path.join(localesDir, 'en', 'navigation.json');
   const urNavPath = path.join(localesDir, 'ur', 'navigation.json');
   const enCommonPath = path.join(localesDir, 'en', 'common.json');

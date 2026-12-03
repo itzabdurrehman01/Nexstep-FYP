@@ -1,5 +1,6 @@
 /**
- * Removes the seeded demo accounts (and everything tied to them through
+ * Removes the seeded demo accounts, including the @demo.nexstep.pk mock users
+ * from scripts/seed_demo_users.ts (and everything tied to them through
  * ON DELETE CASCADE: profiles, skills, bookmarks, applications, roadmaps,
  * interviews, conversations, forum posts, notifications, sessions, ...).
  *
@@ -28,6 +29,7 @@ async function main() {
        FROM users
       WHERE LOWER(email) = ANY($1::text[])
          OR EXISTS (SELECT 1 FROM unnest($1::text[]) e WHERE LOWER(users.email) LIKE e || '.legacy-%')
+         OR LOWER(email) LIKE '%@demo.nexstep.pk'
       ORDER BY email`,
     [DEMO_EMAILS]
   );
@@ -39,7 +41,7 @@ async function main() {
 
   const ids = users.map((u) => u.id);
   console.log(`Demo accounts found: ${users.length}`);
-  for (const u of users) console.log(`  - ${u.email} (${u.role})${u.clerk_user_id ? '  ⚠ linked to Clerk' : ''}`);
+  for (const u of users) console.log(`  - ${u.email} (${u.role})${u.clerk_user_id && !u.clerk_user_id.startsWith('demo_') ? '  ⚠ linked to Clerk' : ''}`);
 
   // Count dependent rows in every table that references users(id)
   const { rows: refs } = await pool.query(`

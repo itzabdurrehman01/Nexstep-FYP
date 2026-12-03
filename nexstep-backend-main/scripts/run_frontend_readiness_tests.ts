@@ -8,12 +8,15 @@
  */
 import { spawnSync } from 'child_process';
 import path from 'path';
+import { FRONTEND_DIR } from './pythonPath.js';
 
-const frontendDirectory = path.resolve(process.cwd(), '..', 'frontend');
+const frontendDirectory = FRONTEND_DIR;
 const vitestCli = path.join(frontendDirectory, 'node_modules', 'vitest', 'vitest.mjs');
 const result = spawnSync(process.execPath, [vitestCli, 'run'], {
   cwd: frontendDirectory,
   stdio: 'inherit',
+  // Backend preloads (e.g. --require=dotenv/config) don't exist in the frontend package.
+  env: { ...process.env, NODE_OPTIONS: '' },
 });
 
 if (result.error) {

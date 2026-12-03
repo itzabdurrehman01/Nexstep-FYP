@@ -1,7 +1,7 @@
 {
   "name": "nexstep-backend",
   "version": "1.0.0",
-  "description": "NexStep \u2014 Express/Node.js backend with PostgreSQL",
+  "description": "NexStep — Express/Node.js backend with PostgreSQL",
   "private": true,
   "type": "module",
   "scripts": {
@@ -23,7 +23,14 @@
     "db:check": "node node_modules/tsx/dist/cli.mjs db/check_integrity.ts",
     "guardrails": "node node_modules/tsx/dist/cli.mjs scripts/check_hardcoded_route_scores.ts && node node_modules/tsx/dist/cli.mjs scripts/test_hardcoded_score_scanner.ts && node node_modules/tsx/dist/cli.mjs scripts/test_pure_formula_verification.ts && node node_modules/tsx/dist/cli.mjs scripts/check_test_authenticity.ts && node node_modules/tsx/dist/cli.mjs scripts/test_serving_approval_gate.ts && node node_modules/tsx/dist/cli.mjs scripts/test_verification_counter_guardrail.ts",
     "test": "npm run guardrails",
-    "lint": "tsc --noEmit -p tsconfig.json"
+    "lint": "tsc --noEmit -p tsconfig.json",
+    "data:seed-catalog": "node node_modules/tsx/dist/cli.mjs scripts/seed_demo_catalog.ts",
+    "data:seed-users": "node node_modules/tsx/dist/cli.mjs scripts/seed_demo_users.ts",
+    "data:demo-live": "node node_modules/tsx/dist/cli.mjs scripts/seed_demo_users.ts --live",
+    "data:remove-demo": "node node_modules/tsx/dist/cli.mjs scripts/remove_demo_data.ts",
+    "data:tag-classes": "node node_modules/tsx/dist/cli.mjs scripts/tag_class_levels.ts",
+    "data:seed-sample-history": "node node_modules/tsx/dist/cli.mjs db/seed_historical_backfill.ts",
+    "data:rebalance-answers": "node node_modules/tsx/dist/cli.mjs scripts/rebalance_answer_keys.ts"
   },
   "dependencies": {
     "@clerk/express": "^2.0.0",
