@@ -194,16 +194,16 @@ export function FscMapperTab({ profile, onNavigate, lang }) {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {Array.isArray(calcResult.matches) && calcResult.matches.map((car) => {
-              const isStrong = car.fitCategory === 'Strong Match';
+              // Strong / Possible / Reach each get their own colour.
+              const fitTone = car.fitCategory === 'Strong Match' ? 'bg-emerald-100 text-emerald-800'
+                : car.fitCategory === 'Possible Match' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800';
               return (
                 <div key={car.id} className="p-5 rounded-2xl border border-slate-200 bg-slate-50 space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="font-bold text-sm text-slate-900">
                       {lang === 'ur' ? car.titleUr : car.title}
                     </h3>
-                    <span className={`px-2.5 py-0.5 rounded text-[11px] font-bold ${
-                      isStrong ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-                    }`}>
+                    <span className={`px-2.5 py-0.5 rounded text-[11px] font-bold ${fitTone}`}>
                       {car.fitCategory}
                     </span>
                   </div>

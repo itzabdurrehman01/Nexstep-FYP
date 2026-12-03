@@ -3,7 +3,7 @@ import {
   Mic, Square, RotateCcw, Send, Loader2, AlertCircle, CheckCircle2, Volume2, VolumeX, ChevronRight,
   ChevronLeft, History, Play, UserRound, Trash2, ClipboardList, Info, ArrowLeft,
 } from 'lucide-react';
-import { getQuestionsForCategory, INTERVIEW_CATEGORIES } from '../../services/interviewService.js';
+import { getQuestionsForCategory, INTERVIEW_CATEGORIES, interviewCategoriesFor } from '../../services/interviewService.js';
 import {
   SpeechRecognitionCtor, recognitionSupported, recordingSupported, synthesisSupported,
   speak, stopSpeaking, recognitionErrorMessage,
@@ -360,11 +360,13 @@ function HistoryList({ onOpen }) {
 }
 
 // ── Main tab ──────────────────────────────────────────────────────────────────
-export function MockInterviewTab({ lang }) {
+export function MockInterviewTab({ profile, lang }) {
   const [view, setView] = useState('practice'); // practice | history
   const [openId, setOpenId] = useState(null);
 
-  const [category, setCategory] = useState(INTERVIEW_CATEGORIES[0]);
+  // Only interview types that fit this class and group.
+  const categories = interviewCategoriesFor(profile?.education?.level, profile?.education?.stream || profile?.preferredStream);
+  const [category, setCategory] = useState(categories[0] || INTERVIEW_CATEGORIES[0]);
   const [count, setCount] = useState(3);
   const [answerLang, setAnswerLang] = useState(lang === 'ur' ? 'ur-PK' : 'en-US');
   const [autoRead, setAutoRead] = useState(true);
@@ -479,7 +481,7 @@ export function MockInterviewTab({ lang }) {
           <div className="grid sm:grid-cols-2 gap-4">
             <label className="space-y-1.5"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">Interview type</span>
               <select value={category} onChange={(e) => setCategory(e.target.value)} className={inputCls}>
-                {INTERVIEW_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                {categories.map((c) => <option key={c} value={c}>{c}</option>)}
               </select></label>
             <label className="space-y-1.5"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">Number of questions</span>
               <select value={count} onChange={(e) => setCount(Number(e.target.value))} className={inputCls}>

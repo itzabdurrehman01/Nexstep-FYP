@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRestoredValue } from '../../hooks/useRestoredValue.js';
 import { SearchableSelect, SampleDataNotice } from '../common/SearchableSelect.jsx';
 import { optionsWithSaved } from '../../utils/profileFields.js';
+import { profileStream, programmesForStream } from '../../utils/streamMatch.js';
 import { motion, AnimatePresence } from 'motion/react';
 import { Calculator, TrendingUp, AlertCircle, CheckCircle2, Search, ExternalLink, Info } from 'lucide-react';
 
@@ -21,6 +22,7 @@ export function MeritCalculatorTab({ profile, lang = 'en' }) {
   const [error, setError]       = useState('');
   const [university, setUniversity] = useState('All');
   const [cutoffs, setCutoffs]   = useState([]);
+  const stream = profileStream(profile);
 
   // Programmes, universities and years in the dropdowns come from the cut-off data.
   useEffect(() => {
@@ -29,8 +31,9 @@ export function MeritCalculatorTab({ profile, lang = 'en' }) {
   const programOptions = useMemo(() => {
     const m = new Map(); cutoffs.forEach((c) => { if (c.academic_year === year) m.set(c.program_name, (m.get(c.program_name) || 0) + 1); });
     const list = [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([p, n]) => ({ value: p, label: p, hint: `${n} ${n === 1 ? 'university' : 'universities'}` }));
-    return list.length ? list : PROGRAMS.map((p) => ({ value: p, label: p }));
-  }, [cutoffs, year]);
+    // Only programmes the student's group can apply to, best matches first (same rule on mobile).
+    return programmesForStream(list.length ? list : PROGRAMS.map((p) => ({ value: p, label: p })), stream, (o) => o.value);
+  }, [cutoffs, year, stream]);
   const universityOptions = useMemo(() => {
     const set = new Map(); cutoffs.forEach((c) => { if (c.program_name === program && c.academic_year === year) set.set(c.university_name, c.city); });
     return [...set].sort((a, b) => a[0].localeCompare(b[0])).map(([u, city]) => ({ value: u, label: u, hint: city || '' }));

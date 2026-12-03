@@ -75,7 +75,8 @@ export function journeyMilestones(profile, recommendations = []) {
   const steps = [
     { done: !!level, label: 'Current class saved', tab: 'pathway' },
     { done: !!profile?.topRiasecCluster, label: 'Interest quiz result saved', tab: 'quiz' },
-    { done: !!(profile?.marks?.matricPct || profile?.marks?.fscPct), label: 'Marks saved', tab: 'onboarding' },
+    // No board result exists before Class 10.
+    ...(level === 'class8' || level === 'class9' ? [] : [{ done: !!(profile?.marks?.matricPct || profile?.marks?.fscPct), label: 'Marks saved', tab: 'onboarding' }]),
     { done: !!(profile?.preferredStream || profile?.education?.stream), label: 'Stream or group chosen', tab: 'pathway' },
     { done: !!profile?.targetCareer || saved.length > 0 || recommendations.length > 0, label: 'Career recommendations saved', tab: 'careerAi' },
   ];

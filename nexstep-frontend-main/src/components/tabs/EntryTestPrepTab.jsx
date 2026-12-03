@@ -7,13 +7,17 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 
-const TEST_TYPES = [
-  { id: 'MDCAT', label: 'MDCAT', icon: Stethoscope, desc: 'Medical & Dental Admission Test', subjects: ['Biology','Chemistry','Physics','English'], color: 'emerald' },
-  { id: 'ECAT',  label: 'ECAT',  icon: Cog, desc: 'Engineering College Admission Test', subjects: ['Mathematics','Physics','Chemistry'], color: 'blue' },
-  { id: 'NTS-NAT', label: 'NTS-NAT', icon: PenLine, desc: 'National Aptitude Test', subjects: ['Quantitative','Verbal','Analytical'], color: 'purple' },
-  { id: 'NET',   label: 'NUST NET', icon: Landmark, desc: 'NUST Entry Test', subjects: ['Mathematics','Physics','Computer Science'], color: 'amber' },
-  { id: 'NUMS',  label: 'NUMS',  icon: Hospital, desc: 'National University Medical Sciences', subjects: ['Biology','Chemistry','Physics'], color: 'rose' },
-];
+/** Look of each test; the list itself comes from /api/mock-test/options for the student's class and group. */
+const TEST_STYLE = {
+  MDCAT: { icon: Stethoscope, color: 'emerald' },
+  NUMS: { icon: Hospital, color: 'rose' },
+  ECAT: { icon: Cog, color: 'blue' },
+  NET: { icon: Landmark, color: 'amber' },
+  'NTS-NAT': { icon: PenLine, color: 'purple' },
+  GAT: { icon: PenLine, color: 'purple' },
+};
+const withStyle = (test) => ({ ...test, ...(TEST_STYLE[test.id] || { icon: Crosshair, color: 'emerald' }) });
+const prettyTestType = (id) => (String(id).startsWith('PLACEMENT_') ? 'Starting test' : id);
 
 const COLOR_MAP = {
   emerald: { bg: 'bg-emerald-50 dark:bg-emerald-950/30', border: 'border-emerald-200 dark:border-emerald-800', text: 'text-emerald-700 dark:text-emerald-300', btn: 'bg-emerald-600 hover:bg-emerald-700' },
@@ -40,11 +44,28 @@ export function EntryTestPrepTab({ profile, lang = 'en' }) {
   const [history, setHistory]     = useState([]);
   const [loading, setLoading]     = useState(false);
   const [error, setError]         = useState('');
+  const [tests, setTests]         = useState(null);   // options for this class / group
+  const [placement, setPlacement] = useState(null);   // { completed, lastScore }
 
-  // Load history on mount
+  const loadOptions = useCallback(() => {
+    apiFetch('/api/mock-test/options').then(r => r.ok ? r.json() : null).then(d => {
+      setTests((d?.data || []).map(withStyle));
+      setPlacement(d?.placement || null);
+    }).catch(() => setTests([]));
+  }, [apiFetch]);
+
+  // Load the tests for this class and the history on mount
   useEffect(() => {
+    loadOptions();
     apiFetch('/api/mock-test/history').then(r => r.ok ? r.json() : null).then(d => { if (d?.data) setHistory(d.data); }).catch(() => {});
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const openTest = (test) => {
+    setSelectedTest(test);
+    setSelectedSubject('');
+    setQuestionCount(Math.min(test.kind === 'placement' ? test.questionCount : 20, test.questionCount || 20));
+    setView('setup');
+  };
 
   // Timer
   useEffect(() => {
@@ -96,6 +117,7 @@ export function EntryTestPrepTab({ profile, lang = 'en' }) {
       setResult({ ...data, timeTaken, totalQ: session.questions.length, testType: session.testType, answers, questions: session.questions });
       // Refresh history
       apiFetch('/api/mock-test/history').then(r=>r.json()).then(d=>{ if(d?.data) setHistory(d.data); }).catch(()=>{});
+      loadOptions();
       setView('result');
     } catch (e) { setError(e.message); }
     finally { setLoading(false); }
@@ -110,19 +132,45 @@ export function EntryTestPrepTab({ profile, lang = 'en' }) {
       <div className="text-center space-y-3 pt-4">
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
           <BookOpen className="w-4 h-4 text-emerald-600" />
-          <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">Entry Test Preparation</span>
+          <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">{lang === 'ur' ? 'موک ٹیسٹ' : 'Mock Tests'}</span>
         </div>
-        <h1 className="text-3xl font-black text-slate-900 dark:text-white">Practice for Pakistan's Entry Tests</h1>
-        <p className="text-slate-500 dark:text-slate-400 max-w-xl mx-auto text-sm">Timed mock tests for MDCAT, ECAT, NTS-NAT, NUST NET and NUMS. Track your progress across sessions.</p>
+        <h1 className="text-3xl font-black text-slate-900 dark:text-white">{lang === 'ur' ? 'اپنی جماعت کے مطابق ٹیسٹ دیں' : 'Mock tests for your class'}</h1>
+        <p className="text-slate-500 dark:text-slate-400 max-w-xl mx-auto text-sm">
+          {lang === 'ur' ? 'پہلے آغاز کا ٹیسٹ دیں، پھر اپنے گروپ کے داخلہ ٹیسٹ کی مشق کریں۔' : 'Start with your class\'s starting test, then practise the entry tests that fit your group. Results are saved for your class.'}
+        </p>
       </div>
 
-      {/* Test type cards */}
+      {tests === null && <p className="text-center text-sm text-slate-500 inline-flex items-center gap-2 w-full justify-center"><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Loading your tests…</p>}
+
+      {/* Starting test — always first */}
+      {tests?.filter(t => t.kind === 'placement').map(test => (
+        <div key={test.id} className="p-5 sm:p-6 rounded-2xl border-2 border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 flex flex-col sm:flex-row sm:items-center gap-4">
+          <span className="w-12 h-12 rounded-xl bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0"><Crosshair className="w-6 h-6" strokeWidth={1.75} aria-hidden="true" /></span>
+          <div className="flex-1 min-w-0">
+            <h2 className="font-bold text-lg text-emerald-800 dark:text-emerald-200">{test.label}</h2>
+            <p className="text-sm text-slate-600 dark:text-slate-300">{test.desc} {test.questionCount} questions · {test.subjects.join(', ')}</p>
+            {placement?.completed && <p className="text-xs text-emerald-700 dark:text-emerald-300 mt-1 font-semibold">Last score: {Math.round(placement.lastScore)}%</p>}
+          </div>
+          <button type="button" onClick={() => openTest(test)} className="ns-btn ns-btn-primary inline-flex items-center gap-2 shrink-0">
+            <Play className="w-4 h-4" aria-hidden="true" /> {placement?.completed ? 'Retake starting test' : 'Start starting test'}
+          </button>
+        </div>
+      ))}
+
+      {tests && tests.some(t => t.kind === 'entry') && (
+        <h2 className="text-lg font-bold text-slate-800 dark:text-white">{lang === 'ur' ? 'آپ کے گروپ کے داخلہ ٹیسٹ' : 'Entry tests for your group'}</h2>
+      )}
+      {tests && !tests.some(t => t.kind === 'entry') && (
+        <p className="text-sm text-slate-500">{lang === 'ur' ? 'داخلہ ٹیسٹ جماعت 11 اور 12، ڈی اے ای اور یونیورسٹی کے لیے ہیں۔' : 'Entry-test practice opens in Class 11. Until then, the starting test shows where to focus.'}</p>
+      )}
+
+      {/* Entry test cards, most relevant for the student's group first */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {TEST_TYPES.map(test => {
+        {(tests || []).filter(t => t.kind === 'entry').map(test => {
           const c = COLOR_MAP[test.color];
           return (
             <motion.button key={test.id} whileHover={{ y: -3 }} whileTap={{ scale: 0.98 }}
-              onClick={() => { setSelectedTest(test); setSelectedSubject(''); setView('setup'); }}
+              onClick={() => openTest(test)}
               className={`text-left p-5 rounded-2xl border-2 ${c.bg} ${c.border} transition-all`}>
               <div className="mb-3 w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">{React.createElement(test.icon, { className: "w-5 h-5", strokeWidth: 1.75, "aria-hidden": true })}</div>
               <h3 className={`font-bold text-lg ${c.text}`}>{test.label}</h3>
@@ -147,7 +195,7 @@ export function EntryTestPrepTab({ profile, lang = 'en' }) {
             {history.slice(0, 5).map((s, i) => (
               <div key={s.id || i} className="flex items-center justify-between p-4 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                 <div>
-                  <span className="font-semibold text-sm text-slate-800 dark:text-white">{s.test_type}</span>
+                  <span className="font-semibold text-sm text-slate-800 dark:text-white">{prettyTestType(s.test_type)}</span>
                   {s.subject_filter && <span className="text-xs text-slate-500 ml-2">· {s.subject_filter}</span>}
                   <div className="text-xs text-slate-400 mt-0.5">{s.total_questions} questions · {new Date(s.started_at).toLocaleDateString('en-PK')}</div>
                 </div>
@@ -187,9 +235,10 @@ export function EntryTestPrepTab({ profile, lang = 'en' }) {
 
           <div className="space-y-2">
             <label className="text-sm font-semibold text-slate-700 dark:text-slate-300">Number of questions: {questionCount}</label>
-            <input type="range" min="5" max="40" step="5" value={questionCount} onChange={e => setQuestionCount(Number(e.target.value))}
+            {/* Never offer more questions than the bank has for this test. */}
+            <input type="range" min="5" max={Math.max(5, Math.min(40, selectedTest.questionCount || 40))} step="1" value={questionCount} onChange={e => setQuestionCount(Number(e.target.value))}
               className="w-full accent-emerald-600" />
-            <div className="flex justify-between text-xs text-slate-400"><span>5 (quick)</span><span>20 (standard)</span><span>40 (full)</span></div>
+            <div className="flex justify-between text-xs text-slate-400"><span>5 (quick)</span><span>{Math.max(5, Math.min(40, selectedTest.questionCount || 40))} available</span></div>
           </div>
 
           <div className="p-3 rounded-xl bg-white/60 dark:bg-slate-800/60 text-xs text-slate-600 dark:text-slate-300 space-y-1">

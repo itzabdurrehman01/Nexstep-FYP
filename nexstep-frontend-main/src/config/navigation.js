@@ -29,7 +29,7 @@ export const NAV_ITEMS = {
   universities:    { label: 'Universities',       labelUr: 'یونیورسٹیاں',          icon: Building2,       desc: 'Search and compare institutions' },
   scholarships:    { label: 'Scholarships',       labelUr: 'اسکالرشپس',            icon: GraduationCap,   desc: 'Funding opportunities' },
   meritCalculator: { label: 'Merit Calculator',   labelUr: 'میرٹ کیلکولیٹر',       icon: Calculator,      desc: 'Estimate your aggregate' },
-  entryTestPrep:   { label: 'Entry Test Prep',    labelUr: 'انٹری ٹیسٹ تیاری',      icon: ClipboardList,   desc: 'MDCAT, ECAT, NET practice' },
+  entryTestPrep:   { label: 'Mock Tests',         labelUr: 'موک ٹیسٹ',              icon: ClipboardList,   desc: 'Starting test for your class, then entry tests' },
   fscMapper:       { label: 'Stream Mapper',      labelUr: 'سٹریم میپر',           icon: Layers,          desc: 'Choose your FSc / board stream' },
   grade8Matric:    { label: 'Grade 8 & Matric',   labelUr: 'گریڈ 8 اور میٹرک',     icon: School,          desc: 'Early subject guidance' },
   transnational:   { label: 'Study Abroad',       labelUr: 'بیرون ملک تعلیم',       icon: Globe2,          desc: 'Transnational pathways' },
@@ -57,9 +57,9 @@ export const NAV_ITEMS = {
 /** Sidebar sections per role. Each page appears in exactly one section. */
 const GROUPS_BY_ROLE = {
   STUDENT: [
-    { id: 'overview',  title: 'Overview',        titleUr: 'جائزہ',        items: ['dashboard', 'progressTracker', 'pathway', 'analytics', 'calendarNotif'] },
+    { id: 'overview',  title: 'Overview',        titleUr: 'جائزہ',        items: ['dashboard', 'entryTestPrep', 'progressTracker', 'pathway', 'analytics', 'calendarNotif'] },
     { id: 'career',    title: 'Career',          titleUr: 'کیریئر',       items: ['careerAi', 'quiz', 'careerRoadmap', 'skillGap', 'degreeCareer'] },
-    { id: 'education', title: 'Education',       titleUr: 'تعلیم',        items: ['universities', 'scholarships', 'meritCalculator', 'entryTestPrep', 'fscMapper', 'grade8Matric', 'transnational'] },
+    { id: 'education', title: 'Education',       titleUr: 'تعلیم',        items: ['universities', 'scholarships', 'meritCalculator', 'fscMapper', 'grade8Matric', 'transnational'] },
     { id: 'skills',    title: 'Skills & Jobs',   titleUr: 'مہارتیں اور نوکریاں', items: ['jobs', 'courses', 'tevtaIt', 'resume', 'mockInterview'] },
     { id: 'assist',    title: 'AI Assistants',   titleUr: 'اے آئی معاون', items: ['aiChatbot', 'voiceAssistant'] },
     { id: 'people',    title: 'Community',       titleUr: 'کمیونٹی',      items: ['community', 'mentorship'] },

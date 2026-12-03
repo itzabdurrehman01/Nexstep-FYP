@@ -41,18 +41,18 @@ export const levelLabel = (id, lang = 'en') => {
   return lang === 'ur' ? l.labelUr : l.label;
 };
 
-/** Pages every student sees, whatever their level (the interest quiz is for everyone, DAE included). */
-const COMMON = ['dashboard', 'pathway', 'progressTracker', 'quiz', 'calendarNotif', 'scholarships', 'courses', 'aiChatbot', 'voiceAssistant', 'community', 'mentorship'];
+/** Pages every student sees, whatever their level (the interest quiz and mock tests are for everyone, DAE included). */
+const COMMON = ['dashboard', 'entryTestPrep', 'pathway', 'progressTracker', 'quiz', 'calendarNotif', 'scholarships', 'courses', 'aiChatbot', 'voiceAssistant', 'community', 'mentorship'];
 
 /** Extra pages that make sense at each level (Pakistani system). */
 const BY_LEVEL = {
   class8:     ['grade8Matric'],
   class9:     ['careerAi', 'grade8Matric', 'degreeCareer', 'tevtaIt'],
   class10:    ['careerAi', 'grade8Matric', 'fscMapper', 'degreeCareer', 'tevtaIt'],
-  class11:    ['careerAi', 'careerRoadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'entryTestPrep', 'transnational', 'analytics'],
-  class12:    ['careerAi', 'careerRoadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'entryTestPrep', 'transnational', 'analytics'],
+  class11:    ['careerAi', 'careerRoadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'transnational', 'analytics'],
+  class12:    ['careerAi', 'careerRoadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'mockInterview', 'transnational', 'analytics'],
   dae:        ['careerAi', 'careerRoadmap', 'skillGap', 'universities', 'meritCalculator', 'jobs', 'tevtaIt', 'resume', 'mockInterview', 'analytics'],
-  university: ['careerAi', 'careerRoadmap', 'skillGap', 'jobs', 'resume', 'mockInterview', 'universities', 'transnational', 'analytics'],
+  university: ['careerAi', 'careerRoadmap', 'degreeCareer', 'skillGap', 'jobs', 'resume', 'mockInterview', 'universities', 'transnational', 'analytics'],
 };
 
 /** Account pages are always allowed. */

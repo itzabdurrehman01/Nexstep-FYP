@@ -16,6 +16,8 @@ const TYPES = [
   { id: 'custom', label: 'Other', icon: Sparkles, placeholder: 'e.g. Collect domicile certificate' },
 ];
 const TYPE_BY_ID = Object.fromEntries(TYPES.map((t) => [t.id, t]));
+/** Alert types that apply to a class: no admissions before Class 10 (same rule on mobile). */
+const typesForLevel = (level) => (level === 'class8' || level === 'class9' ? TYPES.filter((t) => t.id !== 'admission') : TYPES);
 const REMIND = [
   [0, 'At the time'], [15, '15 minutes before'], [30, '30 minutes before'], [60, '1 hour before'], [180, '3 hours before'],
   [1440, '1 day before'], [2880, '2 days before'], [10080, '1 week before'],
@@ -34,7 +36,7 @@ async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
-function AlertForm({ initial, onSaved, onCancel }) {
+function AlertForm({ initial, onSaved, onCancel, level }) {
   const defaultWhen = useMemo(() => { const d = new Date(Date.now() + 24 * 3600 * 1000); d.setMinutes(0, 0, 0); return localInput(d); }, []);
   const [type, setType] = useState(initial?.type || '');
   const [title, setTitle] = useState(initial?.title || '');
@@ -63,7 +65,7 @@ function AlertForm({ initial, onSaved, onCancel }) {
       <fieldset>
         <legend className="text-sm font-medium text-slate-800 dark:text-slate-200 mb-2">What kind of alert do you need?</legend>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {TYPES.map((t) => {
+          {typesForLevel(level).map((t) => {
             const Icon = t.icon;
             const active = type === t.id;
             return (
@@ -171,7 +173,7 @@ function MonthCalendar({ items }) {
 }
 
 /** Calendar & alerts: user-defined live alerts, a month calendar and the notification inbox. */
-export function CalendarNotifTab() {
+export function CalendarNotifTab({ profile }) {
   const { user } = useAuth();
   const role = getUserRole(user);
   const [tab, setTab] = useState('alerts');
@@ -286,7 +288,7 @@ export function CalendarNotifTab() {
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">{editing === 'new' ? 'New alert' : 'Edit alert'}</h2>
             <button type="button" aria-label="Close" onClick={() => setEditing(null)} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="w-4 h-4" /></button>
           </div>
-          <AlertForm key={editing === 'new' ? 'new' : editing.id} initial={editing === 'new' ? null : editing}
+          <AlertForm level={profile?.education?.level} key={editing === 'new' ? 'new' : editing.id} initial={editing === 'new' ? null : editing}
             onCancel={() => setEditing(null)}
             onSaved={() => { setEditing(null); setNotice(editing === 'new' ? 'Alert created. You will get an in-app reminder and an email to your Gmail.' : 'Alert updated.'); load(); }} />
         </section>

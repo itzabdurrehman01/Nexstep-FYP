@@ -129,13 +129,90 @@ const QUESTION_BANK = {
   ],
 };
 
+QUESTION_BANK['DAE Technician Job'] = [
+  {
+    q: 'Tell us about your DAE specialisation and the practical work you did in the workshop or lab.',
+    hint: 'Name the trade (electrical, mechanical, civil…), the machines or tools you used, and one job you completed end to end.',
+    evaluationFocus: 'Practical experience, technical vocabulary, clarity',
+  },
+  {
+    q: 'What safety steps do you follow before starting work on a machine or electrical panel?',
+    hint: 'Mention isolation / lock-out, PPE, checking tools, and reporting hazards. Give a real example if you can.',
+    evaluationFocus: 'Safety awareness, discipline, procedure',
+  },
+  {
+    q: 'A machine on the shop floor stops working during a shift. How would you find and fix the fault?',
+    hint: 'Walk through observe → check power/inputs → isolate the section → test → repair → record. Mention when you would escalate.',
+    evaluationFocus: 'Troubleshooting method, ownership, communication',
+  },
+  {
+    q: 'How do you read and follow a technical drawing or wiring diagram?',
+    hint: 'Mention symbols, scales, dimensions, AutoCAD or manual drawings, and how you check your work against the drawing.',
+    evaluationFocus: 'Technical reading, accuracy',
+  },
+  {
+    q: 'Do you plan to continue to B.Tech / BSc Engineering, and how will this job help you?',
+    hint: 'Be honest about your plan and connect the job to the skills and experience you want to build.',
+    evaluationFocus: 'Career planning, motivation',
+  },
+];
+
+QUESTION_BANK['Graduate Trainee Job'] = [
+  {
+    q: 'Tell me about yourself and why you are interested in this graduate trainee programme.',
+    hint: 'Summarise your degree, one or two achievements, and why this company and role fit your goals.',
+    evaluationFocus: 'Self-presentation, motivation, company research',
+  },
+  {
+    q: 'Describe a time you worked in a team to meet a deadline. What was your role?',
+    hint: 'Use STAR: Situation, Task, Action, Result. Be specific about what you personally did.',
+    evaluationFocus: 'Teamwork, ownership, communication',
+  },
+  {
+    q: 'Tell us about a time you made a mistake. How did you handle it?',
+    hint: 'Pick a real but recoverable mistake, focus on how you fixed it and what you changed afterwards.',
+    evaluationFocus: 'Honesty, accountability, learning',
+  },
+  {
+    q: 'How would you handle two urgent tasks from two different managers at the same time?',
+    hint: 'Show prioritisation, communicating early, and agreeing on deadlines rather than silently missing one.',
+    evaluationFocus: 'Prioritisation, professionalism',
+  },
+  {
+    q: 'Where do you see yourself in three years in this organisation?',
+    hint: 'Name a realistic role, the skills you will build, and how you will add value to the team.',
+    evaluationFocus: 'Ambition, realism, commitment',
+  },
+];
+
 // Map display label → question bank key
 const CATEGORY_MAP = {
   'BS CS Admissions Interview': 'BS CS Admissions',
   'Medical MDCAT Admissions':   'MDCAT Medical Admissions',
   'Software Engineer Job Interview': 'Junior Software Developer Job',
+  'DAE Technician Job Interview': 'DAE Technician Job',
+  'Graduate Trainee Job Interview': 'Graduate Trainee Job',
   'Ehsaas & PEEF Scholarship Panel': 'Scholarship Panel Interview',
 };
+
+/** Interview types that fit the student's class and group, most relevant first (same rule on mobile). */
+export function interviewCategoriesFor(level, stream) {
+  const s = String(stream || '').toLowerCase();
+  const computing = /computer|ics|software|\bit\b/.test(s);
+  const medical = /medical|biology|health/.test(s);
+  let list;
+  if (level === 'class11' || level === 'class12') {
+    list = medical ? ['Medical MDCAT Admissions'] : /engineering|ics|computer|a-level/.test(s) ? ['BS CS Admissions Interview'] : ['BS CS Admissions Interview', 'Medical MDCAT Admissions'];
+    list.push('Ehsaas & PEEF Scholarship Panel');
+  } else if (level === 'dae') {
+    list = ['DAE Technician Job Interview', ...(computing ? ['Software Engineer Job Interview'] : []), 'Ehsaas & PEEF Scholarship Panel'];
+  } else if (level === 'university') {
+    list = [...(computing ? ['Software Engineer Job Interview'] : []), 'Graduate Trainee Job Interview', 'Ehsaas & PEEF Scholarship Panel'];
+  } else {
+    list = Object.keys(CATEGORY_MAP);
+  }
+  return list;
+}
 
 // Difficulty labels
 export const DIFFICULTIES = ['Easy', 'Medium', 'Hard'];

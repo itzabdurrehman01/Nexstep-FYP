@@ -4,6 +4,7 @@ import { EducationLevelForm } from '../onboarding/EducationLevelForm.jsx';
 import { LEVEL_GUIDES } from '../../config/levelGuides.js';
 import { LEVEL_BY_ID, levelLabel, normalizeStream } from '../../config/educationLevels.js';
 import { getNavGroups, navLabel } from '../../config/navigation.js';
+import { ClassHistory } from './ClassHistory.jsx';
 
 const nice = (iso) => (iso ? new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '');
 
@@ -155,6 +156,8 @@ export function PathwayTab({ profile, onEducationSaved, onNavigate, lang = 'en' 
               })}
             </div>
           </Section>
+
+          <ClassHistory lang={lang} />
         </>
       )}
     </div>

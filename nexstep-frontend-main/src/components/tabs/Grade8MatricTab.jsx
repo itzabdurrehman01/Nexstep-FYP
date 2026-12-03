@@ -13,6 +13,7 @@ import {
 import { translations } from '../../data/translations.js';
 import { profileStream, normalizeStream } from '../../config/educationLevels.js';
 import { normalizeProvince } from '../../utils/profileFields.js';
+import { saveGuidance } from '../../utils/academicJourney.js';
 
 function groupFromStream(stream) {
   const s = normalizeStream(stream).toLowerCase();
@@ -81,6 +82,8 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
       });
       const data = await res.json();
       setG8Result(data);
+      const recs = (data.recommendations || []).map((r) => r.group);
+      await saveGuidance(profile, recs.length ? recs : (data.futureCareers || []).map((f) => f.career));
     } catch (e) {
       console.error(e);
     } finally {
@@ -119,6 +122,10 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
         recommendedStreams: Array.isArray(data?.recommendedStreams) ? data.recommendedStreams : [],
         tevtaAlternatives: Array.isArray(data?.tevtaAlternatives) ? data.tevtaAlternatives : []
       });
+      await saveGuidance(
+        profile,
+        (data.recommendedStreams || []).map((s) => s.stream).filter(Boolean),
+      );
     } catch (err) {
       console.error(err);
     } finally {
@@ -247,6 +254,20 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
                   </div>
                 ))}
               </div>
+              {(g8Result.futureCareers || []).length > 0 && (
+                <div className="space-y-2">
+                  <h3 className="text-sm font-bold text-slate-900">Future career pathways from your marks</h3>
+                  <ul className="grid sm:grid-cols-2 gap-2">
+                    {g8Result.futureCareers.slice(0, 8).map((item, i) => (
+                      <li key={`${item.career}-${i}`} className="text-xs text-slate-600 rounded-lg border border-slate-200 px-3 py-2">
+                        <span className="font-semibold text-slate-800">{item.career}</span>
+                        <span className="text-slate-400"> · {item.group}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-[11px] text-emerald-700">Saved to your profile journey while signed in.</p>
+                </div>
+              )}
             </div>
           )}
 
@@ -344,6 +365,10 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
                   <option value="FBISE">FBISE Islamabad (1100 Marks)</option>
                   <option value="BISE Lahore">BISE Lahore (1100 Marks)</option>
                   <option value="BISE Gujranwala">BISE Gujranwala (1100 Marks)</option>
+                  <option value="BISE Rawalpindi">BISE Rawalpindi (1100 Marks)</option>
+                  <option value="BISE Faisalabad">BISE Faisalabad (1100 Marks)</option>
+                  <option value="BISE Multan">BISE Multan (1100 Marks)</option>
+                  <option value="BISE Sahiwal">BISE Sahiwal (1100 Marks)</option>
                   <option value="BSEK Karachi">BSEK Karachi (Sindh 850 Marks Normalizer)</option>
                   <option value="BISE Peshawar">BISE Peshawar (KPK 1100 Marks)</option>
                   <option value="BISE Quetta">BISE Quetta (Balochistan 1100 Marks)</option>
@@ -424,6 +449,12 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
                 </span>
               </div>
 
+              {analysisResult.thresholdNote && (
+                <p className="text-xs text-slate-600 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                  {analysisResult.thresholdNote}
+                </p>
+              )}
+
               {/* Warnings if any */}
               {Array.isArray(analysisResult.warnings) && analysisResult.warnings.length > 0 && (
                 <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs space-y-1">
@@ -440,7 +471,7 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
               {(analysisResult.strongSubjects || analysisResult.weakSubjects) && (
                 <div className="grid sm:grid-cols-2 gap-3 text-xs">
                   <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
-                    <p className="font-bold text-emerald-900">Strong subjects (70%+)</p>
+                    <p className="font-bold text-emerald-900">Strong subjects ({analysisResult.boardRules?.strongLine || 70}%+)</p>
                     <p className="text-slate-700 mt-1">{(analysisResult.strongSubjects || []).map((s) => `${s.subject} ${s.marks}%`).join(', ') || 'None entered at this band.'}</p>
                   </div>
                   <div className="p-3 rounded-xl bg-amber-50 border border-amber-200">

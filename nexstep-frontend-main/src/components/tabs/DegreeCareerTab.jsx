@@ -19,17 +19,25 @@ import { CareerComparisonTool } from '../career/CareerComparisonTool.jsx';
 import { SampleDataNotice } from '../common/SearchableSelect.jsx';
 import { trackCareerSearch, trackUsage } from '../../utils/usageTracker.js';
 
+// Same lists as the backend's /api/degree-outcomes, which the mobile app shows.
 const FREE_CERTS = [
-  { provider: 'DigiSkills.pk', title: 'Freelancing', url: 'https://digiskills.pk' },
-  { provider: 'Google Career Certificates', title: 'Data Analytics', url: 'https://grow.google/certificates/' },
-  { provider: 'Coursera', title: 'Audit a course in your field', url: 'https://www.coursera.org' },
+  { provider: 'DigiSkills.pk', title: 'Freelancing, digital marketing, graphic design', url: 'https://digiskills.pk' },
+  { provider: 'Google Career Certificates', title: 'Data Analytics, IT Support, UX, Project Management', url: 'https://grow.google/certificates/' },
+  { provider: 'Coursera', title: 'Audit a course in your field for free', url: 'https://www.coursera.org' },
 ];
 
-const POSTGRAD = [
-  { degree: 'MS / MPhil', who: 'Same field as your bachelor degree', test: 'GAT General, usually 50%', scholarship: 'HEC need-based and university research awards' },
-  { degree: 'MBA', who: 'Students moving into management', test: 'University test or GAT', scholarship: 'University merit waiver and HEC need-based aid' },
-  { degree: 'LLM', who: 'Law graduates', test: 'University law admission test where required', scholarship: 'University law scholarships and HEC need-based aid' },
+/** Postgraduate routes open after most bachelor degrees (scope: MS, MBA, LLM). */
+const GENERAL_POSTGRAD = [
+  { degree: 'MS / MPhil', test: 'GAT General (often 50%) or university test', note: 'Same field as your bachelor degree; HEC indigenous scholarships available', career: 'Any degree' },
+  { degree: 'MBA', test: 'University test or GAT', note: 'Management pivot after any degree, usually with work experience', career: 'Any degree' },
+  { degree: 'LLM', test: 'University test / GAT', note: 'For LLB graduates moving into specialised law or academia', career: 'Law graduates' },
 ];
+
+function formatSalaryBand(bands, fallback) {
+  if (!bands?.entryPkrMonth) return fallback || 'See career card';
+  const fmt = (n) => `PKR ${Number(n).toLocaleString('en-PK')}`;
+  return `${fmt(bands.entryPkrMonth)} → ${fmt(bands.midPkrMonth)} → ${fmt(bands.seniorPkrMonth)} / month`;
+}
 
 function UniversityStudentPanel({ profile, careers }) {
   const degree = profile?.education?.stream || profile?.preferredStream || profile?.education?.levelLabel || 'your degree';
@@ -39,19 +47,23 @@ function UniversityStudentPanel({ profile, careers }) {
     return needle.split(/\s+/).filter((w) => w.length > 3).some((w) => hay.includes(w));
   }).slice(0, 2);
   const shown = matches.length ? matches : careers.slice(0, 2);
+  const postgrad = shown.flatMap((career) =>
+    (career.postgraduatePaths || []).map((path) => ({ ...path, career: career.title })),
+  );
   return (
     <section className="ns-card p-5 sm:p-6 space-y-4">
       <div>
         <h2 className="text-base font-bold text-slate-900 dark:text-white">For students already in a degree</h2>
-        <p className="text-xs text-slate-500 mt-1">Mapped from {degree}. Job titles, pay, and sectors use the stored sample set.</p>
+        <p className="text-xs text-slate-500 mt-1">Mapped from {degree}. Job titles, salary bands, hiring sectors, and postgraduate routes use the stored sample set.</p>
       </div>
       <div className="grid md:grid-cols-2 gap-3">
         {shown.map((career) => (
           <article key={career.id} className="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-2">
             <h3 className="font-bold text-sm text-slate-900 dark:text-white">{career.title}</h3>
             <p className="text-xs text-slate-600 dark:text-slate-300">Jobs: {(career.jobTitles || []).slice(0, 4).join(', ')}</p>
-            <p className="text-xs text-slate-600 dark:text-slate-300">Salary: {career.avgSalaryPkr}</p>
-            <p className="text-xs text-slate-600 dark:text-slate-300">Hiring sector: {career.category || career.demandLevel || 'See career page'}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-300">Salary band: {formatSalaryBand(career.salaryBands, career.avgSalaryPkr)}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-300">Hiring sectors: {(career.hiringSectors || [career.category]).join(' · ')}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-300">Demand: {career.demandLevel || 'See directory'}</p>
           </article>
         ))}
       </div>
@@ -66,15 +78,18 @@ function UniversityStudentPanel({ profile, careers }) {
           ))}
         </ul>
       </div>
-      <div className="grid md:grid-cols-3 gap-3">
-        {POSTGRAD.map((path) => (
-          <article key={path.degree} className="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-3">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-white">{path.degree}</h3>
-            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{path.who}</p>
-            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{path.test}</p>
-            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{path.scholarship}</p>
-          </article>
-        ))}
+      <div>
+        <h3 className="text-sm font-bold text-slate-900 dark:text-white">Postgraduate pathways</h3>
+        <div className="grid md:grid-cols-3 gap-3 mt-2">
+          {[...postgrad.slice(0, 4), ...GENERAL_POSTGRAD].map((path) => (
+            <article key={`${path.career}-${path.degree}`} className="rounded-xl bg-slate-50 dark:bg-slate-800/50 p-3">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">{path.degree}</h3>
+              <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5">{path.career}</p>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">{path.note || path.who}</p>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">Test: {path.test}</p>
+            </article>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -280,9 +295,25 @@ export function DegreeCareerTab({ profile, lang }) {
                     <div className="pt-2 border-t border-slate-200 dark:border-slate-700/60 flex items-center justify-between gap-2">
                       <span className="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1.5 shrink-0">
                         <DollarSign className="w-4 h-4 text-emerald-500" />
-                        Starting PKR:
+                        Salary band:
                       </span>
-                      <strong className="font-black text-emerald-700 dark:text-emerald-400 truncate">{car.avgSalaryPkr}</strong>
+                      <strong className="font-black text-emerald-700 dark:text-emerald-400 truncate text-right text-xs sm:text-sm">
+                        {formatSalaryBand(car.salaryBands, car.avgSalaryPkr)}
+                      </strong>
+                    </div>
+
+                    <div className="space-y-0.5 min-w-0">
+                      <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 block">Hiring sectors</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                        {(car.hiringSectors || []).join(', ') || car.category || 'See career page'}
+                      </span>
+                    </div>
+
+                    <div className="space-y-0.5 min-w-0">
+                      <span className="text-[11px] font-black uppercase tracking-wider text-slate-400 block">Postgraduate</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                        {(car.postgraduatePaths || []).map((p) => p.degree).join(' · ') || 'GAT / university MS routes'}
+                      </span>
                     </div>
 
                     <div className="space-y-0.5 min-w-0">
