@@ -7,6 +7,22 @@ import { apiClient } from './client';
 const list = <T>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
 const dataOf = (res: any) => res?.data?.data ?? res?.data ?? null;
 
+/** Classes the student has saved work in (newest first, current one flagged). */
+export async function fetchClassHistory() {
+  const { data } = await apiClient.get('/api/class-history');
+  return list<{ level: string; current: boolean; counts: Record<string, number> }>(dataOf({ data }));
+}
+
+/** Saved work from one earlier class, for the "Previous classes" view. */
+export async function fetchClassItems(level: string) {
+  const params = { class: level };
+  const get = (url: string) => apiClient.get(url, { params }).then((res) => list<any>(dataOf(res))).catch(() => []);
+  const [quiz, applications, bookmarks, skills] = await Promise.all([
+    get('/api/quiz-results'), get('/api/applications'), get('/api/bookmarks'), get('/api/profile/skills'),
+  ]);
+  return { quiz, applications, bookmarks, skills };
+}
+
 export async function fetchBookmarks() {
   const { data } = await apiClient.get('/api/bookmarks');
   return list<any>(dataOf({ data }));

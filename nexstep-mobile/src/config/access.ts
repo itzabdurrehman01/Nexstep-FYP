@@ -76,7 +76,7 @@ export function streamsForLevel(level?: string | null) {
 }
 
 const COMMON = [
-  'home', 'pathway', 'quiz', 'calendarNotif', 'scholarships', 'courses',
+  'home', 'entryTestPrep', 'progressTracker', 'pathway', 'quiz', 'calendarNotif', 'scholarships', 'courses',
   'chatbot', 'voiceAssistant', 'community', 'mentorship',
 ];
 
@@ -84,10 +84,10 @@ const BY_LEVEL: Record<EducationLevel, string[]> = {
   class8: ['grade8Matric'],
   class9: ['career', 'grade8Matric', 'degreeCareer', 'tevtaIt'],
   class10: ['career', 'grade8Matric', 'fscMapper', 'degreeCareer', 'tevtaIt'],
-  class11: ['career', 'roadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'entryTestPrep', 'transnational', 'analytics'],
-  class12: ['career', 'roadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'entryTestPrep', 'transnational', 'analytics'],
+  class11: ['career', 'roadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'transnational', 'analytics'],
+  class12: ['career', 'roadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'mockInterview', 'transnational', 'analytics'],
   dae: ['career', 'roadmap', 'skillGap', 'universities', 'meritCalculator', 'jobs', 'tevtaIt', 'resume', 'mockInterview', 'analytics'],
-  university: ['career', 'roadmap', 'skillGap', 'jobs', 'resume', 'mockInterview', 'universities', 'transnational', 'analytics'],
+  university: ['career', 'roadmap', 'degreeCareer', 'skillGap', 'jobs', 'resume', 'mockInterview', 'universities', 'transnational', 'analytics'],
 };
 
 export const LEVEL_PRIMARY_TAB: Record<EducationLevel, string> = {

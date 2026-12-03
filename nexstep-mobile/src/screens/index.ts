@@ -1,6 +1,7 @@
 export { DashboardScreen } from './overview/DashboardScreen';
 export { PathwayScreen } from './overview/PathwayScreen';
 export { AnalyticsScreen } from './overview/AnalyticsScreen';
+export { ProgressScreen } from './overview/ProgressScreen';
 export { CalendarNotifScreen } from './overview/CalendarNotifScreen';
 
 export { CareerAIScreen } from './career/CareerAIScreen';

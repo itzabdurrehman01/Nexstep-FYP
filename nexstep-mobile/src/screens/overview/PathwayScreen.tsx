@@ -3,11 +3,13 @@ import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View
 import { useTheme } from '../../context/ThemeContext';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { Card } from '../../components/Card';
+import { ClassHistory } from '../../components/ClassHistory';
 import { apiClient } from '../../api/client';
 import { fetchProfile } from '../../api/careers';
 import { LEVELS } from '../../config/access';
 import { labelOf, toolsForLevel } from '../../config/navigation';
 import { useLanguage } from '../../context/LanguageContext';
+import { useLiveRefresh } from '../../utils/liveData';
 
 const GUIDES: Record<string, { title: string; summary: string; focus: string[]; options: { title: string; leadsTo: string }[] }> = {
   class8: {
@@ -99,6 +101,7 @@ export function PathwayScreen({ onNavigate }: { onNavigate?: (route: string) => 
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load);
 
   const saveLevel = async (level: string) => {
     setSaving(true);
@@ -160,6 +163,8 @@ export function PathwayScreen({ onNavigate }: { onNavigate?: (route: string) => 
           ))}
         </View>
       )}
+
+      <ClassHistory language={language} refreshKey={education?.level} />
     </ScrollView>
   );
 }

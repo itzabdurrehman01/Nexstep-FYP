@@ -6,7 +6,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import {
   AudioLines, BarChart3, BookOpen, Bot, Briefcase, Building2, Calculator, Calendar,
   ClipboardList, Compass, Crown, FileText, GraduationCap, Globe, Home, Layers,
-  LifeBuoy, ListChecks, Mic, Route, School, Settings, Sparkles, Target, UserCog,
+  LifeBuoy, ListChecks, Mic, Route, School, Settings, Sparkles, Target, TrendingUp, UserCog,
   UserRound, Users, Wrench,
 } from 'lucide-react-native';
 import { isPageAllowed, LEVEL_PRIMARY_TAB, type EducationLevel } from './access';
@@ -34,7 +34,8 @@ export const NAV_ITEMS: Record<string, NavItem> = {
   universities: { id: 'universities', label: 'Universities', labelUr: 'یونیورسٹیاں', short: 'Unis', shortUr: 'یونیورسٹی', desc: 'Search and compare institutions', icon: Building2 },
   scholarships: { id: 'scholarships', label: 'Scholarships', labelUr: 'اسکالرشپس', short: 'Aid', shortUr: 'اسکالرشپ', desc: 'Funding opportunities', icon: GraduationCap },
   meritCalculator: { id: 'meritCalculator', label: 'Merit Calculator', labelUr: 'میرٹ کیلکولیٹر', short: 'Merit', shortUr: 'میرٹ', desc: 'Estimate your aggregate', icon: Calculator },
-  entryTestPrep: { id: 'entryTestPrep', label: 'Entry Test Prep', labelUr: 'انٹری ٹیسٹ تیاری', short: 'Tests', shortUr: 'ٹیسٹ', desc: 'MDCAT, ECAT, NET practice', icon: ClipboardList },
+  entryTestPrep: { id: 'entryTestPrep', label: 'Mock Tests', labelUr: 'موک ٹیسٹ', short: 'Tests', shortUr: 'ٹیسٹ', desc: 'Starting test for your class, then entry tests', icon: ClipboardList },
+  progressTracker: { id: 'progressTracker', label: 'Progress', labelUr: 'پیش رفت', short: 'Progress', shortUr: 'پیش رفت', desc: 'Class to university journey and deadlines', icon: TrendingUp },
   fscMapper: { id: 'fscMapper', label: 'Stream Mapper', labelUr: 'سٹریم میپر', short: 'Streams', shortUr: 'سٹریم', desc: 'Choose your FSc / board stream', icon: Layers },
   grade8Matric: { id: 'grade8Matric', label: 'Grade 8 & Matric', labelUr: 'گریڈ 8 اور میٹرک', short: 'Matric', shortUr: 'میٹرک', desc: 'Early subject guidance', icon: School },
   transnational: { id: 'transnational', label: 'Study Abroad', labelUr: 'بیرون ملک تعلیم', short: 'Abroad', shortUr: 'بیرون', desc: 'Transnational pathways', icon: Globe },
@@ -58,9 +59,9 @@ export const NAV_ITEMS: Record<string, NavItem> = {
 type Group = { id: string; title: string; titleUr: string; items: string[] };
 
 const STUDENT_GROUPS: Group[] = [
-  { id: 'overview', title: 'Overview', titleUr: 'جائزہ', items: ['home', 'pathway', 'analytics', 'calendarNotif'] },
+  { id: 'overview', title: 'Overview', titleUr: 'جائزہ', items: ['home', 'entryTestPrep', 'progressTracker', 'pathway', 'analytics', 'calendarNotif'] },
   { id: 'career', title: 'Career', titleUr: 'کیریئر', items: ['career', 'quiz', 'roadmap', 'skillGap', 'degreeCareer'] },
-  { id: 'education', title: 'Education', titleUr: 'تعلیم', items: ['universities', 'scholarships', 'meritCalculator', 'entryTestPrep', 'fscMapper', 'grade8Matric', 'transnational'] },
+  { id: 'education', title: 'Education', titleUr: 'تعلیم', items: ['universities', 'scholarships', 'meritCalculator', 'fscMapper', 'grade8Matric', 'transnational'] },
   { id: 'skills', title: 'Skills & Jobs', titleUr: 'مہارتیں اور نوکریاں', items: ['jobs', 'courses', 'tevtaIt', 'resume', 'mockInterview'] },
   { id: 'assist', title: 'AI Assistants', titleUr: 'اے آئی معاون', items: ['chatbot', 'voiceAssistant'] },
   { id: 'people', title: 'Community', titleUr: 'کمیونٹی', items: ['community', 'mentorship'] },

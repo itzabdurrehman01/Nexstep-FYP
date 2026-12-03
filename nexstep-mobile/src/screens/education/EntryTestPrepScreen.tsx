@@ -4,21 +4,23 @@ import { useTheme } from '../../context/ThemeContext';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { Card } from '../../components/Card';
 import { apiClient } from '../../api/client';
+import { useLanguage } from '../../context/LanguageContext';
 
-const TESTS = [
-  { id: 'MDCAT', label: 'MDCAT', desc: 'Medical and dental admission', subjects: ['Biology', 'Chemistry', 'Physics', 'English'] },
-  { id: 'ECAT', label: 'ECAT', desc: 'Engineering college admission', subjects: ['Mathematics', 'Physics', 'Chemistry'] },
-  { id: 'NTS-NAT', label: 'NTS-NAT', desc: 'National aptitude test', subjects: ['Quantitative', 'Verbal', 'Analytical'] },
-  { id: 'NET', label: 'NUST NET', desc: 'NUST entry test', subjects: ['Mathematics', 'Physics', 'Computer Science'] },
-  { id: 'NUMS', label: 'NUMS', desc: 'National University of Medical Sciences', subjects: ['Biology', 'Chemistry', 'Physics'] },
-];
+/** One test option from /api/mock-test/options (same list the website shows). */
+type TestOption = { id: string; label: string; desc: string; subjects: string[]; kind: 'placement' | 'entry'; questionCount: number };
+
+const prettyTestType = (id: string) => (String(id).startsWith('PLACEMENT_') ? 'Starting test' : id);
 
 type ViewName = 'home' | 'setup' | 'test' | 'result';
 
 export function EntryTestPrepScreen() {
   const { dark, colors: c } = useTheme();
   const [view, setView] = useState<ViewName>('home');
-  const [test, setTest] = useState<typeof TESTS[number] | null>(null);
+  const { language } = useLanguage();
+  const ur = language === 'ur';
+  const [test, setTest] = useState<TestOption | null>(null);
+  const [tests, setTests] = useState<TestOption[] | null>(null);
+  const [placement, setPlacement] = useState<{ completed: boolean; lastScore: number | null } | null>(null);
   const [subject, setSubject] = useState('');
   const [questionCount, setQuestionCount] = useState(10);
   const [session, setSession] = useState<any>(null);
@@ -31,8 +33,20 @@ export function EntryTestPrepScreen() {
   const [startedAt, setStartedAt] = useState<number>(0);
 
   useEffect(() => {
+    apiClient.get('/api/mock-test/options').then(({ data }) => {
+      setTests(Array.isArray(data?.data) ? data.data : []);
+      setPlacement(data?.placement ?? null);
+    }).catch(() => setTests([]));
     apiClient.get('/api/mock-test/history').then(({ data }) => setHistory(Array.isArray(data?.data) ? data.data : [])).catch(() => {});
   }, [view]);
+
+  const openTest = (item: TestOption) => {
+    setTest(item);
+    setSubject('');
+    setError('');
+    setQuestionCount(Math.min(item.kind === 'placement' ? item.questionCount : 10, item.questionCount || 10));
+    setView('setup');
+  };
 
   const start = async () => {
     if (!test) return;
@@ -84,7 +98,8 @@ export function EntryTestPrepScreen() {
         </View>
         <Text style={[styles.label, { color: c.text }]}>Questions: {questionCount}</Text>
         <View style={styles.chips}>
-          {[5, 10, 20].map((count) => (
+          {/* Never offer more questions than the bank has for this test. */}
+          {Array.from(new Set([5, 10, 20, test.questionCount].filter((n) => n > 0 && n <= Math.max(5, test.questionCount)))).sort((a, b) => a - b).map((count) => (
             <TouchableOpacity key={count} onPress={() => setQuestionCount(count)} style={[styles.chip, { backgroundColor: questionCount === count ? Colors.primary : c.surface2 }]}>
               <Text style={{ color: questionCount === count ? '#06110d' : c.text, fontWeight: FontWeight.bold }}>{count}</Text>
             </TouchableOpacity>
@@ -144,20 +159,39 @@ export function EntryTestPrepScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={styles.content}>
-      <Text style={styles.eyebrow}>ENTRY TESTS</Text>
-      <Text style={[styles.title, { color: c.text }]}>Practice for Pakistan’s entry tests</Text>
-      <Text style={{ color: c.muted }}>Timed practice for MDCAT, ECAT, NTS-NAT, NUST NET and NUMS.</Text>
-      {TESTS.map((item) => (
-        <TouchableOpacity key={item.id} onPress={() => { setTest(item); setSubject(''); setError(''); setView('setup'); }}>
+      <Text style={styles.eyebrow}>{ur ? 'موک ٹیسٹ' : 'MOCK TESTS'}</Text>
+      <Text style={[styles.title, { color: c.text }]}>{ur ? 'اپنی جماعت کے مطابق ٹیسٹ دیں' : 'Mock tests for your class'}</Text>
+      <Text style={{ color: c.muted }}>{ur ? 'پہلے آغاز کا ٹیسٹ دیں، پھر اپنے گروپ کے داخلہ ٹیسٹ کی مشق کریں۔' : "Start with your class's starting test, then practise the entry tests that fit your group. Results are saved for your class."}</Text>
+      {tests === null && <ActivityIndicator color={Colors.primary} />}
+
+      {/* Starting test — always first */}
+      {(tests || []).filter((item) => item.kind === 'placement').map((item) => (
+        <TouchableOpacity key={item.id} onPress={() => openTest(item)}>
+          <Card dark={dark} elevated style={[styles.card, { borderWidth: 2, borderColor: Colors.primary }]}>
+            <Text style={[styles.cardTitle, { color: c.text }]}>{item.label}</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{item.desc} {item.questionCount} questions · {item.subjects.join(', ')}</Text>
+            {placement?.completed && <Text style={{ color: Colors.primary, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>Last score: {Math.round(Number(placement.lastScore))}%</Text>}
+            <Text style={{ color: Colors.primary, fontWeight: FontWeight.bold, marginTop: Spacing.xs }}>{placement?.completed ? 'Retake starting test →' : 'Start starting test →'}</Text>
+          </Card>
+        </TouchableOpacity>
+      ))}
+
+      {tests && tests.some((item) => item.kind === 'entry') && <Text style={[styles.label, { color: c.text }]}>{ur ? 'آپ کے گروپ کے داخلہ ٹیسٹ' : 'Entry tests for your group'}</Text>}
+      {tests && !tests.some((item) => item.kind === 'entry') && (
+        <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{ur ? 'داخلہ ٹیسٹ جماعت 11 اور 12، ڈی اے ای اور یونیورسٹی کے لیے ہیں۔' : 'Entry-test practice opens in Class 11. Until then, the starting test shows where to focus.'}</Text>
+      )}
+      {(tests || []).filter((item) => item.kind === 'entry').map((item) => (
+        <TouchableOpacity key={item.id} onPress={() => openTest(item)}>
           <Card dark={dark} elevated style={styles.card}>
             <Text style={[styles.cardTitle, { color: c.text }]}>{item.label}</Text>
             <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{item.desc}</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{item.subjects.join(' · ')}</Text>
           </Card>
         </TouchableOpacity>
       ))}
       {history.length > 0 && <Text style={[styles.label, { color: c.text }]}>Recent sessions</Text>}
       {history.slice(0, 5).map((sessionRow) => (
-        <Text key={sessionRow.id} style={{ color: c.muted }}>{sessionRow.test_type} · {Math.round(Number(sessionRow.score_pct))}% · {sessionRow.total_questions} questions</Text>
+        <Text key={sessionRow.id} style={{ color: c.muted }}>{prettyTestType(sessionRow.test_type)} · {Math.round(Number(sessionRow.score_pct))}% · {sessionRow.total_questions} questions</Text>
       ))}
     </ScrollView>
   );
