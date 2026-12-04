@@ -65,6 +65,7 @@ import { mockInterviewRouter, ensureMockInterviewSchema } from './src/routes/moc
 import { pool, query, queryOne } from './src/routes/db.js';
 import { startBackgroundScheduler } from './src/services/scheduler.js';
 import { generateCounselingResponse } from './src/services/aiCounselorEngine.js';
+import { STAGE_LABELS, STAGE_LISTS, stageForLevel } from './src/data/institutions.js';
 
 dotenv.config();
 
@@ -937,6 +938,23 @@ app.use('/api/admin-auth', adminAuthRouter);
 app.use('/api/payments', manualPaymentsRouter);
 app.use('/api/payments', paymentsRouter);
 app.use('/api/career-ai', careerAiRouter);
+
+// Institution choices for the "School / college / university" field, matched to the class:
+// schools for 8–10, colleges for 11–12, polytechnics for DAE, universities for university.
+app.get('/api/institutions', optionalAuth(), async (req, res) => {
+  try {
+    const level = String(req.query.level || '') || (await requestLevel(req)) || '';
+    const stage = stageForLevel(level);
+    if (stage === 'university') {
+      await ensureSampleSchema();
+      const { rows } = await pool.query(`SELECT name, city, type FROM universities ORDER BY name ASC`);
+      return res.json({ stage, label: STAGE_LABELS[stage], data: rows.map((u: any) => ({ name: u.name, hint: [u.city, u.type].filter(Boolean).join(' · ') })) });
+    }
+    res.json({ stage, label: STAGE_LABELS[stage], data: STAGE_LISTS[stage] });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Could not load institutions.' });
+  }
+});
 
 app.get('/api/universities', optionalAuth(), async (req, res) => {
   try {
