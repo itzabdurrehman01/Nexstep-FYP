@@ -288,7 +288,7 @@ export function ProfileModal({ isOpen, onClose, profile, onSaveProfile, lang, on
                 </Field>
                 <div className="sm:col-span-2 relative z-40">
                   <Field label={t.profile.institution || 'School / college / university'}>
-                    <InstitutionPicker id="pm-institution" value={formData.institution || ''} onChange={(v) => set('institution', v || '')} />
+                    <InstitutionPicker id="pm-institution" level={formData.education?.level || formData.educationLevel} value={formData.institution || ''} onChange={(v) => set('institution', v || '')} />
                   </Field>
                 </div>
                 <Field label={t.profile.income}>

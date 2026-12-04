@@ -37,6 +37,18 @@ const T = {
  * Pick class / level, group, class start date and (optionally) a promotion date.
  * Saves to PUT /api/education and calls onSaved(educationState).
  */
+/** School, college, polytechnic or university: which institution list a class uses. */
+const institutionStage = (lvl) => (['class8', 'class9', 'class10'].includes(lvl) ? 'school' : ['class11', 'class12'].includes(lvl) ? 'college' : lvl === 'dae' ? 'polytechnic' : 'university');
+
+/** Field heading for the class: school, college, institute or university. */
+function instituteLabel(level, lang) {
+  const ur = lang === 'ur';
+  if (['class8', 'class9', 'class10'].includes(level)) return ur ? 'آپ کا اسکول' : 'Your school';
+  if (['class11', 'class12'].includes(level)) return ur ? 'آپ کا کالج' : 'Your college';
+  if (level === 'dae') return ur ? 'آپ کا پولی ٹیکنک / ادارہ' : 'Your polytechnic / institute';
+  return ur ? 'آپ کی یونیورسٹی' : 'Your university';
+}
+
 export function EducationLevelForm({ initial, lang = 'en', onSaved, submitLabel, initialMarks }) {
   const t = T[lang] || T.en;
   const [level, setLevel] = useState(initial?.level || '');
@@ -95,6 +107,8 @@ export function EducationLevelForm({ initial, lang = 'en', onSaved, submitLabel,
 
   const pickLevel = (id) => {
     setLevel(id);
+    // A school name makes no sense for a college class (and so on): clear it so the new list shows.
+    if (level && institutionStage(level) !== institutionStage(id)) setInstitution('');
     if (!LEVEL_BY_ID[id].streams.includes(normalizeStream(stream) || stream)) setStream('');
     setError('');
   };
@@ -210,9 +224,9 @@ export function EducationLevelForm({ initial, lang = 'en', onSaved, submitLabel,
 
       {level && (
         <fieldset className="relative z-40 overflow-visible">
-          <legend className="text-sm font-semibold text-slate-900 dark:text-white">{t.institute}</legend>
+          <legend className="text-sm font-semibold text-slate-900 dark:text-white">{instituteLabel(level, lang)}</legend>
           <p className="text-xs text-slate-500 mb-2">{t.instituteHint}</p>
-          <InstitutionPicker id="edu-institution" value={institution} onChange={(v) => setInstitution(v || '')} />
+          <InstitutionPicker id="edu-institution" level={level} value={institution} onChange={(v) => setInstitution(v || '')} />
         </fieldset>
       )}
 

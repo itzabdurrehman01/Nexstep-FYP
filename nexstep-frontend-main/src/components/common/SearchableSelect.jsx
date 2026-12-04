@@ -190,25 +190,48 @@ export function SampleDataNotice({ show = true, lang }) {
 export default SearchableSelect;
 
 // ── Universities list shared by pickers (fetched once per page load) ──
-let uniCache = null;
-export function useUniversityOptions() {
-  const [opts, setOpts] = useState(uniCache || []);
+/** Institutions for a class, cached per class: schools, colleges, polytechnics or universities. */
+const institutionCache = new Map();
+const STAGE_TEXT = {
+  school: { placeholder: 'Search schools or type your school', search: 'Type to search, or enter your school name' },
+  college: { placeholder: 'Search colleges or type your college', search: 'Type to search, or enter your college name' },
+  polytechnic: { placeholder: 'Search polytechnics or type your institute', search: 'Type to search, or enter your institute name' },
+  university: { placeholder: 'Search universities or type your university', search: 'Type to search, or enter your university name' },
+};
+
+export function useInstitutionOptions(level) {
+  const key = level || '';
+  const [state, setState] = useState(() => institutionCache.get(key) || { stage: null, options: [] });
   useEffect(() => {
-    if (uniCache) return;
-    fetch('/api/universities').then((r) => r.json()).then((d) => {
-      uniCache = (Array.isArray(d?.data) ? d.data : []).map((u) => ({ value: u.name, label: u.name, hint: [u.city, u.type].filter(Boolean).join(' · ') }));
-      setOpts(uniCache);
-    }).catch(() => {});
-  }, []);
-  return opts;
+    const cached = institutionCache.get(key);
+    if (cached) { setState(cached); return undefined; }
+    let alive = true;
+    fetch(`/api/institutions${key ? `?level=${encodeURIComponent(key)}` : ''}`, { credentials: 'include' })
+      .then((r) => r.json())
+      .then((d) => {
+        const next = {
+          stage: d?.stage || null,
+          options: (Array.isArray(d?.data) ? d.data : []).map((u) => ({ value: u.name, label: u.name, hint: u.hint })),
+        };
+        institutionCache.set(key, next);
+        if (alive) setState(next);
+      })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [key]);
+  return state;
 }
 
-/** School / college / university field: pick a university from the list or type any other name. */
-export function InstitutionPicker({ id, value, onChange, placeholder = 'Search universities or type your school / college', className }) {
-  const options = useUniversityOptions();
+/**
+ * School / college / university field. Shows only the institutions for the student's class
+ * (pass `level`, e.g. class9 → schools, class12 → colleges); any other name can be typed.
+ */
+export function InstitutionPicker({ id, value, onChange, level, placeholder, className }) {
+  const { stage, options } = useInstitutionOptions(level);
+  const text = STAGE_TEXT[stage] || { placeholder: 'Search or type your school / college / university', search: 'Type to search, or enter your institution name' };
   return (
     <SearchableSelect id={id} value={value} onChange={onChange} options={options} allowCustom className={className}
-      placeholder={placeholder} searchPlaceholder="Type to search, or enter your school / college name" emptyText="Not in the list — keep typing to use your own" />
+      placeholder={placeholder || text.placeholder} searchPlaceholder={text.search} emptyText="Not in the list — keep typing to use your own" />
   );
 }
 

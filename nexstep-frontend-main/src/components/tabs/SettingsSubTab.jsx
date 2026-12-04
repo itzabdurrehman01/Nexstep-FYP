@@ -500,7 +500,7 @@ export function SettingsSubTab({ profile = {}, onProfileSaved, onNavigate, lang 
                       placeholder="Select stream"
                       icon={Compass}
                     />
-                    <div className="sm:col-span-2 space-y-1.5 relative z-30 overflow-visible"><label htmlFor="st-institution" className="block text-xs font-bold text-slate-700 dark:text-slate-300">School / college / university</label><InstitutionPicker id="st-institution" value={form.institution} onChange={(v) => set('institution', v || '')} /></div>
+                    <div className="sm:col-span-2 space-y-1.5 relative z-30 overflow-visible"><label htmlFor="st-institution" className="block text-xs font-bold text-slate-700 dark:text-slate-300">School / college / university</label><InstitutionPicker id="st-institution" level={profile.education?.level || profile.educationLevel} value={form.institution} onChange={(v) => set('institution', v || '')} /></div>
                     <FieldInput id="st-graduation" label="Expected completion year" type="number" value={form.graduationYear} onChange={(v) => set('graduationYear', v)} error={errors.graduationYear} icon={Calendar} placeholder="e.g. 2028" />
                     <FieldInput id="st-career" label="Target career (optional)" value={form.targetCareer} onChange={(v) => set('targetCareer', v)} icon={Target} />
                     <div className="sm:col-span-2">

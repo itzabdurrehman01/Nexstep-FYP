@@ -596,7 +596,7 @@ export function OnboardingTab({ profile: rawProfile = {}, onSave, onUpdateProfil
           />
           <div className="sm:col-span-2 space-y-1.5 relative z-30 overflow-visible">
             <label htmlFor="ob-institution" className="block text-xs font-bold text-slate-700 dark:text-slate-300">School / College / University</label>
-            <InstitutionPicker id="ob-institution" value={institution} onChange={(v) => setInstitution(v || '')} />
+            <InstitutionPicker id="ob-institution" level={educationLevel} value={institution} onChange={(v) => setInstitution(v || '')} />
           </div>
           <div className="space-y-1.5">
             <label htmlFor="ob-matric" className="block text-xs font-bold text-slate-700 dark:text-slate-300">Matric / current marks %</label>
