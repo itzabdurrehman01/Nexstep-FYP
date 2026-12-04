@@ -10,10 +10,8 @@ import {
 } from 'lucide-react';
 import { translations }          from '../../data/translations.js';
 import { DashboardSkeleton }      from '../common/Skeletons.jsx';
-import { RecentActivityTimeline } from '../dashboard/RecentActivityTimeline.jsx';
-import { rankAllCareers }         from '../../utils/careerMatchService.js';
 import { JourneyPanel }           from '../dashboard/JourneyPanel.jsx';
-import { computeRoadmapProgress, loadRoadmap } from '../../services/roadmapService.js';
+import { computeRoadmapProgress, loadRoadmapAsync } from '../../services/roadmapService.js';
 import { useLiveRefresh } from '../../utils/liveData.js';
 import { isPageAllowedForLevel, normalizeStream } from '../../config/educationLevels.js';
 import { quickActionsForLevel } from '../../config/classSuggestions.js';
@@ -81,15 +79,31 @@ export function DashboardTab({ profile, onNavigate, lang }) {
   const [serverProgress, setServerProgress] = useState(null);
   const [placement,   setPlacement]      = useState(null);
 
-  // Ranked once; the dashboard shows the top three (scope Screen 2) and details for the first.
-  const topCareers = useMemo(() => (profile ? rankAllCareers(profile).slice(0, 3) : []), [profile]);
+  // The server's Career AI ranking: the same list the Career AI page and the mobile app show.
+  const [matches, setMatches] = useState([]);
+  const loadMatches = () => {
+    fetch('/api/career-ai/matches?sort=balanced', { credentials: 'include' })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => { if (Array.isArray(d?.data)) setMatches(d.data); })
+      .catch(() => {});
+  };
+  useEffect(() => { loadMatches(); }, [profile]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const topCareers = useMemo(() => matches.slice(0, 3).map((row) => ({
+    ...(row.career || {}),
+    score: Math.round(Number(row.score) || 0),
+    factors: Array.isArray(row.factors) ? row.factors : [],
+    have: Array.isArray(row.have) ? row.have : [],
+    missing: Array.isArray(row.missing) ? row.missing : [],
+  })), [matches]);
   const topCareer = topCareers[0] ?? null;
 
-  const careerScore   = topCareer?.matchResult?.totalScore ?? 0;
-  const missingSkills = topCareer?.matchResult?.explanation?.missingSkills ?? [];
-  const matchingSkills = topCareer?.matchResult?.explanation?.matchingSkills ?? [];
-  const skillMatchPct = topCareer?.matchResult?.explanation?.skillMatchPct ?? 0;
-  const factors = topCareer?.matchResult?.factors ?? null;
+  const careerScore   = topCareer?.score ?? 0;
+  const missingSkills = topCareer?.missing ?? [];
+  const matchingSkills = topCareer?.have ?? [];
+  const skillTotal = matchingSkills.length + missingSkills.length;
+  const skillMatchPct = skillTotal ? Math.round((matchingSkills.length / skillTotal) * 100) : 0;
+  const factors = topCareer?.factors?.length ? topCareer.factors : null;
 
   const profilePct = useMemo(() => {
     const checks = [
@@ -113,10 +127,13 @@ export function DashboardTab({ profile, onNavigate, lang }) {
     { label: 'Goals & Vision',    done: !!profile?.goals },
   ]), [profile]);
 
-  useEffect(() => {
-    const saved = loadRoadmap();
-    if (saved?.milestones) setRoadmapData(computeRoadmapProgress(saved.milestones));
-  }, []);
+  // Server first (same roadmap the mobile app edits), local copy only when offline.
+  const loadRoadmapProgress = () => {
+    loadRoadmapAsync()
+      .then((saved) => setRoadmapData(saved?.milestones ? computeRoadmapProgress(saved.milestones) : null))
+      .catch(() => {});
+  };
+  useEffect(() => { loadRoadmapProgress(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Has the student taken their class's starting test yet?
   useEffect(() => {
@@ -145,8 +162,8 @@ export function DashboardTab({ profile, onNavigate, lang }) {
   // Live refresh: roadmap, starting test and interviews follow saves made anywhere.
   useLiveRefresh(() => {
     loadServerProgress();
-    const saved = loadRoadmap();
-    if (saved?.milestones) setRoadmapData(computeRoadmapProgress(saved.milestones));
+    loadMatches();
+    loadRoadmapProgress();
     fetch('/api/mock-test/options')
       .then(r => r.ok ? r.json() : null)
       .then(d => setPlacement(d?.placement ?? null))
@@ -300,7 +317,7 @@ export function DashboardTab({ profile, onNavigate, lang }) {
       </motion.section>
 
       <motion.div variants={item}>
-        <JourneyPanel profile={profile} onNavigate={onNavigate} />
+        <JourneyPanel profile={profile} onNavigate={onNavigate} careerTitles={topCareers.map((c) => c.title).filter(Boolean)} />
       </motion.div>
 
       {/* ── Top three recommended career paths ── */}
@@ -319,7 +336,7 @@ export function DashboardTab({ profile, onNavigate, lang }) {
               <li key={career.id || career.title} className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3">
                 <p className="text-xs text-slate-500">#{i + 1}</p>
                 <p className="text-sm font-semibold text-slate-900 dark:text-white">{lang === 'ur' && career.titleUr ? career.titleUr : career.title}</p>
-                <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5">{Math.round(career.matchResult?.totalScore ?? 0)}% match</p>
+                <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5">{career.score}% match</p>
               </li>
             ))}
           </ol>
@@ -414,19 +431,28 @@ export function DashboardTab({ profile, onNavigate, lang }) {
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                      <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-bold">
-                        <DollarSign className="w-3.5 h-3.5" />
-                        PKR {topCareer.avgSalaryPkrMonth?.toLocaleString()}/mo
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400 font-semibold">
-                        <TrendingUp className="w-3.5 h-3.5" />
-                        {topCareer.growthDemand || 'Moderate Demand'}
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400 font-semibold">
-                        <Users className="w-3.5 h-3.5" />
-                        Market Opportunity
-                      </span>
+                      {topCareer.category && (
+                        <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400 font-semibold">
+                          <Briefcase className="w-3.5 h-3.5" />
+                          {topCareer.category}
+                        </span>
+                      )}
+                      {Number(topCareer.avgSalaryPkr) > 0 && (
+                        <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-bold">
+                          <DollarSign className="w-3.5 h-3.5" />
+                          PKR {Number(topCareer.avgSalaryPkr).toLocaleString()}/mo
+                        </span>
+                      )}
+                      {topCareer.demandLevel && (
+                        <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400 font-semibold">
+                          <TrendingUp className="w-3.5 h-3.5" />
+                          {topCareer.demandLevel} demand
+                        </span>
+                      )}
                     </div>
+                    {topCareer.description && (
+                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{topCareer.description}</p>
+                    )}
                   </div>
                 </div>
               </div>
@@ -436,11 +462,10 @@ export function DashboardTab({ profile, onNavigate, lang }) {
                 <h4 className="text-xs font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Why This Matches</h4>
                 {factors && (
                   <div className="space-y-3">
-                    <FactorBar label="RIASEC / Interest Alignment" score={factors.riasecScore ?? 0} max={30} color=" bg-blue-500 " />
-                    <FactorBar label="Academic Stream Compatibility" score={factors.streamScore ?? 0} max={25} color=" bg-blue-500 " />
-                    <FactorBar label="Skills Already Possessed" score={factors.skillsScore ?? 0} max={25} color=" bg-emerald-500 " />
-                    <FactorBar label="Academic Performance" score={factors.marksScore ?? 0} max={10} color=" bg-amber-500 " />
-                    <FactorBar label="Market Demand Bonus" score={factors.demandScore ?? 0} max={10} color=" bg-emerald-500 " />
+                    {factors.map((f, i) => (
+                      <FactorBar key={f.key || f.label} label={f.label} score={Number(f.score) || 0} max={Number(f.max) || 1}
+                        color={[' bg-blue-500 ', ' bg-blue-500 ', ' bg-emerald-500 ', ' bg-amber-500 '][i % 4]} />
+                    ))}
                   </div>
                 )}
               </div>
@@ -496,7 +521,7 @@ export function DashboardTab({ profile, onNavigate, lang }) {
                   ['careerAi',      'Full Analysis',      ' bg-emerald-600 hover:bg-emerald-500 text-white shadow-md'],
                   ['careerRoadmap', 'Build Roadmap',      'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700'],
                   ['skillGap',      'Skill Gap Analysis', 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700'],
-                ].map(([tab, lbl, cls]) => (
+                ].filter(([tab]) => can(tab)).map(([tab, lbl, cls]) => (
                   <button key={tab} onClick={() => onNavigate(tab)}
                     className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold cursor-pointer transition-all hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 ${cls}`}>
                     {lbl}
@@ -750,7 +775,7 @@ export function DashboardTab({ profile, onNavigate, lang }) {
                 </div>
                 <div className="space-y-1">
                   <p className="text-xs font-bold text-slate-700 dark:text-slate-300">No interviews yet</p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">AI interviews with real-time feedback to help you prepare.</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">Record practice interviews and get feedback from your mentor.</p>
                 </div>
                 <button onClick={() => onNavigate('mockInterview')}
                   className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold cursor-pointer transition-all shadow-md hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
@@ -792,17 +817,6 @@ export function DashboardTab({ profile, onNavigate, lang }) {
                 </button>
               ))}
             </div>
-          </motion.div>
-
-          {/* Recent Activity Timeline */}
-          <motion.div variants={item} className="ns-card p-5 sm:p-6 space-y-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
-                <BookOpen className="w-4.5 h-4.5 text-slate-600 dark:text-slate-400" aria-hidden="true" />
-              </div>
-              <h2 className="text-sm font-extrabold text-slate-900 dark:text-white tracking-tight">Recent Activity</h2>
-            </div>
-            <RecentActivityTimeline lang={lang} />
           </motion.div>
         </div>
       </div>

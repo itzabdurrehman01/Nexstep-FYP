@@ -85,7 +85,7 @@ export function TransnationalTab({ lang }) {
           <div className="space-y-1 min-w-0">
             <h2 className="text-xl font-black text-slate-900 dark:text-white inline-flex items-center gap-2">
               <Calculator className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-              {t.transnational.calcTitle}
+              {t.transnational.equivalencyCalc}
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 max-w-2xl">
               Select your 3 Principal A-Level grades and estimated O-Level percentage to calculate your official IBCC equivalent score out of 1100 marks.
@@ -166,7 +166,7 @@ export function TransnationalTab({ lang }) {
                     Estimated IBCC Equivalent
                   </span>
                   <p className="text-sm text-slate-600 dark:text-slate-300 font-semibold">
-                    FSc Equivalent Aggregate Score • Meets PMDC &amp; PEC eligibility thresholds
+                    FSc Equivalent Aggregate Score • {Number(convertedScore) >= 60 ? 'Meets PMDC & PEC eligibility thresholds' : 'Below the 60% PMDC & PEC eligibility threshold'}
                   </p>
                 </div>
                 <div className="text-right shrink-0 space-y-0.5">

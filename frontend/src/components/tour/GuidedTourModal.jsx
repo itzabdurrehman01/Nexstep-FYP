@@ -103,7 +103,7 @@ export function GuidedTourModal({ isOpen, onClose, onNavigateTab, lang = 'en' })
       description: 'Upload your CV for instant ATS compatibility scoring, keyword gap recommendations, and practice simulated voice interviews tailored to tech, medical, and business roles in Pakistan.',
       keyFeatures: [
         'Real-time ATS score out of 100 with improvement tips',
-        'Role-specific AI Mock Interview with real-time feedback',
+        'Recorded mock interviews reviewed by your mentor',
         'TEVTA, NAVTTC & Google certification recommendations'
       ],
       actionLabel: 'Check Resume ATS'

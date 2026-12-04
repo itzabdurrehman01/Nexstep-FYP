@@ -25,7 +25,7 @@ export const LANDING_FEATURES = [
   {
     "id": "mock-interview",
     "title": "AI Mock Interviews",
-    "description": "Practice university admission & job interviews with real-time AI feedback on confidence & content.",
+    "description": "Record practice admission and job interviews and get scored feedback from your mentor.",
     "icon": "Mic"
   },
   {

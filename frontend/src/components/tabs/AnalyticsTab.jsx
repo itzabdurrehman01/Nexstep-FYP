@@ -9,7 +9,7 @@ import { useTheme } from '../../context/ThemeContext.jsx';
 import {
   BarChart3, TrendingUp, Award, CheckCircle2, Download,
   AlertCircle, Loader2, RefreshCw, Target, Sparkles, BookOpen,
-  Briefcase, User, Calendar, ArrowUp, ArrowDown,
+  Briefcase, User, ArrowUp, ArrowDown,
   Activity, Clock, FileText, ChevronRight, Zap,
 } from 'lucide-react';
 import { loadAnalyticsData } from '../../services/analyticsService.js';
@@ -23,7 +23,6 @@ const PALETTE = {
 };
 
 const PIE_COLORS = [PALETTE.emerald, PALETTE.indigo, PALETTE.amber, PALETTE.violet, PALETTE.teal, '#ef4444'];
-const DATE_RANGES = ['Last 7 days', 'Last 30 days', 'All time'];
 
 function MiniRing({ pct, size = 44, stroke = 4, color = PALETTE.emerald }) {
   const r = (size - stroke) / 2;
@@ -194,7 +193,6 @@ export function AnalyticsTab({ profile, lang, onNavigate }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [dateRange, setDateRange] = useState('All time');
 
   const axisText = isDark ? '#94a3b8' : '#64748b';
   const gridLine = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(226,232,240,0.7)';
@@ -412,29 +410,6 @@ export function AnalyticsTab({ profile, lang, onNavigate }) {
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 print:hidden">
-            <div
-              className="flex items-center gap-1 p-1 rounded-2xl bg-slate-800/70 border border-slate-700/60 backdrop-blur shadow-inner"
-              role="tablist"
-              aria-label="Select date range"
-            >
-              <Calendar className="w-3.5 h-3.5 text-slate-400 ml-2 shrink-0" aria-hidden="true" />
-              {DATE_RANGES.map(range => (
-                <button
-                  key={range}
-                  onClick={() => setDateRange(range)}
-                  role="tab"
-                  aria-selected={dateRange === range}
-                  aria-label={`Show analytics for ${range}`}
-                  className={`px-3.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-800 ${
-                    dateRange === range
-                      ? ' bg-emerald-500 text-white shadow-md'
-                      : 'text-slate-300 hover:text-white hover:bg-slate-700/60'
-                  }`}
-                >
-                  {range}
-                </button>
-              ))}
-            </div>
             <div className="flex items-center gap-2">
               <button
                 onClick={fetchData}

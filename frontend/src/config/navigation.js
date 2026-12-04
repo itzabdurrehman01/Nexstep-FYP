@@ -38,7 +38,7 @@ export const NAV_ITEMS = {
   courses:         { label: 'Courses',            labelUr: 'کورسز',                icon: BookOpen,        desc: 'Courses and certifications' },
   tevtaIt:         { label: 'TEVTA & IT',         labelUr: 'ٹیوٹا اور آئی ٹی',      icon: Wrench,          desc: 'Vocational and free IT courses' },
   resume:          { label: 'Resume Builder',     labelUr: 'ریزیومے بلڈر',          icon: FileText,        desc: 'Build an ATS-friendly resume' },
-  mockInterview:   { label: 'Mock Interview',     labelUr: 'پریکٹس انٹرویو',        icon: Mic,             desc: 'Practise with AI feedback' },
+  mockInterview:   { label: 'Mock Interview',     labelUr: 'پریکٹس انٹرویو',        icon: Mic,             desc: 'Practise with mentor feedback' },
 
   aiChatbot:       { label: 'AI Counselor',       labelUr: 'اے آئی مشیر',           icon: Bot,             desc: 'Chat about studies and careers' },
   voiceAssistant:  { label: 'Voice Assistant',    labelUr: 'وائس اسسٹنٹ',          icon: AudioLines,      desc: 'Talk in English or Urdu' },

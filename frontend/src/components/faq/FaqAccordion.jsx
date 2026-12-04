@@ -35,7 +35,7 @@ export function FaqAccordion({ lang = 'en', onNavigate }) {
     { id: 'academics', label: 'Academic Merit & Streams', icon: GraduationCap },
     { id: 'scholarships', label: 'Scholarships & Grants', icon: Award },
     { id: 'pricing', label: 'Subscriptions & Pricing', icon: DollarSign },
-    { id: 'career', label: 'Career Roadmaps & ATS', icon: Briefcase }
+    { id: 'career', label: 'Career, Resume & Interviews', icon: Briefcase }
   ];
 
   const faqData = [
@@ -43,13 +43,13 @@ export function FaqAccordion({ lang = 'en', onNavigate }) {
       id: 1,
       category: 'ai',
       question: 'How does the NexStep AI Engine predict university admission chances?',
-      answer: 'The NexStep AI Engine synthesizes 3 years of historical HEC, NTS, MDCAT, and ECAT merit cutoff trends alongside your Matric/FSc percentages. Using weighted aggregate algorithms, it calculates your precise admission likelihood (High, Target, Reach) across 180+ Pakistani public and private universities.'
+      answer: 'The NexStep AI Engine synthesizes 3 years of historical HEC, NTS, MDCAT, and ECAT merit cutoff trends alongside your Matric/FSc percentages. Using weighted aggregate algorithms, it estimates your admission chances (High, Target, Reach) for the 100 Pakistani public and private universities in NexStep.'
     },
     {
       id: 2,
       category: 'ai',
       question: 'What is the Holland RIASEC Personality Quiz used for?',
-      answer: 'The Holland RIASEC Quiz measures six primary personality dimensions: Realistic, Investigative, Artistic, Social, Enterprising, and Conventional. NexStep maps your unique Holland profile code to 250+ career clusters to recommend fields where you are statistically most likely to thrive.'
+      answer: 'The Holland RIASEC Quiz measures six primary personality dimensions: Realistic, Investigative, Artistic, Social, Enterprising, and Conventional. NexStep maps your unique Holland profile code to the 32 career paths in NexStep to recommend fields where you are statistically most likely to thrive.'
     },
     {
       id: 3,
@@ -73,37 +73,37 @@ export function FaqAccordion({ lang = 'en', onNavigate }) {
       id: 6,
       category: 'scholarships',
       question: 'How does the Ehsaas and PEEF Need-Based Scholarship Matcher work?',
-      answer: 'When you complete your financial profile (monthly family income, annual budget capacity, region), NexStep filters 120+ active national and provincial grants (Ehsaas Undergraduate, PEEF, HEC Need-Based, BEEF, and Sindh Endowment Funds) to highlight grants where you meet 100% of eligibility criteria.'
+      answer: 'When you complete your financial profile (monthly family income, annual budget capacity, region), NexStep checks the 51 national and provincial scholarships in its database (such as Ehsaas Undergraduate, PEEF, HEC Need-Based, BEEF and the Sindh Endowment Fund) and highlights the ones whose eligibility rules you meet.'
     },
     {
       id: 7,
       category: 'scholarships',
       question: 'Are there partial tuition waiver scholarships for Transnational and Study Abroad programs?',
-      answer: 'Yes. NexStep includes 45+ international partial tuition waivers for UK, European, Turkish, Chinese, and UAE partner universities that accept Pakistani students with 70%+ academic aggregate.'
+      answer: 'Some are listed. The Study Abroad page shows transnational pathways and how your O/A-Level grades convert for IBCC, and the Scholarships page lists the funding that is open to Pakistani students. Always confirm waivers on the official university website.'
     },
     {
       id: 8,
       category: 'pricing',
-      question: 'What is included in the NexStep Free Tier versus the Pro Student Pass?',
-      answer: 'The Free Tier gives access to basic university search, stream mapping, and scholarship listings. The Pro Pass (PKR 2,500/year) unlocks unlimited AI Resume ATS Scoring, AI Mock Interview sessions with live audio feedback, 1-on-1 Certified Counselor booking, and real-time merit predictors.'
+      question: 'What is included in the NexStep Free Tier versus Premium?',
+      answer: 'Free (PKR 0) gives you your top 3 Career AI matches, Skill Gap for those matches, the interest quiz, universities, scholarships, calendar alerts, mentor sessions and 2 mock interviews a month reviewed by your mentor. Premium (PKR 999 a month or PKR 9,990 a year) adds all Career AI matches, side-by-side career comparison, the full Skill Gap learning plan for any career and unlimited mentor-reviewed mock interviews.'
     },
     {
       id: 9,
       category: 'pricing',
-      question: 'How can high schools and colleges obtain Institutional Counselor Access?',
-      answer: 'Schools and colleges can purchase an Institutional Pass to equip their career counseling department with bulk student diagnostic dashboards, automated progress tracking, and custom parent report generators.'
+      question: 'How do I pay for Premium?',
+      answer: 'Open Upgrade, choose a plan and pay with JazzCash, Easypaisa or bank transfer, then enter the payment details and attach the receipt. An admin checks the payment, usually within 24 hours, and Premium switches on as soon as it is approved.'
     },
     {
       id: 10,
       category: 'career',
-      question: 'How does the AI Resume ATS Scanner score my CV?',
-      answer: 'The NexStep AI ATS Scanner parses your resume against industry job descriptions (e.g., Full-Stack Web Dev, Data Analyst, Biomedical Technician). It evaluates keyword density, formatting readability, action verb usage, and missing technical skills to give an instant match score.'
+      question: 'How does the Resume Builder work?',
+      answer: 'Fill in your personal details, objective, education, experience, skills, projects and certifications. NexStep shows a live preview, saves your draft and lets you print or download it as a PDF.'
     },
     {
       id: 11,
       category: 'career',
       question: 'What happens during an AI Mock Interview session?',
-      answer: 'Our AI Interview Coach simulates a realistic video/audio job or university admission interview. It poses domain-specific questions, listens to your answers, and delivers immediate feedback on communication clarity, technical depth, and confidence.'
+      answer: 'Pick the interview type and number of questions, then record a spoken answer to each question (you can also type one). When you finish, the interview goes to your mentor, who listens, scores each answer and leaves feedback under My results.'
     }
   ];
 

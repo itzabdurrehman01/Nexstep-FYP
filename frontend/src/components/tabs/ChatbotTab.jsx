@@ -115,7 +115,7 @@ export function ChatbotTab({ profile = {}, lang }) {
                 id: i + 10,
                 sender: m.role === 'user' ? 'user' : 'ai',
                 text: m.content,
-                timestamp: new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                timestamp: (m.createdAt || m.created_at) ? new Date(m.createdAt || m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '',
               })),
             ]);
           });

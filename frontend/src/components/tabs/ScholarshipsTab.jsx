@@ -367,7 +367,7 @@ export function ScholarshipsTab({ profile = {}, lang }) {
 
                   <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-xs text-slate-500 dark:text-slate-400 min-w-0 truncate">
-                      Eligible: {sch.eligibleGrades ? sch.eligibleGrades.join(', ') : 'All Students'}
+                      Eligible: {sch.eligibleGrades?.length ? sch.eligibleGrades.join(', ') : 'All Students'}
                     </span>
                     <a
                       href={sch.applicationUrl}

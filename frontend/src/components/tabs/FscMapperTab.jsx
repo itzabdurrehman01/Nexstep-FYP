@@ -31,6 +31,10 @@ export function FscMapperTab({ profile, onNavigate, lang }) {
   const [calcResult, setCalcResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [expandedTest, setExpandedTest] = useState(null);
+  // IBCC equivalence: the average of the three A-Level grades, as a share of 1100 marks.
+  const [aLevelGrades, setALevelGrades] = useState([90, 90, 90]);
+  const ibccPct = Math.round(aLevelGrades.reduce((sum, g) => sum + g, 0) / aLevelGrades.length);
+  const ibccMarks = Math.round((ibccPct / 100) * 1100);
 
   const handleCalculateMerit = async () => {
     setLoading(true);
@@ -159,7 +163,11 @@ export function FscMapperTab({ profile, onNavigate, lang }) {
           {['Subject 1', 'Subject 2', 'Subject 3'].map((sub, idx) => (
             <div key={idx} className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
               <label className="block text-xs font-bold text-slate-700">{sub} Grade</label>
-              <select className="w-full px-3 py-1.5 rounded-lg border border-slate-300 font-bold text-slate-900 text-xs">
+              <select
+                value={aLevelGrades[idx]}
+                onChange={(e) => setALevelGrades((prev) => prev.map((g, i) => (i === idx ? Number(e.target.value) : g)))}
+                className="w-full px-3 py-1.5 rounded-lg border border-slate-300 font-bold text-slate-900 text-xs"
+              >
                 <option value="90">A* (90% Marks)</option>
                 <option value="85">A (85% Marks)</option>
                 <option value="75">B (75% Marks)</option>
@@ -172,9 +180,9 @@ export function FscMapperTab({ profile, onNavigate, lang }) {
         <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs">
           <div>
             <span className="font-bold text-slate-900 block">Estimated IBCC Equivalent Marks:</span>
-            <span className="text-slate-600">Meets eligibility for PMDC Medical & PEC Engineering entry tests.</span>
+            <span className="text-slate-600">{ibccPct >= 60 ? 'Meets eligibility for PMDC Medical & PEC Engineering entry tests.' : 'Below the 60% needed for PMDC Medical & PEC Engineering entry tests.'}</span>
           </div>
-          <span className="text-lg font-extrabold text-emerald-700">935 / 1100 (85%)</span>
+          <span className="text-lg font-extrabold text-emerald-700">{ibccMarks} / 1100 ({ibccPct}%)</span>
         </div>
       </div>
 

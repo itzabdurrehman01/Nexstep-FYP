@@ -11,7 +11,6 @@ import {
   X,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { COMMUNITY_POSTS } from '../../data/mockFullAppData.js';
 
 const CATEGORIES = [
   ['All', 'All conversations', 'تمام گفتگو'],
@@ -55,6 +54,7 @@ const COPY = {
     detailsPlaceholder: 'Share your marks, goals, or anything the community should know…',
     cancel: 'Cancel',
     publish: 'Publish question',
+    publishFailed: 'Could not publish your question. Please check your connection and try again.',
   },
   ur: {
     eyebrow: 'وہ لوگ جو مل کر اپنا راستہ تلاش کر رہے ہیں',
@@ -81,6 +81,7 @@ const COPY = {
     detailsPlaceholder: 'اپنے نمبر، مقصد اور متعلقہ معلومات شیئر کریں…',
     cancel: 'منسوخ کریں',
     publish: 'سوال شائع کریں',
+    publishFailed: 'آپ کا سوال شائع نہیں ہو سکا۔ کنکشن چیک کر کے دوبارہ کوشش کریں۔',
   },
 };
 
@@ -90,8 +91,8 @@ import { SampleDataNotice } from '../common/SearchableSelect.jsx';
 export function CommunityTab({ profile, lang = 'en' }) {
   const copy = COPY[lang === 'ur' ? 'ur' : 'en'];
   const { apiFetch, user } = useAuth();
-  const [posts, setPosts]         = useState(COMMUNITY_POSTS);
-  const [dbLoaded, setDbLoaded]   = useState(false);
+  const [posts, setPosts]         = useState([]);
+  const [publishError, setPublishError] = useState('');
   const [selectedTag, setSelectedTag] = useState('All');
   const [query, setQuery]         = useState('');
   const [showAskModal, setShowAskModal] = useState(false);
@@ -108,7 +109,7 @@ export function CommunityTab({ profile, lang = 'en' }) {
       const res = await fetch(`/api/forum/posts?${params}`);
       if (res.ok) {
         const data = await res.json();
-        if (data.data?.length > 0) {
+        if (Array.isArray(data.data)) {
           const dbPosts = data.data.map(p => ({
             id:           p.id,
             author:       p.author_name || 'NexStep Student',
@@ -123,10 +124,9 @@ export function CommunityTab({ profile, lang = 'en' }) {
             _dbId:        p.id,
           }));
           setPosts(dbPosts);
-          setDbLoaded(true);
         }
       }
-    } catch { /* fall back to mock posts */ }
+    } catch { /* keep the posts already shown */ }
   }, []);
 
   useEffect(() => { loadPosts(selectedTag); }, [selectedTag]);
@@ -155,50 +155,29 @@ export function CommunityTab({ profile, lang = 'en' }) {
     event.preventDefault();
     if (!newTitle.trim() || !newContent.trim()) return;
     setSubmitting(true);
+    setPublishError('');
     try {
-      // Try DB first (requires auth)
-      if (user) {
-        const res = await apiFetch('/api/forum/posts', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title: newTitle.trim(), body: newContent.trim(), category: newTag }),
-        });
-        if (res.ok) {
-          await loadPosts(selectedTag);
-          setShowAskModal(false);
-          setNewTitle(''); setNewContent('');
-          return;
-        }
+      const res = await apiFetch('/api/forum/posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: newTitle.trim(), body: newContent.trim(), category: newTag }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setPublishError(data.error || copy.publishFailed);
+        return;
       }
-      // Fallback: add locally
-      const displayName = (
-        profile?.name?.trim() ||
-        user?.name?.trim() ||
-        (user?.firstName && `${user.firstName}${user.lastName ? ' ' + user.lastName : ''}`.trim()) ||
-        'NexStep Student'
-      );
-      setPosts((current) => [{
-        id: `p-${Date.now()}`,
-        author: displayName,
-        avatar: displayName[0],
-        timeAgo: copy.justNow,
-        category: newTag,
-        title: newTitle.trim(),
-        content: newContent.trim(),
-        likes: 0,
-        commentsCount: 0,
-        solved: false,
-      tags: [newTag, 'NexStep Community'],
-    }, ...current]);
-    setNewTitle('');
-    setNewContent('');
-    setShowAskModal(false);
+      await loadPosts(selectedTag);
+      setShowAskModal(false);
+      setNewTitle(''); setNewContent('');
+    } catch {
+      setPublishError(copy.publishFailed);
     } finally { setSubmitting(false); }
   };
 
   return (
     <div className="community-workspace space-y-6 pb-8">
-      <SampleDataNotice lang={lang} />
+      <SampleDataNotice lang={lang} show={posts.some((post) => post.isSample)} />
       <motion.section
         initial={{ opacity: 0, y: 22 }}
         animate={{ opacity: 1, y: 0 }}
@@ -281,7 +260,8 @@ export function CommunityTab({ profile, lang = 'en' }) {
               <label className="block"><span className="mb-1.5 block text-xs font-extrabold text-slate-700 dark:text-slate-200">{copy.topic}</span><input value={newTitle} onChange={(event) => setNewTitle(event.target.value)} placeholder={copy.topicPlaceholder} required className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500" /></label>
               <label className="block"><span className="mb-1.5 block text-xs font-extrabold text-slate-700 dark:text-slate-200">{copy.category}</span><select value={newTag} onChange={(event) => setNewTag(event.target.value)} className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm font-medium text-slate-900 outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-white">{CATEGORIES.slice(1).map(([key]) => <option key={key} value={key}>{categoryLabel(key, lang)}</option>)}</select></label>
               <label className="block"><span className="mb-1.5 block text-xs font-extrabold text-slate-700 dark:text-slate-200">{copy.details}</span><textarea rows="5" value={newContent} onChange={(event) => setNewContent(event.target.value)} placeholder={copy.detailsPlaceholder} required className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:placeholder:text-slate-500" /></label>
-              <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={() => setShowAskModal(false)} className="rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-extrabold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">{copy.cancel}</button><button type="submit" className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-md hover:bg-emerald-400"><Send className="h-3.5 w-3.5" />{copy.publish}</button></div>
+              {publishError && <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">{publishError}</p>}
+              <div className="flex justify-end gap-2 pt-2"><button type="button" onClick={() => setShowAskModal(false)} className="rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-extrabold text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">{copy.cancel}</button><button type="submit" disabled={submitting} className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 disabled:opacity-60 px-4 py-2.5 text-xs font-extrabold text-white shadow-md hover:bg-emerald-400"><Send className="h-3.5 w-3.5" />{copy.publish}</button></div>
             </form>
           </motion.div>
         </motion.div>}

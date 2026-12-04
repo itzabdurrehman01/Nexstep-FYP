@@ -188,7 +188,7 @@ export function MeritCalculatorTab({ profile, lang = 'en' }) {
                     </div>
                     <div className="p-2 bg-white/60 dark:bg-slate-800/60 rounded-lg">
                       <div className="font-bold text-slate-800 dark:text-white">{r.meritCutoff}%</div>
-                      <div className="text-slate-500">2024-25 Cutoff</div>
+                      <div className="text-slate-500">{results.year} Cutoff</div>
                     </div>
                     <div className={`p-2 rounded-lg ${r.gap >= 0 ? 'bg-emerald-50 dark:bg-emerald-900/30' : 'bg-red-50 dark:bg-red-900/30'}`}>
                       <div className={`font-bold ${r.gap >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}`}>
@@ -209,7 +209,7 @@ export function MeritCalculatorTab({ profile, lang = 'en' }) {
 
             <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>Cutoff figures are from official admission notices (2024-25). Actual merit varies each year. Always check the official university admissions portal before applying.</span>
+              <span>Cutoff figures are from official admission notices ({results.year}). Actual merit varies each year. Always check the official university admissions portal before applying.</span>
             </div>
           </motion.div>
         )}

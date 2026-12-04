@@ -1,21 +1,23 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Circle, CalendarDays } from 'lucide-react';
 import { academicJourney, deadlineReminders, journeyMilestones, saveGuidance } from '../../utils/academicJourney.js';
-import { rankAllCareers } from '../../utils/careerMatchService.js';
 
-export function JourneyPanel({ profile, onNavigate }) {
+/** careerTitles: the top three from the server's Career AI ranking (same list as the mobile app). */
+export function JourneyPanel({ profile, onNavigate, careerTitles = [] }) {
   const stages = academicJourney(profile?.education?.level);
   const [stored, setStored] = useState(profile?.guidance?.recommendations || []);
+  const titlesKey = careerTitles.join('|');
   useEffect(() => {
     let cancelled = false;
-    const liveTitles = rankAllCareers(profile || {}).slice(0, 3).map((c) => c.title).filter(Boolean);
+    const liveTitles = titlesKey ? titlesKey.split('|') : [];
     const already = profile?.guidance?.recommendations || [];
     if (already.length) setStored(already);
+    if (!liveTitles.length) return undefined; // wait for the ranking before saving
     saveGuidance(profile, liveTitles).then((ok) => {
-      if (!cancelled && ok && liveTitles.length) setStored(liveTitles);
+      if (!cancelled && ok) setStored(liveTitles);
     });
     return () => { cancelled = true; };
-  }, [profile]);
+  }, [profile, titlesKey]);
   const steps = journeyMilestones(profile, stored);
   const deadlines = deadlineReminders(profile);
   const done = steps.filter((s) => s.done).length;

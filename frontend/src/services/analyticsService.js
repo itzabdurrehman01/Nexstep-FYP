@@ -4,10 +4,10 @@
  * Derives real analytics values from live application data.
  *
  * DATA SOURCES (no fake numbers):
- *   1. profile            — skills, marks, RIASEC, stream
- *   2. careerMatchService — live match scores per career
- *   3. roadmapService     — persisted task completion %
- *   4. localStorage       — interview history (written by MockInterviewTab)
+ *   1. profile                  — skills, marks, RIASEC, stream
+ *   2. /api/career-ai/matches   — the server's career ranking (same as dashboard and mobile)
+ *   3. /api/roadmap             — task completion % (local copy only when offline)
+ *   4. /api/interviews          — interview history (localStorage copy when offline)
  *   5. /api/applications  — applied jobs, courses, universities
  *   6. /api/quiz-results  — RIASEC history
  *
@@ -20,107 +20,77 @@
  *   - No hardcoded numbers. If data is absent, functions return null / [].
  */
 
-import { rankAllCareers, computeSkillGap } from '../utils/careerMatchService.js';
-import { loadRoadmap, computeRoadmapProgress } from './roadmapService.js';
-import { CAREERS_DATA } from '../data/careersData.js';
+import { loadRoadmapAsync, computeRoadmapProgress } from './roadmapService.js';
 
 export const INTERVIEW_HISTORY_KEY = 'nexstep_interview_history_v1';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 1. CAREER MATCH  (synchronous, from profile)
+// 1. CAREER MATCHES  (server Career AI ranking — same list as the dashboard,
+//    the Career AI page and the mobile app)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/**
- * Returns the top-N ranked career matches for this profile.
- * Each entry: { title, shortTitle, score, demandLevel }
- */
-export function getCareerMatchData(profile, topN = 5) {
-  const ranked = rankAllCareers(profile);
-  return ranked.slice(0, topN).map(c => ({
-    title: c.title,
-    shortTitle: c.title.split(' ').slice(0, 3).join(' '),
-    score: c.matchResult.totalScore,
-    demandLevel: c.demandLevel,
-  }));
-}
-
-/**
- * Returns the best single career match score (0-100).
- */
-export function getBestCareerMatchScore(profile) {
-  const ranked = rankAllCareers(profile);
-  return ranked.length > 0 ? ranked[0].matchResult.totalScore : 0;
+export async function loadCareerMatches() {
+  try {
+    const res = await fetch('/api/career-ai/matches?sort=balanced', { credentials: 'include' });
+    if (!res.ok) return [];
+    const json = await res.json();
+    return (Array.isArray(json?.data) ? json.data : []).map((row) => ({
+      title: row.career?.title || '',
+      shortTitle: String(row.career?.title || '').split(' ').slice(0, 3).join(' '),
+      score: Math.round(Number(row.score) || 0),
+      demandLevel: row.career?.demandLevel || null,
+      have: Array.isArray(row.have) ? row.have : [],
+      missing: Array.isArray(row.missing) ? row.missing : [],
+    }));
+  } catch {
+    return [];
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 2. SKILL ANALYSIS  (synchronous, from profile)
+// 2. SKILL ANALYSIS  (skills the top match needs: have vs missing)
 // ─────────────────────────────────────────────────────────────────────────────
 
-/**
- * Returns skill readiness data suitable for a bar/radar chart.
- * Uses the user's top career match as the target.
- * Each entry: { skill, level, status: 'have' | 'missing' }
- */
-export function getSkillReadinessData(profile) {
-  const ranked = rankAllCareers(profile);
-  if (!ranked.length) return [];
+const shortSkill = (s) => (s.length > 22 ? s.slice(0, 22) + '…' : s);
 
-  const topCareer = ranked[0];
-  const gap = computeSkillGap(profile, topCareer);
-
-  const haveItems = gap.currentSkills.map(s => ({
-    skill: s.length > 22 ? s.slice(0, 22) + '…' : s,
-    fullSkill: s,
-    value: 100,
-    status: 'have',
-  }));
-
-  const missingItems = gap.missingSkills.map(item => ({
-    skill: item.skill.length > 22 ? item.skill.slice(0, 22) + '…' : item.skill,
-    fullSkill: item.skill,
-    value: 0,
-    status: 'missing',
-    priority: item.priority,
-  }));
-
-  return [...haveItems, ...missingItems];
+export function getSkillReadinessData(matches) {
+  const top = matches[0];
+  if (!top) return [];
+  return [
+    ...top.have.map((s) => ({ skill: shortSkill(s), fullSkill: s, value: 100, status: 'have' })),
+    ...top.missing.map((s) => ({ skill: shortSkill(s), fullSkill: s, value: 0, status: 'missing' })),
+  ];
 }
 
-/**
- * Returns { skillMatchPct, totalHave, totalRequired, targetCareer }
- * for the top-matched career.
- */
-export function getSkillGapSummary(profile) {
-  const ranked = rankAllCareers(profile);
-  if (!ranked.length) return { skillMatchPct: 0, totalHave: 0, totalRequired: 0, targetCareer: '—' };
-
-  const topCareer = ranked[0];
-  const gap = computeSkillGap(profile, topCareer);
+export function getSkillGapSummary(matches) {
+  const top = matches[0];
+  if (!top) return { skillMatchPct: 0, totalHave: 0, totalRequired: 0, targetCareer: '—' };
+  const totalRequired = top.have.length + top.missing.length;
   return {
-    skillMatchPct: gap.skillMatchPct,
-    totalHave: gap.totalHave,
-    totalRequired: gap.totalRequired,
-    targetCareer: gap.targetCareer,
+    skillMatchPct: totalRequired ? Math.round((top.have.length / totalRequired) * 100) : 0,
+    totalHave: top.have.length,
+    totalRequired,
+    targetCareer: top.title,
   };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// 3. ROADMAP PROGRESS  (synchronous, from localStorage)
+// 3. ROADMAP PROGRESS  (server roadmap, local copy when offline)
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function getRoadmapAnalytics() {
-  const saved = loadRoadmap();
-  if (!saved) return null;
+export function getRoadmapAnalytics(saved) {
+  if (!saved?.milestones) return null;
 
   const prog = computeRoadmapProgress(saved.milestones);
   const perMilestone = saved.milestones.map(m => {
-    const done = m.tasks.filter(t => t.done).length;
+    const tasks = Array.isArray(m.tasks) ? m.tasks : [];
+    const done = tasks.filter(t => t.done).length;
     return {
-      name: m.title.split(' ').slice(0, 3).join(' '),
+      name: String(m.title || '').split(' ').slice(0, 3).join(' '),
       fullTitle: m.title,
       completed: done,
-      total: m.tasks.length,
-      pct: m.tasks.length > 0 ? Math.round((done / m.tasks.length) * 100) : 0,
+      total: tasks.length,
+      pct: tasks.length > 0 ? Math.round((done / tasks.length) * 100) : 0,
       status: m.status,
     };
   });
@@ -300,17 +270,17 @@ export function getAcademicMarksData(profile) {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function getProfileCompletion(profile) {
+  // Same nine fields as the dashboard's Profile Completion card.
   const checks = [
-    { label: 'Name', done: !!profile?.name },
+    { label: 'Full Name', done: !!profile?.name },
     { label: 'City', done: !!profile?.city },
-    { label: 'Stream', done: !!profile?.preferredStream },
-    { label: 'RIASEC Quiz', done: !!profile?.topRiasecCluster },
+    { label: 'Academic Stream', done: !!profile?.preferredStream },
+    { label: 'RIASEC Cluster', done: !!profile?.topRiasecCluster },
     { label: 'Matric Marks', done: !!profile?.marks?.matricPct },
-    { label: 'FSc Marks', done: !!profile?.marks?.fscPct },
-    { label: 'Entry Test Score', done: !!profile?.marks?.entryTestScore },
-    { label: 'Skills Added', done: Array.isArray(profile?.skills) && profile.skills.length > 0 },
+    { label: 'FSc / Inter Marks', done: !!profile?.marks?.fscPct },
+    { label: 'Skills List', done: Array.isArray(profile?.skills) && profile.skills.length > 0 },
     { label: 'Target Career', done: !!profile?.targetCareer },
-    { label: 'Career Goals', done: !!profile?.goals },
+    { label: 'Goals & Vision', done: !!profile?.goals },
   ];
   const done = checks.filter(c => c.done).length;
   const pct = Math.round((done / checks.length) * 100);
@@ -327,18 +297,19 @@ export function getProfileCompletion(profile) {
  * Uses authenticated backend where available, falls back to localStorage.
  */
 export async function loadAnalyticsData(profile) {
-  // Fetch backend data in parallel — both use credentials automatically
-  const [appStats, interviewHistory] = await Promise.all([
+  const [appStats, interviewHistory, matches, roadmap] = await Promise.all([
     getApplicationStats(),
     loadInterviewHistoryAsync(),
+    loadCareerMatches(),
+    loadRoadmapAsync().catch(() => null),
   ]);
 
   return {
-    careerMatches:      getCareerMatchData(profile),
-    bestCareerScore:    getBestCareerMatchScore(profile),
-    skillReadiness:     getSkillReadinessData(profile),
-    skillGapSummary:    getSkillGapSummary(profile),
-    roadmap:            getRoadmapAnalytics(),
+    careerMatches:      matches.slice(0, 5),
+    bestCareerScore:    matches[0]?.score ?? 0,
+    skillReadiness:     getSkillReadinessData(matches),
+    skillGapSummary:    getSkillGapSummary(matches),
+    roadmap:            getRoadmapAnalytics(roadmap),
     interviewAnalytics: getInterviewAnalytics(interviewHistory),
     applications:       appStats,
     academicMarks:      getAcademicMarksData(profile),

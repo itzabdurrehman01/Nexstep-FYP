@@ -353,7 +353,7 @@ export function OnboardingTab({ profile: rawProfile = {}, onSave, onUpdateProfil
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       setSaveState('idle');
-      setNotice({ tone: 'error', text: 'Fix the highlighted name fields, then save again.' });
+      setNotice({ tone: 'error', title: 'Check your details', message: 'Fix the highlighted name fields, then save again.' });
       return;
     }
     const fieldProblem = phoneProblem(phone)
@@ -363,7 +363,7 @@ export function OnboardingTab({ profile: rawProfile = {}, onSave, onUpdateProfil
       || amountProblem(budgetAnnualPkr, 'Annual budget');
     if (fieldProblem) {
       setSaveState('idle');
-      setNotice({ tone: 'error', text: fieldProblem });
+      setNotice({ tone: 'error', title: 'Check your details', message: fieldProblem });
       return;
     }
 
@@ -526,13 +526,15 @@ export function OnboardingTab({ profile: rawProfile = {}, onSave, onUpdateProfil
                   id="ob-email"
                   type="email"
                   value={email}
-                  onChange={e => setEmail(e.target.value)}
+                  readOnly
+                  aria-describedby="ob-email-help"
                   className={`ns-input w-full pl-10 pr-4 py-2.5 rounded-2xl border text-xs sm:text-sm font-medium text-slate-900 dark:text-white outline-hidden transition-all bg-slate-50 dark:bg-slate-800 focus-visible:ring-2 focus-visible:ring-emerald-500/40 ${
                     errors.email ? 'border-red-400 focus:border-red-500' : 'border-slate-200 dark:border-slate-700 focus:border-emerald-500'
                   }`}
                   placeholder="student@example.com"
                 />
               </div>
+              <p id="ob-email-help" className="text-[11px] text-slate-500 dark:text-slate-400">Your sign-in email. Change it in Settings → Account.</p>
               {errors.email && <p className="ns-input-error text-[11px] text-red-500 dark:text-red-400 font-semibold">{errors.email}</p>}
             </div>
 

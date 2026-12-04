@@ -23,6 +23,7 @@ describe('JourneyPanel', () => {
           marks: { fscPct: 90 },
         }}
         onNavigate={() => {}}
+        careerTitles={['Doctor (MBBS)', 'Pharmacist', 'Biomedical Engineer']}
       />,
     );
 
@@ -39,7 +40,7 @@ describe('JourneyPanel', () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(body.guidance.cluster).toBe('Investigative');
-    expect(body.guidance.recommendations.length).toBeGreaterThan(0);
+    expect(body.guidance.recommendations).toEqual(['Doctor (MBBS)', 'Pharmacist', 'Biomedical Engineer']);
     expect(body.guidance.deadlines.some((d) => d.kind === 'entry-test')).toBe(true);
     expect(body.guidance.deadlines.some((d) => d.kind === 'application')).toBe(true);
 
