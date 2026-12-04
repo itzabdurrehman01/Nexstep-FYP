@@ -3,7 +3,7 @@ import { useTheme } from '../../context/ThemeContext.jsx';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   User, Mail, Briefcase, GraduationCap, Target, MapPin, Calendar,
-  Upload, Camera, X, Plus, CheckCircle2, Trash2,
+  Upload, X, Plus, CheckCircle2, Trash2,
   Sparkles, Save, Loader2, Compass, BookOpen, Languages, Settings2,
   ShieldCheck, Bell, Moon, Sun, Eye, EyeOff, KeyRound, AlertCircle,
   LogOut, UserCog, Globe, Smartphone, Users
@@ -384,7 +384,12 @@ export function SettingsSubTab({ profile = {}, onProfileSaved, onNavigate, lang 
     setPhotoBusy(true);
     try {
       const url = await setProfileImage(file);
-      if (url) setPhotoUrl(url);
+      if (url) {
+        // Save the link on the profile too, so it is the photo shown after a reload.
+        const res = await fetch('/api/profile', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, credentials: 'include', body: JSON.stringify({ avatarUrl: url }) });
+        if (!res.ok) throw new Error('Photo uploaded but could not be saved. Try again.');
+        setPhotoUrl(url);
+      }
     } finally { setPhotoBusy(false); }
   };
 

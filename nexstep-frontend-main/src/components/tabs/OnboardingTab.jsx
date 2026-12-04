@@ -9,7 +9,7 @@ import { careerSuggestionsForLevel, skillSuggestionsForLevel } from '../../confi
 import { motion, useReducedMotion } from 'motion/react';
 import {
   User, Mail, Briefcase, GraduationCap, Target, MapPin, Calendar,
-  Upload, Camera, X, Plus, CheckCircle2, Trash2,
+  Upload, X, Plus, CheckCircle2, Trash2,
   Sparkles, Save, Loader2, Compass, BookOpen, Languages, AlertCircle
 } from 'lucide-react';
 
@@ -110,21 +110,51 @@ function TagInput({ id, label, value = [], onChange, suggestions = [], placehold
   );
 }
 
-function AvatarUpload({ value, onChange }) {
+/**
+ * Profile photo: choose an image file. It is uploaded to the sign-in account (Clerk image
+ * hosting) and the returned link is saved on the profile straight away, so it survives reloads.
+ */
+function AvatarUpload({ value, onChange, name }) {
   const fileRef = useRef(null);
+  const { setProfileImage } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const initials = String(name || '').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
 
-  const handleFile = (file) => {
-    if (!file || !file.type || !file.type.startsWith('image/')) return;
-    if (file.size > 5 * 1024 * 1024) return;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const result = e.target && e.target.result;
-      if (result) onChange(String(result));
-    };
-    reader.readAsDataURL(file);
+  const savePhoto = async (url) => {
+    const res = await fetch('/api/profile', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ avatarUrl: url }),
+    });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Could not save the photo.');
+    onChange(url);
   };
 
-  const fallback = value || 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=300&auto=format&fit=crop&q=80';
+  const handleFile = async (file) => {
+    setError('');
+    if (!file) return;
+    if (!file.type || !file.type.startsWith('image/')) { setError('Choose a JPG, PNG or WebP image.'); return; }
+    if (file.size > 5 * 1024 * 1024) { setError('Image must be under 5 MB.'); return; }
+    setBusy(true);
+    try {
+      const url = await setProfileImage(file);
+      if (!url) throw new Error('Upload failed.');
+      await savePhoto(url);
+    } catch (err) {
+      setError(err?.errors?.[0]?.message || err?.message || 'Upload failed.');
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  const removePhoto = async () => {
+    setError('');
+    setBusy(true);
+    try { await savePhoto(''); } catch (err) { setError(err?.message || 'Could not remove the photo.'); } finally { setBusy(false); }
+  };
 
   return (
     <div className="space-y-2">
@@ -132,28 +162,18 @@ function AvatarUpload({ value, onChange }) {
         Profile Photo
       </div>
       <div className="flex items-center gap-4">
-        <div className="relative shrink-0 group">
-          <div className="w-24 h-24 rounded-3xl overflow-hidden border-4 border-white dark:border-slate-800 shadow-xl ring-1 ring-slate-200 dark:ring-slate-700 transition-transform group-hover:scale-[1.03]">
-            <img
-              src={fallback}
-              alt="Profile avatar preview"
-              width={96}
-              height={96}
-              className="w-full h-full object-cover"
-            />
+        <div className="relative shrink-0">
+          <div className="w-24 h-24 rounded-3xl overflow-hidden border-4 border-white dark:border-slate-800 shadow-xl ring-1 ring-slate-200 dark:ring-slate-700 bg-emerald-100 dark:bg-emerald-900/40 flex items-center justify-center">
+            {value ? (
+              <img src={value} alt="Profile photo" width={96} height={96} className="w-full h-full object-cover" />
+            ) : (
+              <span className="text-2xl font-black text-emerald-700 dark:text-emerald-300" aria-hidden="true">{initials}</span>
+            )}
           </div>
-          <button
-            type="button"
-            onClick={() => fileRef.current && fileRef.current.click()}
-            aria-label="Upload profile photo"
-            className="ns-badge absolute -bottom-1 -right-1 w-9 h-9 rounded-2xl bg-emerald-500 text-slate-950 shadow-lg ring-4 ring-white dark:ring-slate-900 flex items-center justify-center cursor-pointer hover:scale-110 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40"
-          >
-            <Camera className="w-4 h-4" aria-hidden="true" />
-          </button>
-          {value ? (
+          {value && !busy ? (
             <button
               type="button"
-              onClick={() => onChange('')}
+              onClick={removePhoto}
               aria-label="Remove profile photo"
               className="absolute -top-1 -left-1 w-7 h-7 rounded-xl bg-white dark:bg-slate-800 text-red-500 shadow-md ring-2 ring-white dark:ring-slate-800 flex items-center justify-center cursor-pointer hover:scale-110 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/40"
             >
@@ -164,18 +184,20 @@ function AvatarUpload({ value, onChange }) {
         <div className="space-y-1.5 min-w-0 flex-1">
           <div className="text-xs font-bold text-slate-800 dark:text-slate-200">Upload a photo</div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 font-medium leading-relaxed">
-            Square JPG or PNG under 5MB. Helps mentors and recruiters recognize you.
+            JPG, PNG or WebP under 5 MB. Saved straight away. Helps mentors and recruiters recognize you.
           </div>
           <div className="flex flex-wrap gap-2 pt-1">
             <button
               type="button"
+              disabled={busy}
               onClick={() => fileRef.current && fileRef.current.click()}
-              className="ns-btn ns-btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+              className="ns-btn ns-btn-ghost inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-black cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
             >
               <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-              Choose file
+              {busy ? 'Saving…' : value ? 'Change photo' : 'Choose file'}
             </button>
           </div>
+          {error && <p role="alert" className="text-[11px] font-semibold text-red-600 dark:text-red-400">{error}</p>}
         </div>
         <input
           ref={fileRef}
@@ -457,7 +479,7 @@ export function OnboardingTab({ profile: rawProfile = {}, onSave, onUpdateProfil
 
         <div className="flex flex-col sm:flex-row sm:items-start gap-5 sm:gap-7">
           <div className="shrink-0">
-            <AvatarUpload value={avatarUrl} onChange={setAvatarUrl} />
+            <AvatarUpload value={avatarUrl} onChange={setAvatarUrl} name={[firstName, lastName].filter(Boolean).join(' ')} />
           </div>
           <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
