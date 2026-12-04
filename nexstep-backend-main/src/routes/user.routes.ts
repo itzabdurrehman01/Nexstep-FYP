@@ -184,7 +184,7 @@ export async function loadProfilePayload(uid: string) {
     targetCareer:   profile.target_career,
     goals:          profile.goals,
     certifications: profile.certifications || [],
-    avatarUrl:      profile.user_avatar || profile.avatar_url,
+    avatarUrl:      profile.avatar_url || profile.user_avatar,
     bio:            profile.bio,
     skills:         skills.map((s: any) => ({ name: s.name, level: s.level, category: s.category })),
   };
@@ -316,12 +316,22 @@ router.put('/profile', async (req: Request, res: Response) => {
     if ('mentorProfile' in b && req.user!.role === 'MENTOR') {
       setCol('mentor_profile', JSON.stringify(cleanMentorProfile(b.mentorProfile)));
     }
+    // Photo: an https link (uploaded image) or '' to remove it. Kept on the account too, so
+    // mentors and other pages show the same picture.
     const avatar = b.avatarUrl ?? b.avatar_url;
+    let accountAvatar: string | null | undefined;
     if (typeof avatar === 'string' && /^https?:\/\//i.test(avatar) && avatar.length <= 500) {
       setCol('avatar_url', avatar);
+      accountAvatar = avatar;
+    } else if (avatar === '' || avatar === null) {
+      setCol('avatar_url', null);
+      accountAvatar = null;
     }
     if (sets.length) {
       await query(`UPDATE profiles SET ${sets.join(', ')}, updated_at = NOW() WHERE user_id = $1`, vals);
+    }
+    if (accountAvatar !== undefined) {
+      await query('UPDATE users SET avatar_url = $2, updated_at = NOW() WHERE id = $1', [uid, accountAvatar]);
     }
 
     if ('phone' in b) {
