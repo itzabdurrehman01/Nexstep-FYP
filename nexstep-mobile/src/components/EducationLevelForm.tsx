@@ -6,6 +6,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../utils/theme';
 import { percentProblem } from '../auth/accountRules';
+import { InstitutionField } from './InstitutionField';
 
 const NEXT: Record<string, EducationLevel | null> = {
   class8: 'class9', class9: 'class10', class10: 'class11', class11: 'class12',
@@ -23,6 +24,9 @@ interface Props {
   submitLabel?: string;
   onSaved: (level: string, extras?: { stream?: string; institution?: string }) => void;
 }
+
+/** School, college, polytechnic or university: which institution list a class uses. */
+const institutionStage = (lvl: string) => (['class8', 'class9', 'class10'].includes(lvl) ? 'school' : ['class11', 'class12'].includes(lvl) ? 'college' : lvl === 'dae' ? 'polytechnic' : 'university');
 
 export function EducationLevelForm({ initialLevel, initialStream, initialInstitution, submitLabel, onSaved }: Props) {
   const { colors: c } = useTheme();
@@ -62,6 +66,8 @@ export function EducationLevelForm({ initialLevel, initialStream, initialInstitu
 
   const pickLevel = (id: string) => {
     setLevel(id);
+    // A school name makes no sense for a college class (and so on): clear it so the new list shows.
+    if (level && institutionStage(level) !== institutionStage(id)) setInstitution('');
     if (!LEVEL_BY_ID[id]?.streams.includes(normalizeStream(stream) || stream)) setStream('');
     setError('');
   };
@@ -144,18 +150,7 @@ export function EducationLevelForm({ initialLevel, initialStream, initialInstitu
         </View>
       )}
 
-      {level ? (
-        <View style={{ gap: Spacing.sm }}>
-          <Text style={[styles.legend, { color: c.text }]}>{isUr ? 'اسکول / کالج / یونیورسٹی' : 'School / college / university'}</Text>
-          <TextInput
-            value={institution}
-            onChangeText={setInstitution}
-            placeholder={isUr ? 'ادارے کا نام' : 'e.g. Government College Lahore'}
-            placeholderTextColor={c.muted}
-            style={[styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.surface }]}
-          />
-        </View>
-      ) : null}
+      {level ? <InstitutionField level={level} value={institution} onChange={setInstitution} /> : null}
 
       {level ? (
         <View style={{ gap: Spacing.sm }}>

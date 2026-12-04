@@ -4,6 +4,7 @@
  */
 import React, { useEffect, useState, useCallback } from 'react';
 import { percentProblem, phoneProblem, yearProblem } from '../../auth/accountRules';
+import { InstitutionField } from '../../components/InstitutionField';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
   ActivityIndicator, Alert, Switch,
@@ -188,7 +189,7 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (tab: string) => vo
             <Text style={[styles.infoValue, { color: Colors.primary, marginBottom: Spacing.sm }]}>Selected: {form.preferredStream}</Text>
           ) : null}
 
-          <Input label="School / college / university" value={form.institution ?? ''} onChangeText={set('institution')} dark={dark} placeholder="e.g. Government College Lahore" />
+          <InstitutionField level={form.education?.level} value={form.institution ?? ''} onChange={set('institution')} />
           <Input label="Phone" value={form.phone ?? ''} onChangeText={set('phone')} dark={dark} placeholder="e.g. 0300 1234567" keyboardType="phone-pad" />
           <Input label="City" value={form.city ?? ''} onChangeText={set('city')} dark={dark} placeholder="e.g. Islamabad" />
           <Input label="Province" value={form.province ?? ''} onChangeText={set('province')} dark={dark} placeholder="e.g. Punjab" />
