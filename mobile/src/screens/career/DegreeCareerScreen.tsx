@@ -1,182 +1,197 @@
+/**
+ * Degree → Career — the mobile version of the website's tabs/DegreeCareerTab.jsx.
+ * Same careers (config/careersData.ts), the same "For students already in a degree" panel,
+ * the same comparison tool and the same directory cards.
+ */
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Linking } from 'react-native';
-import { apiClient } from '../../api/client';
+import { Briefcase, BookOpen, ArrowRightLeft, Grid, Search, GraduationCap, TrendingUp, DollarSign } from 'lucide-react-native';
 import { fetchProfile } from '../../api/careers';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import { Briefcase } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
-import { Card } from '../../components/Card';
+import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { SampleDataNotice } from '../../components/SelectField';
+import { CAREERS_DATA, type Career } from '../../config/careersData';
 import { CareerComparisonScreen } from './CareerComparisonScreen';
 
-const BriefcaseIcon: any = Briefcase;
+const GREEN = '#059669';
 
-const DEGREE_CAREER_MAP = [
-  { degree: 'BS Computer Science', jobs: ['Software Engineer', 'Full-Stack Developer', 'AI/ML Specialist', 'DevOps Architect'], salaryRange: 'PKR 90k - 450k/mo', growth: '+28% High Demand' },
-  { degree: 'BS Software Engineering', jobs: ['Quality Assurance Lead', 'Systems Engineer', 'Mobile App Developer', 'Solutions Architect'], salaryRange: 'PKR 85k - 400k/mo', growth: '+25% High Demand' },
-  { degree: 'MBBS / Medical', jobs: ['House Officer', 'Medical Specialist', 'Surgeon', 'Clinical Researcher'], salaryRange: 'PKR 70k - 600k/mo', growth: 'Stable / Essential' },
-  { degree: 'BBA / MBA', jobs: ['Product Manager', 'Marketing Director', 'HR Business Partner', 'Management Consultant'], salaryRange: 'PKR 65k - 350k/mo', growth: '+18% Moderate' },
-  { degree: 'BS Accounting & Finance / CA', jobs: ['Chartered Accountant', 'Financial Controller', 'Internal Auditor', 'Investment Banker'], salaryRange: 'PKR 80k - 500k/mo', growth: '+20% High Demand' },
+// Same lists as the website (and the backend's /api/degree-outcomes).
+const FREE_CERTS = [
+  { provider: 'DigiSkills.pk', title: 'Freelancing, digital marketing, graphic design', url: 'https://digiskills.pk' },
+  { provider: 'Google Career Certificates', title: 'Data Analytics, IT Support, UX, Project Management', url: 'https://grow.google/certificates/' },
+  { provider: 'Coursera', title: 'Audit a course in your field for free', url: 'https://www.coursera.org' },
+];
+const GENERAL_POSTGRAD = [
+  { degree: 'MS / MPhil', test: 'GAT General (often 50%) or university test', note: 'Same field as your bachelor degree; HEC indigenous scholarships available', career: 'Any degree' },
+  { degree: 'MBA', test: 'University test or GAT', note: 'Management pivot after any degree, usually with work experience', career: 'Any degree' },
+  { degree: 'LLM', test: 'University test / GAT', note: 'For LLB graduates moving into specialised law or academia', career: 'Law graduates' },
 ];
 
-type Outcomes = {
-  data: { id: string; title: string; category?: string; streamRequired?: string; jobTitles: string[]; demandLevel?: string; avgSalaryPkr?: string;
-    hiringSectors?: string[]; salaryBands?: { entryPkrMonth: number; midPkrMonth: number; seniorPkrMonth: number };
-    postgraduatePaths?: { degree: string; test: string; note: string }[] }[];
-  postgraduateOptions: { degree: string; test: string; note: string }[];
-  certifications: { provider: string; title: string; url: string }[];
-};
+function formatSalaryBand(c: Career) {
+  const b = c.salaryBands;
+  if (!b?.entryPkrMonth) return c.avgSalaryPkr || 'See career card';
+  const f = (n: number) => `PKR ${Number(n).toLocaleString('en-PK')}`;
+  return `${f(b.entryPkrMonth)} → ${f(b.midPkrMonth)} → ${f(b.seniorPkrMonth)} / month`;
+}
 
-const pkr = (n: number) => `PKR ${Number(n).toLocaleString('en-PK')}`;
-
-/** University Student module — same content as the website's "For students already in a degree" panel. */
 function UniversityStudentPanel() {
-  const { dark, colors: c } = useTheme();
-  const [outcomes, setOutcomes] = useState<Outcomes | null>(null);
-  const [degree, setDegree] = useState('');
-
+  const { colors: c } = useTheme();
+  const [degree, setDegree] = useState('your degree');
   useEffect(() => {
-    apiClient.get('/api/degree-outcomes').then(({ data }) => setOutcomes(data)).catch(() => setOutcomes(null));
-    fetchProfile().then((p) => setDegree(p?.education?.stream || p?.preferredStream || '')).catch(() => {});
+    fetchProfile().then((p: any) => {
+      const d = p?.education?.stream || p?.preferredStream || p?.education?.levelLabel;
+      if (d) setDegree(d);
+    }).catch(() => {});
   }, []);
 
-  if (!outcomes?.data?.length) return null;
-  // Match careers to the student's degree by keyword, as the website does.
-  const words = degree.toLowerCase().split(/s+/).filter((w) => w.length > 3);
-  const matches = outcomes.data.filter((career) => words.some((w) => `${career.title} ${career.streamRequired} ${career.category}`.toLowerCase().includes(w))).slice(0, 2);
-  const shown = matches.length ? matches : outcomes.data.slice(0, 2);
-  const postgrad = [...shown.flatMap((career) => (career.postgraduatePaths || []).map((p) => ({ ...p, career: career.title }))).slice(0, 4),
-    ...outcomes.postgraduateOptions.map((p) => ({ ...p, career: 'Any degree' }))];
+  const words = String(degree).toLowerCase().split(/\s+/).filter((w) => w.length > 3);
+  const matches = CAREERS_DATA.filter((x) => words.some((w) => `${x.title} ${x.streamRequired} ${x.category || ''}`.toLowerCase().includes(w))).slice(0, 2);
+  const shown = matches.length ? matches : CAREERS_DATA.slice(0, 2);
+  const postgrad = [
+    ...shown.flatMap((x) => (x.postgraduatePaths || []).map((p) => ({ ...p, career: x.title }))).slice(0, 4),
+    ...GENERAL_POSTGRAD,
+  ];
+  const small = { color: c.muted, fontSize: FontSize.xs, lineHeight: 18 };
 
   return (
-    <Card dark={dark} elevated style={styles.card}>
-      <Text style={[styles.degreeTitle, { color: c.text }]}>For students already in a degree</Text>
-      <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Mapped from {degree || 'your degree'}. Job titles, salary bands, hiring sectors and postgraduate routes.</Text>
-      {shown.map((career) => (
-        <View key={career.id} style={{ gap: 2, marginTop: Spacing.sm }}>
-          <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>{career.title}</Text>
-          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Jobs: {career.jobTitles.slice(0, 4).join(', ')}</Text>
-          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Salary band: {career.salaryBands ? `${pkr(career.salaryBands.entryPkrMonth)} → ${pkr(career.salaryBands.midPkrMonth)} → ${pkr(career.salaryBands.seniorPkrMonth)} / month` : career.avgSalaryPkr}</Text>
-          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Hiring sectors: {(career.hiringSectors || [career.category]).join(' · ')}</Text>
-          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Demand: {career.demandLevel || 'See directory'}</Text>
+    <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+      <Text style={[styles.h2, { color: c.text }]}>For students already in a degree</Text>
+      <Text style={small}>Mapped from {degree}. Job titles, salary bands, hiring sectors, and postgraduate routes use the stored sample set.</Text>
+      {shown.map((x) => (
+        <View key={x.id} style={[styles.box, { backgroundColor: c.surface2 }]}>
+          <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>{x.title}</Text>
+          <Text style={small}>Jobs: {x.jobTitles.slice(0, 4).join(', ')}</Text>
+          <Text style={small}>Salary band: {formatSalaryBand(x)}</Text>
+          <Text style={small}>Hiring sectors: {(x.hiringSectors || [x.category]).join(' · ')}</Text>
+          <Text style={small}>Demand: {x.demandLevel || 'See directory'}</Text>
         </View>
       ))}
-      <Text style={[styles.label, { color: c.text, marginTop: Spacing.sm }]}>Free certificates</Text>
-      {outcomes.certifications.map((cert) => (
-        <TouchableOpacity key={cert.provider} onPress={() => Linking.openURL(cert.url)}>
-          <Text style={{ fontSize: FontSize.xs, color: c.muted }}><Text style={{ color: Colors.primary, fontWeight: FontWeight.bold }}>{cert.provider}</Text> — {cert.title}</Text>
+      <Text style={[styles.h3, { color: c.text }]}>Free certificates</Text>
+      {FREE_CERTS.map((cert) => (
+        <TouchableOpacity key={cert.provider} onPress={() => { void Linking.openURL(cert.url); }} accessibilityRole="link">
+          <Text style={small}><Text style={{ color: GREEN, fontWeight: FontWeight.bold }}>{cert.provider}</Text> — {cert.title}</Text>
         </TouchableOpacity>
       ))}
-      <Text style={[styles.label, { color: c.text, marginTop: Spacing.sm }]}>Postgraduate pathways</Text>
+      <Text style={[styles.h3, { color: c.text }]}>Postgraduate pathways</Text>
       {postgrad.map((p) => (
-        <View key={`${p.career}-${p.degree}`} style={{ backgroundColor: c.surface2, borderRadius: Radius.md, padding: Spacing.sm, gap: 2 }}>
+        <View key={`${p.career}-${p.degree}`} style={[styles.box, { backgroundColor: c.surface2 }]}>
           <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>{p.degree}</Text>
-          <Text style={{ color: Colors.primary, fontSize: FontSize.xs }}>{p.career}</Text>
-          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{p.note}</Text>
-          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Test: {p.test}</Text>
+          <Text style={{ color: GREEN, fontSize: FontSize.xs }}>{p.career}</Text>
+          <Text style={small}>{p.note || (p as any).who}</Text>
+          <Text style={small}>Test: {p.test}</Text>
         </View>
       ))}
-    </Card>
+    </View>
   );
 }
 
+const demandColor = (d?: string) => (d === 'Very High' || d === 'High' ? ['#047857', 'rgba(16,185,129,0.12)'] : d === 'Medium' ? ['#b45309', 'rgba(245,158,11,0.14)'] : ['#64748b', 'rgba(100,116,139,0.12)']);
+
 export function DegreeCareerScreen() {
-  const { dark, colors: c } = useTheme();
+  const { colors: c } = useTheme();
   const { language } = useLanguage();
-  const isUr = language === 'ur';
+  const ur = language === 'ur';
   const [viewMode, setViewMode] = useState<'compare' | 'directory'>('compare');
   const [search, setSearch] = useState('');
 
-  const filtered = DEGREE_CAREER_MAP.filter((item) => {
-    if (!search) return true;
-    const q = search.toLowerCase();
-    return item.degree.toLowerCase().includes(q) || item.jobs.some((job) => job.toLowerCase().includes(q));
-  });
+  const q = search.toLowerCase();
+  const filtered = CAREERS_DATA.filter((x) => !search || x.title.toLowerCase().includes(q) || x.titleUr.includes(search)
+    || x.streamRequired.toLowerCase().includes(q) || x.jobTitles.some((j) => j.toLowerCase().includes(q)));
+  const paths = CAREERS_DATA.reduce((n, x) => n + (x.jobTitles?.length || 0), 0);
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: c.bg }]} contentContainerStyle={styles.content}>
-      <Animated.View entering={FadeInDown.duration(350)} style={styles.header}>
-        <Text style={styles.eyebrow}>{isUr ? 'ڈگری سے کیریئر' : 'DEGREE TO CAREER'}</Text>
-        <Text style={[styles.title, { color: c.text }]}>{isUr ? 'ڈگری سے کیریئر' : 'Degree to Career'}</Text>
-        <Text style={[styles.subtitle, { color: c.muted }]}>
-          {isUr ? 'اپنی ڈگری سے جڑے کیریئر کے راستے دریافت کریں۔' : 'See which careers each degree leads to, with typical job titles and growth outlook.'}
-        </Text>
-        <View style={[styles.toggle, { backgroundColor: c.surface2, borderColor: c.border }]}>
-          <TouchableOpacity onPress={() => setViewMode('compare')} style={[styles.toggleBtn, viewMode === 'compare' && { backgroundColor: c.surface }]}>
-            <Text style={[styles.toggleText, { color: viewMode === 'compare' ? Colors.primary : c.muted }]}>{isUr ? 'موازنہ' : 'Career Comparison'}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setViewMode('directory')} style={[styles.toggleBtn, viewMode === 'directory' && { backgroundColor: c.surface }]}>
-            <Text style={[styles.toggleText, { color: viewMode === 'directory' ? Colors.primary : c.muted }]}>{isUr ? 'ڈائریکٹری' : 'All Careers Directory'}</Text>
-          </TouchableOpacity>
-        </View>
-      </Animated.View>
-
+    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <SampleDataNotice ur={ur} />
       <UniversityStudentPanel />
+
+      <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+        <View style={{ flexDirection: 'row', gap: Spacing.md, alignItems: 'flex-start' }}>
+          <View style={styles.heroIcon}><Briefcase size={26} color="#fff" strokeWidth={2.25} /></View>
+          <View style={{ flex: 1, gap: 6 }}>
+            <View style={styles.pill}><BookOpen size={12} color={GREEN} /><Text style={{ color: GREEN, fontSize: 11, fontWeight: FontWeight.bold }}>{CAREERS_DATA.length} Degrees • {paths}+ Career Paths</Text></View>
+            <Text style={{ color: c.text, fontSize: FontSize.xl, fontWeight: FontWeight.extrabold }}>{ur ? 'ڈگری سے کیریئر' : 'Degree to Career'}</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>{ur ? 'اپنی ڈگری سے جڑے کیریئر کے راستے دریافت کریں۔' : 'See which careers each degree leads to, with typical job titles and growth outlook.'}</Text>
+          </View>
+        </View>
+        <View style={[styles.tabs, { backgroundColor: c.surface2 }]} accessibilityRole="tablist">
+          {([['compare', 'Career Comparison Tool', ArrowRightLeft], ['directory', 'All Careers Directory', Grid]] as const).map(([id, label, Icon]) => {
+            const on = viewMode === id;
+            return (
+              <TouchableOpacity key={id} onPress={() => setViewMode(id)} accessibilityRole="tab" accessibilityState={{ selected: on }} style={[styles.tabBtn, on && { backgroundColor: c.surface }]}>
+                <Icon size={14} color={on ? GREEN : c.muted} />
+                <Text style={{ color: on ? GREEN : c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.bold, flexShrink: 1 }}>{label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        {viewMode === 'directory' && (
+          <View style={[styles.search, { backgroundColor: c.surface2, borderColor: c.border }]}>
+            <Search size={16} color={c.muted} />
+            <TextInput value={search} onChangeText={setSearch} placeholder="Search by degree name, job title, or stream..." placeholderTextColor={c.muted}
+              accessibilityLabel="Search careers by degree, job title, or required stream" style={{ flex: 1, color: c.text, fontSize: FontSize.sm, paddingVertical: 10 }} />
+          </View>
+        )}
+      </View>
 
       {viewMode === 'compare' ? (
         <CareerComparisonScreen embedded />
+      ) : filtered.length === 0 ? (
+        <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, alignItems: 'center' }]}>
+          <GraduationCap size={32} color={c.muted} strokeWidth={1.8} />
+          <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>No matching degrees or careers</Text>
+          <Text style={{ color: c.muted, fontSize: FontSize.sm, textAlign: 'center' }}>Try searching a broader keyword like &quot;engineering&quot;, &quot;medical&quot;, &quot;commerce&quot;, or clear the search box.</Text>
+          <TouchableOpacity onPress={() => setSearch('')} style={styles.cta}><Text style={{ color: '#fff', fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>Clear Search</Text></TouchableOpacity>
+        </View>
       ) : (
-        <>
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder={isUr ? 'ڈگری یا نوکری تلاش کریں…' : 'Search by degree name or job title...'}
-            placeholderTextColor={c.muted}
-            style={[styles.search, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]}
-          />
-          {filtered.map((item, index) => (
-            <Card key={index} dark={dark} elevated style={styles.card}>
-              <View style={styles.cardTop}>
-                <View style={[styles.iconBox, { backgroundColor: Colors.primary + '20' }]}>
-                  <BriefcaseIcon size={22} color={Colors.primary} />
+        filtered.map((x) => {
+          const [fg, bg] = demandColor(x.demandLevel);
+          return (
+            <View key={x.id} style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+              <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <Text style={{ color: c.text, fontSize: FontSize.base, fontWeight: FontWeight.bold }}>{ur ? x.titleUr : x.title}</Text>
+                  <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><GraduationCap size={13} color={c.muted} /><Text style={{ color: c.muted, fontSize: FontSize.xs, flex: 1 }}>{x.streamRequired}</Text></View>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.degreeTitle, { color: c.text }]}>{item.degree}</Text>
-                  <Text style={styles.growthBadge}>{item.growth}</Text>
+                <View style={[styles.badge, { backgroundColor: bg }]}><TrendingUp size={12} color={fg} /><Text style={{ color: fg, fontSize: 11, fontWeight: FontWeight.bold }}>{x.demandLevel} Demand</Text></View>
+              </View>
+              <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>{x.description}</Text>
+              <View style={[styles.box, { backgroundColor: c.surface2 }]}>
+                <Text style={styles.label}>Job Roles in Industry</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {x.jobTitles.slice(0, 4).map((j) => <View key={j} style={[styles.chip, { backgroundColor: c.surface, borderColor: c.border }]}><Text style={{ color: c.text, fontSize: 11 }}>{j}</Text></View>)}
+                  {x.jobTitles.length > 4 && <View style={[styles.chip, { backgroundColor: c.surface, borderColor: c.border }]}><Text style={{ color: c.muted, fontSize: 11 }}>+{x.jobTitles.length - 4}</Text></View>}
                 </View>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><DollarSign size={12} color={c.muted} /><Text style={styles.label}>Salary band:</Text></View>
+                <Text style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{formatSalaryBand(x)}</Text>
+                <Text style={styles.label}>Hiring sectors</Text>
+                <Text style={{ color: c.text, fontSize: FontSize.xs }}>{(x.hiringSectors || []).join(', ') || x.category || 'See career page'}</Text>
+                <Text style={styles.label}>Postgraduate</Text>
+                <Text style={{ color: c.text, fontSize: FontSize.xs }}>{(x.postgraduatePaths || []).map((p) => p.degree).join(' · ') || 'GAT / university MS routes'}</Text>
+                <Text style={styles.label}>Top Universities</Text>
+                <Text style={{ color: c.text, fontSize: FontSize.xs }}>{(x.topUniversities || []).join(', ') || 'See Universities tab'}</Text>
               </View>
-              <Text style={[styles.label, { color: c.muted }]}>{isUr ? 'کیریئر کے کردار:' : 'Target Career Roles:'}</Text>
-              <View style={styles.chipRow}>
-                {item.jobs.map((job) => (
-                  <View key={job} style={[styles.chip, { backgroundColor: c.surface2 }]}>
-                    <Text style={[styles.chipText, { color: c.text }]}>{job}</Text>
-                  </View>
-                ))}
-              </View>
-              <View style={styles.salaryRow}>
-                <Text style={[styles.salaryLabel, { color: c.muted }]}>{isUr ? 'تنخواہ کی حد:' : 'Starting to Mid Salary Range:'}</Text>
-                <Text style={[styles.salaryVal, { color: Colors.primary }]}>{item.salaryRange}</Text>
-              </View>
-            </Card>
-          ))}
-        </>
+            </View>
+          );
+        })
       )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: Spacing['2xl'], paddingBottom: 60, gap: Spacing.lg },
-  header: { gap: Spacing.xs },
-  eyebrow: { color: Colors.primary, fontSize: FontSize.xs, letterSpacing: 1.2, fontWeight: FontWeight.extrabold },
-  title: { fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
-  subtitle: { fontSize: FontSize.sm, lineHeight: 20 },
-  toggle: { flexDirection: 'row', borderRadius: Radius.lg, borderWidth: 1, padding: 4, marginTop: Spacing.sm },
-  toggleBtn: { flex: 1, height: 36, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
-  toggleText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
-  search: { borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md, height: 44, fontSize: FontSize.sm },
-  card: { padding: Spacing.xl, borderRadius: Radius['2xl'], gap: Spacing.sm },
-  cardTop: { flexDirection: 'row', gap: Spacing.md, alignItems: 'center' },
-  iconBox: { width: 44, height: 44, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
-  degreeTitle: { fontSize: FontSize.base, fontWeight: FontWeight.bold },
-  growthBadge: { color: Colors.primary, fontSize: FontSize.xs, fontWeight: FontWeight.extrabold },
-  label: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
-  chip: { paddingHorizontal: Spacing.sm, paddingVertical: 4, borderRadius: Radius.md },
-  chipText: { fontSize: FontSize.xs },
-  salaryRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: Spacing.xs, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.06)' },
-  salaryLabel: { fontSize: FontSize.xs },
-  salaryVal: { fontSize: FontSize.sm, fontWeight: FontWeight.extrabold },
+  content: { padding: Spacing.lg, paddingBottom: 60, gap: Spacing.lg },
+  card: { borderRadius: Radius['2xl'], borderWidth: 1, padding: Spacing.lg, gap: Spacing.md },
+  h2: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold },
+  h3: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
+  heroIcon: { width: 52, height: 52, borderRadius: Radius['2xl'], backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(16,185,129,0.1)' },
+  tabs: { flexDirection: 'row', padding: 4, borderRadius: Radius.xl, gap: 4 },
+  tabBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingVertical: 8, paddingHorizontal: 6, borderRadius: Radius.lg },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999 },
+  box: { borderRadius: Radius.xl, padding: Spacing.md, gap: 6 },
+  label: { color: '#64748b', fontSize: 11, fontWeight: FontWeight.extrabold, textTransform: 'uppercase' },
+  chip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 1 },
+  cta: { backgroundColor: GREEN, paddingHorizontal: 14, paddingVertical: 8, borderRadius: Radius.lg },
 });

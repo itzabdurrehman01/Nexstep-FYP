@@ -90,7 +90,7 @@ function AudioRow({ source, c }: { source: any; c: any }) {
   );
 }
 
-function ServerAudio({ src, c }: { src: string; c: any }) {
+export function ServerAudio({ src, c }: { src: string; c: any }) {
   const [headers, setHeaders] = useState<Record<string, string> | null>(null);
   const [loading, setLoading] = useState(false);
   if (headers) return <AudioRow source={{ uri: `${API_BASE_URL}${src}`, headers }} c={c} />;

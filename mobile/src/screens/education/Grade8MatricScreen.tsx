@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import { BookOpen, Award, TrendingUp, AlertTriangle, ArrowRight, CheckCircle2 } from 'lucide-react-native';
+import { AlertTriangle, ArrowRight, Wrench } from 'lucide-react-native';
+import { SelectField } from '../../components/SelectField';
 import { useTheme } from '../../context/ThemeContext';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { Card } from '../../components/Card';
@@ -9,10 +9,7 @@ import { Button } from '../../components/Button';
 import { apiClient } from '../../api/client';
 import { fetchProfile } from '../../api/careers';
 
-const ArrowRightIcon: any = ArrowRight;
-const AwardIcon: any = Award;
-const TrendingUpIcon: any = TrendingUp;
-const AlertTriangleIcon: any = AlertTriangle;
+const GREEN = '#059669';
 
 interface Props {
   onNavigate?: (route: string) => void;
@@ -20,18 +17,36 @@ interface Props {
 
 /** Same boards as the website; thresholds come from the server. */
 const BOARDS = [
-  { id: 'FBISE', label: 'FBISE Islamabad' }, { id: 'BISE Lahore', label: 'BISE Lahore' }, { id: 'BISE Gujranwala', label: 'BISE Gujranwala' },
-  { id: 'BISE Rawalpindi', label: 'BISE Rawalpindi' }, { id: 'BISE Faisalabad', label: 'BISE Faisalabad' }, { id: 'BISE Multan', label: 'BISE Multan' },
-  { id: 'BISE Sahiwal', label: 'BISE Sahiwal' }, { id: 'BSEK Karachi', label: 'BSEK Karachi (Sindh)' }, { id: 'BISE Peshawar', label: 'BISE Peshawar (KPK)' },
-  { id: 'BISE Quetta', label: 'BISE Quetta (Balochistan)' },
+  { id: 'FBISE', label: 'FBISE Islamabad (1100 Marks)' }, { id: 'BISE Lahore', label: 'BISE Lahore (1100 Marks)' },
+  { id: 'BISE Gujranwala', label: 'BISE Gujranwala (1100 Marks)' }, { id: 'BISE Rawalpindi', label: 'BISE Rawalpindi (1100 Marks)' },
+  { id: 'BISE Faisalabad', label: 'BISE Faisalabad (1100 Marks)' }, { id: 'BISE Multan', label: 'BISE Multan (1100 Marks)' },
+  { id: 'BISE Sahiwal', label: 'BISE Sahiwal (1100 Marks)' }, { id: 'BSEK Karachi', label: 'BSEK Karachi (Sindh 850 Marks Normalizer)' },
+  { id: 'BISE Peshawar', label: 'BISE Peshawar (KPK 1100 Marks)' }, { id: 'BISE Quetta', label: 'BISE Quetta (Balochistan 1100 Marks)' },
 ];
+/** The same three group cards as the website's Grade 8 tab. */
+const GROUPS = [
+  { id: 'science_bio', tag: 'Bio', title: 'Science (Biology Group)', desc: 'Mandatory for students aiming for MBBS, BDS, Nursing, Biotechnology, and Pharmacy.', subjects: 'Physics, Chemistry, Biology, Math', target: 'FSc Pre-Medical' },
+  { id: 'science_cs', tag: 'CS', title: 'Science (Computer Group)', desc: 'Ideal for future Software Engineers, AI Specialists, Electrical/Mechanical Engineers, and Data Scientists.', subjects: 'Physics, Chemistry, Computer Science, Math', target: 'ICS / Pre-Engineering' },
+  { id: 'arts', tag: 'FA', title: 'Commerce / Humanities', desc: 'Best for Law (LLB), Business, Graphic Design, Media Studies, Chartered Accountancy, and Public Administration.', subjects: 'General Math, Civics, Economics, Computer Arts', target: 'ICOM / FA / TEVTA Trade' },
+];
+/** Same as the website: pick the group card from the saved stream. */
+function groupFromStream(stream: string) {
+  const s = String(stream || '').toLowerCase();
+  if (s.includes('bio') || s.includes('medical')) return 'science_bio';
+  if (s.includes('computer') || s.includes('ics') || s.includes('engineer')) return 'science_cs';
+  if (['art', 'human', 'icom', 'commerce', 'fa', 'technical'].some((w) => s.includes(w))) return 'arts';
+  return '';
+}
+const BOARD_BY_PROVINCE: Record<string, string> = { Punjab: 'BISE Lahore', Sindh: 'BSEK Karachi', KPK: 'BISE Peshawar', 'Khyber Pakhtunkhwa': 'BISE Peshawar', Balochistan: 'BISE Quetta', Islamabad: 'FBISE', 'AJK/GB': 'FBISE' };
 const MATRIC_SUBJECTS: [string, string][] = [
-  ['mathematics', 'Maths'], ['physics', 'Physics'], ['chemistry', 'Chemistry'], ['biology', 'Biology'], ['computer', 'Computer'], ['english', 'English'],
+  ['mathematics', 'Mathematics Marks %'], ['biology', 'Science / Bio Marks %'], ['english', 'English Marks %'],
+  ['physics', 'Physics %'], ['chemistry', 'Chemistry %'], ['computer', 'Computer %'], ['urdu', 'Urdu %'],
 ];
 
 export function Grade8MatricScreen({ onNavigate }: Props) {
   const { dark, colors: c } = useTheme();
-  const [activeSubTab, setActiveSubTab] = useState<'grade8' | 'matric'>('grade8');
+  const [activeSubTab, setActiveSubTab] = useState<'grade8' | 'matric'>('matric')
+  const [selectedGroup, setSelectedGroup] = useState('science_cs');;
 
   // Grade 8 evaluator state
   const [g8Math, setG8Math] = useState('75');
@@ -54,6 +69,10 @@ export function Grade8MatricScreen({ onNavigate }: Props) {
     fetchProfile().then((p) => {
       setRiasec(String(p?.topRiasecCluster || '').match(/[RIASEC]/i)?.[0] || '');
       if (p?.marks?.matricPct) setTotalPct(String(p.marks.matricPct));
+      const g = groupFromStream(p?.education?.stream || p?.preferredStream || '');
+      if (g) setSelectedGroup(g);
+      const board = BOARD_BY_PROVINCE[String(p?.province || '')];
+      if (board) setBiseBoard(board);
     }).catch(() => {});
   }, []);
 
@@ -102,164 +121,172 @@ export function Grade8MatricScreen({ onNavigate }: Props) {
     }
   };
 
+  const input = [styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }];
+  const field = (label: string, value: string, set: (v: string) => void) => (
+    <View key={label} style={{ width: '48%' }}>
+      <Text style={[styles.label, { color: c.muted }]}>{label}</Text>
+      <TextInput value={value} onChangeText={set} keyboardType="numeric" style={input} />
+    </View>
+  );
+
   return (
-    <ScrollView style={[styles.container, { backgroundColor: c.bg }]} contentContainerStyle={styles.content}>
-      <Animated.View entering={FadeInDown.duration(350)} style={styles.header}>
-        <Text style={styles.eyebrow}>ACADEMIC PATHWAY CALCULATOR</Text>
-        <Text style={[styles.title, { color: c.text }]}>Grade 8 & Matric Guidance</Text>
-        <Text style={[styles.subtitle, { color: c.muted }]}>
-          Evaluate Grade 8 performance for stream selection or calculate BISE Matric aggregate cutoffs.
-        </Text>
-      </Animated.View>
-
+    <ScrollView style={[styles.container, { backgroundColor: c.bg }]} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={[styles.tabSelector, { backgroundColor: c.surface2, borderColor: c.border }]}>
-        <TouchableOpacity
-          onPress={() => setActiveSubTab('grade8')}
-          style={[styles.tabBtn, activeSubTab === 'grade8' && { backgroundColor: Colors.primary }]}
-        >
-          <Text style={[styles.tabBtnText, { color: activeSubTab === 'grade8' ? '#06110d' : c.muted }]}>Grade 8 Evaluator</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          onPress={() => setActiveSubTab('matric')}
-          style={[styles.tabBtn, activeSubTab === 'matric' && { backgroundColor: Colors.primary }]}
-        >
-          <Text style={[styles.tabBtnText, { color: activeSubTab === 'matric' ? '#06110d' : c.muted }]}>Matric BISE Analyzer</Text>
-        </TouchableOpacity>
+        {([['grade8', 'Grade 8 Group Chooser'], ['matric', 'Matric BISE Marks Analyzer']] as const).map(([id, label]) => (
+          <TouchableOpacity key={id} onPress={() => setActiveSubTab(id)} style={[styles.tabBtn, activeSubTab === id && { backgroundColor: GREEN }]}>
+            <Text style={[styles.tabBtnText, { color: activeSubTab === id ? '#fff' : c.muted }]}>{label}</Text>
+          </TouchableOpacity>
+        ))}
       </View>
 
       {activeSubTab === 'grade8' ? (
         <View style={{ gap: Spacing.md }}>
           <Card dark={dark} elevated style={styles.card}>
-            <Text style={[styles.cardTitle, { color: c.text }]}>Enter Grade 8 Report Card Marks (%)</Text>
-
-            <View style={styles.grid2}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.label, { color: c.text }]}>Math %</Text>
-                <TextInput value={g8Math} onChangeText={setG8Math} keyboardType="numeric" style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.label, { color: c.text }]}>Science %</Text>
-                <TextInput value={g8Science} onChangeText={setG8Science} keyboardType="numeric" style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]} />
-              </View>
+            <Text style={[styles.title, { color: c.text }]}>Grade 8 Subject Marks Evaluator</Text>
+            <Text style={[styles.subtitle, { color: c.muted }]}>
+              Enter your current Grade 8 school report card marks to evaluate whether Science (Bio), Science (Computer), Commerce, or Arts group is best suited for your Matric enrollment.
+              {riasec ? ' Your saved quiz cluster is included in the recommendation.' : ' Take the interest quiz first so the group also follows your Holland result.'}
+            </Text>
+            <View style={styles.chips}>
+              {field('Mathematics %', g8Math, setG8Math)}
+              {field('General Science %', g8Science, setG8Science)}
+              {field('English %', g8English, setG8English)}
+              {field('Computer / Arts %', g8Computer, setG8Computer)}
             </View>
-
-            <View style={styles.grid2}>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.label, { color: c.text }]}>English %</Text>
-                <TextInput value={g8English} onChangeText={setG8English} keyboardType="numeric" style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.label, { color: c.text }]}>Computer %</Text>
-                <TextInput value={g8Computer} onChangeText={setG8Computer} keyboardType="numeric" style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]} />
-              </View>
-            </View>
-
-            <Button label={g8Loading ? "Evaluating..." : "Evaluate Grade 8 Streams"} onPress={handleEvaluateGrade8} disabled={g8Loading} style={{ marginTop: Spacing.sm }} />
+            <Button label={g8Loading ? 'Evaluating Grade 8 Marks...' : 'Evaluate Grade 8 Stream Fit'} onPress={handleEvaluateGrade8} disabled={g8Loading} style={{ marginTop: Spacing.sm }} />
             {!!error && <Text style={{ color: Colors.danger, fontSize: FontSize.xs }}>{error}</Text>}
           </Card>
 
           {g8Result && (
             <Card dark={dark} elevated style={styles.card}>
-              <View style={styles.resHeader}>
-                <AwardIcon color={Colors.primary} size={24} />
-                <Text style={[styles.resTitle, { color: c.text }]}>Recommended Matric Groups</Text>
+              <View style={[styles.resHeader, { justifyContent: 'space-between' }]}>
+                <Text style={[styles.resTitle, { color: c.text, flex: 1 }]}>Grade 8 Stream Fit Analysis</Text>
+                <View style={styles.pill}><Text style={{ color: GREEN, fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>Avg: {g8Result.averageScore}%</Text></View>
               </View>
-              <Text style={[styles.avgText, { color: Colors.primary }]}>Overall Average: {g8Result.averageScore}%</Text>
-
-              {g8Result.subjects?.map((sub: any) => (
-                <Text key={sub.key} style={[styles.recReason, { color: c.muted }]}>
-                  <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>{sub.subject} {sub.marks}% · {sub.strength}</Text> — {sub.meaning}
-                </Text>
+              {(g8Result.subjects || []).map((sub: any) => (
+                <View key={sub.subject} style={[styles.recItem, { backgroundColor: c.surface2, borderColor: c.border }]}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 6 }}>
+                    <Text style={[styles.recGroup, { color: c.text, flex: 1 }]}>{sub.subject} · {sub.marks}%</Text>
+                    <Text style={[styles.recFit, { color: GREEN }]}>{sub.strength}</Text>
+                  </View>
+                  <Text style={[styles.recReason, { color: c.muted }]}>{sub.meaning}</Text>
+                  <Text style={[styles.recReason, { color: c.text }]}>Leads toward: {sub.careers}</Text>
+                </View>
               ))}
-
-              {g8Result.recommendations?.map((rec: any, idx: number) => (
+              {(g8Result.recommendations || []).map((rec: any, idx: number) => (
                 <View key={idx} style={[styles.recItem, { backgroundColor: c.surface2, borderColor: c.border }]}>
-                  <Text style={[styles.recGroup, { color: c.text }]}>{rec.group}</Text>
-                  <Text style={[styles.recFit, { color: Colors.primary }]}>{rec.fitLevel}</Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 6 }}>
+                    <Text style={[styles.recGroup, { color: c.text, flex: 1 }]}>{rec.group}</Text>
+                    <Text style={[styles.recFit, { color: GREEN }]}>{rec.fitLevel}</Text>
+                  </View>
                   <Text style={[styles.recReason, { color: c.muted }]}>{rec.reasons}</Text>
                 </View>
               ))}
+              {(g8Result.futureCareers || []).length > 0 && (
+                <View style={{ gap: 4 }}>
+                  <Text style={[styles.subHeading, { color: c.text }]}>Future career pathways from your marks</Text>
+                  {g8Result.futureCareers.slice(0, 8).map((item: any, i: number) => (
+                    <Text key={`${item.career}-${i}`} style={[styles.recReason, { color: c.text }]}><Text style={{ fontWeight: FontWeight.bold }}>{item.career}</Text><Text style={{ color: c.muted }}> · {item.group}</Text></Text>
+                  ))}
+                </View>
+              )}
             </Card>
           )}
+
+          {GROUPS.map((g) => {
+            const on = selectedGroup === g.id;
+            return (
+              <TouchableOpacity key={g.id} onPress={() => setSelectedGroup(g.id)} activeOpacity={0.85}
+                style={[styles.groupCard, { backgroundColor: on ? 'rgba(16,185,129,0.08)' : c.surface, borderColor: on ? GREEN : c.border }]}>
+                <View style={[styles.groupTag, { backgroundColor: on ? GREEN : c.surface2 }]}><Text style={{ color: on ? '#fff' : c.text, fontWeight: FontWeight.extrabold, fontSize: FontSize.xs }}>{g.tag}</Text></View>
+                <Text style={[styles.recGroup, { color: c.text, fontSize: FontSize.base }]}>{g.title}</Text>
+                <Text style={[styles.recReason, { color: c.muted }]}>{g.desc}</Text>
+                <Text style={[styles.recReason, { color: c.text }]}><Text style={{ fontWeight: FontWeight.bold }}>Key Subjects:</Text> {g.subjects}</Text>
+                <Text style={[styles.recReason, { color: c.text }]}><Text style={{ fontWeight: FontWeight.bold }}>Post-Matric Target:</Text> {g.target}</Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
       ) : (
         <View style={{ gap: Spacing.md }}>
           <Card dark={dark} elevated style={styles.card}>
-            <Text style={[styles.cardTitle, { color: c.text }]}>Enter Matric BISE Result Marks (%)</Text>
-
-            <Text style={[styles.label, { color: c.text }]}>Total Percentage % (or expected)</Text>
-            <TextInput value={totalPct} onChangeText={setTotalPct} keyboardType="numeric" placeholder="e.g. 78" placeholderTextColor={c.muted} style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]} />
-
-            <Text style={[styles.label, { color: c.text }]}>Board</Text>
+            <Text style={[styles.title, { color: c.text }]}>Enter Subject-wise Marks in Matric (9th/10th)</Text>
+            <Text style={[styles.subtitle, { color: c.muted }]}>Enter your BISE Matric (9th &amp; 10th) marks to calculate aggregate merit thresholds for FSc streams, DAE, or TEVTA vocational trade options.</Text>
+            <SelectField label="Select BISE Board" value={biseBoard} onChange={setBiseBoard} options={BOARDS.map((b) => ({ value: b.id, label: b.label }))} />
             <View style={styles.chips}>
-              {BOARDS.map((b) => (
-                <TouchableOpacity key={b.id} onPress={() => setBiseBoard(b.id)} style={[styles.chip, { backgroundColor: biseBoard === b.id ? Colors.primary : c.surface2 }]}>
-                  <Text style={{ color: biseBoard === b.id ? '#06110d' : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{b.label}</Text>
-                </TouchableOpacity>
-              ))}
+              {field('Total Matric Percentage %', totalPct, setTotalPct)}
+              {MATRIC_SUBJECTS.map(([key, label]) => field(label, subjectMarks[key] || '', (v) => setSubjectMarks((m) => ({ ...m, [key]: v }))))}
             </View>
-
-            <Text style={[styles.label, { color: c.text }]}>Subject-wise marks % (leave blank if not taken)</Text>
-            <View style={styles.chips}>
-              {MATRIC_SUBJECTS.map(([key, label]) => (
-                <View key={key} style={{ width: '31%' }}>
-                  <Text style={{ color: c.muted, fontSize: 11 }}>{label}</Text>
-                  <TextInput value={subjectMarks[key] || ''} onChangeText={(v) => setSubjectMarks((m) => ({ ...m, [key]: v }))} keyboardType="numeric"
-                    style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]} />
-                </View>
-              ))}
-            </View>
-
-            <Button label={matricLoading ? "Analyzing Cutoffs..." : "Analyze BISE Cutoffs"} onPress={handleAnalyzeMatric} disabled={matricLoading || !totalPct} style={{ marginTop: Spacing.sm }} />
+            <Button label={matricLoading ? 'Analyzing BISE Thresholds...' : 'Analyze BISE Thresholds & Suggest Streams'} onPress={handleAnalyzeMatric} disabled={matricLoading || !totalPct} style={{ marginTop: Spacing.sm }} />
             {!!error && <Text style={{ color: Colors.danger, fontSize: FontSize.xs }}>{error}</Text>}
           </Card>
 
           {matricResult && (
             <Card dark={dark} elevated style={styles.card}>
-              <View style={styles.resHeader}>
-                <TrendingUpIcon color={Colors.primary} size={24} />
-                <Text style={[styles.resTitle, { color: c.text }]}>Matched Inter Streams ({matricResult.board})</Text>
+              <View style={[styles.resHeader, { justifyContent: 'space-between' }]}>
+                <Text style={[styles.resTitle, { color: c.text, flex: 1 }]}>Recommended Post-Matric Paths ({matricResult.board || 'BISE'})</Text>
+                <View style={styles.pill}><Text style={{ color: GREEN, fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>Score: {matricResult.pct}%</Text></View>
               </View>
               {!!matricResult.thresholdNote && <Text style={[styles.recReason, { color: c.muted }]}>{matricResult.thresholdNote}</Text>}
-              <Text style={[styles.recReason, { color: c.text }]}>
-                <Text style={{ fontWeight: FontWeight.bold }}>Strong: </Text>{(matricResult.strongSubjects || []).map((x: any) => `${x.subject} ${x.marks}%`).join(', ') || 'None entered at this band.'}
-              </Text>
-              <Text style={[styles.recReason, { color: c.text }]}>
-                <Text style={{ fontWeight: FontWeight.bold }}>Weak: </Text>{(matricResult.weakSubjects || []).map((x: any) => `${x.subject} ${x.marks}%`).join(', ') || 'None under the board comfort line.'}
-              </Text>
 
-              {matricResult.warnings?.map((w: string, idx: number) => (
-                <View key={idx} style={[styles.warningBox, { backgroundColor: Colors.danger + '15', borderColor: Colors.danger }]}>
-                  <AlertTriangleIcon color={Colors.danger} size={16} />
-                  <Text style={[styles.warningText, { color: Colors.danger }]}>{w}</Text>
+              {(matricResult.warnings || []).length > 0 && (
+                <View style={[styles.warningBox, { backgroundColor: Colors.danger + '15', borderColor: Colors.danger }]}>
+                  <View style={styles.resHeader}><AlertTriangle color={Colors.danger} size={16} /><Text style={[styles.recGroup, { color: Colors.danger }]}>BISE Merit Alert</Text></View>
+                  {matricResult.warnings.map((w: string, idx: number) => <Text key={idx} style={[styles.warningText, { color: Colors.danger }]}>{w}</Text>)}
                 </View>
-              ))}
+              )}
 
-              {matricResult.recommendedStreams?.map((st: any, idx: number) => (
+              <View style={styles.chips}>
+                <View style={[styles.recItem, { width: '48%', backgroundColor: c.surface2, borderColor: c.border }]}>
+                  <Text style={[styles.recFit, { color: GREEN }]}>Strong subjects ({matricResult.boardRules?.strongLine || 70}%+)</Text>
+                  <Text style={[styles.recReason, { color: c.text }]}>{(matricResult.strongSubjects || []).map((x: any) => `${x.subject} ${x.marks}%`).join(', ') || 'None entered at this band.'}</Text>
+                </View>
+                <View style={[styles.recItem, { width: '48%', backgroundColor: c.surface2, borderColor: c.border }]}>
+                  <Text style={[styles.recFit, { color: '#d97706' }]}>Weak subjects (under 55%)</Text>
+                  <Text style={[styles.recReason, { color: c.text }]}>{(matricResult.weakSubjects || []).map((x: any) => `${x.subject} ${x.marks}%`).join(', ') || 'None under the BISE comfort line.'}</Text>
+                </View>
+              </View>
+
+              {Array.isArray(matricResult.allPaths) && (
+                <View style={{ gap: 6 }}>
+                  <Text style={[styles.subHeading, { color: c.text }]}>Every post-Matric path</Text>
+                  {matricResult.allPaths.map((path: any) => (
+                    <View key={path.stream} style={[styles.recItem, { backgroundColor: c.surface2, borderColor: path.unrealistic ? Colors.danger : c.border }]}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 6 }}>
+                        <Text style={[styles.recGroup, { color: c.text, flex: 1 }]}>{path.stream}</Text>
+                        <Text style={[styles.recFit, { color: path.unrealistic ? Colors.danger : GREEN }]}>{path.matchScore}</Text>
+                      </View>
+                      <Text style={[styles.recReason, { color: c.muted }]}>Leads to: {path.leadsTo}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+
+              {(matricResult.recommendedStreams || []).map((st: any, idx: number) => (
                 <View key={idx} style={[styles.recItem, { backgroundColor: c.surface2, borderColor: c.border }]}>
-                  <Text style={[styles.recGroup, { color: c.text }]}>{st.stream}</Text>
-                  <Text style={[styles.recFit, { color: Colors.primary }]}>{st.matchScore}</Text>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 6 }}>
+                    <Text style={[styles.recGroup, { color: c.text, flex: 1 }]}>{st.stream}</Text>
+                    <Text style={[styles.recFit, { color: GREEN }]}>{st.matchScore}</Text>
+                  </View>
                   <Text style={[styles.recReason, { color: c.muted }]}>{st.details}</Text>
+                  <TouchableOpacity onPress={() => onNavigate?.('fscMapper')} style={[styles.resHeader, { marginTop: 4 }]}>
+                    <Text style={{ color: GREEN, fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>Explore FSc Cutoffs</Text><ArrowRight size={13} color={GREEN} />
+                  </TouchableOpacity>
                 </View>
               ))}
 
-              <Text style={[styles.subHeading, { color: c.text, marginTop: Spacing.md }]}>All paths after Matric</Text>
-              {(matricResult.allPaths || []).map((path: any) => (
-                <View key={path.stream} style={[styles.recItem, { backgroundColor: c.surface2, borderColor: path.unrealistic ? Colors.danger : c.border }]}>
-                  <Text style={[styles.recGroup, { color: c.text }]}>{path.stream}</Text>
-                  <Text style={[styles.recFit, { color: path.unrealistic ? Colors.danger : Colors.primary }]}>{path.matchScore}</Text>
-                  <Text style={[styles.recReason, { color: c.muted }]}>{path.leadsTo}</Text>
+              {(matricResult.tevtaAlternatives || []).length > 0 && (
+                <View style={{ gap: 6 }}>
+                  <View style={styles.resHeader}><Wrench size={16} color={c.text} /><Text style={[styles.subHeading, { color: c.text, flex: 1 }]}>Recommended TEVTA Vocational Trade Alternatives</Text></View>
+                  {matricResult.tevtaAlternatives.map((alt: any, idx: number) => (
+                    <View key={idx} style={[styles.recItem, { backgroundColor: c.surface2, borderColor: c.border }]}>
+                      <Text style={[styles.tevtaTitle, { color: c.text }]}>{alt.title}</Text>
+                      <Text style={[styles.tevtaSub, { color: c.muted }]}><Text style={{ fontWeight: FontWeight.bold }}>Duration:</Text> {alt.duration} | <Text style={{ fontWeight: FontWeight.bold }}>Stipend:</Text> {alt.stipend}</Text>
+                      <Text style={[styles.tevtaSub, { color: c.muted }]}>{alt.institute}</Text>
+                    </View>
+                  ))}
                 </View>
-              ))}
-
-              {(matricResult.tevtaAlternatives || []).length > 0 && <Text style={[styles.subHeading, { color: c.text, marginTop: Spacing.md }]}>TEVTA Technical & Skill Alternatives:</Text>}
-              {matricResult.tevtaAlternatives?.map((alt: any, idx: number) => (
-                <View key={idx} style={[styles.tevtaItem, { borderColor: c.border }]}>
-                  <Text style={[styles.tevtaTitle, { color: c.text }]}>{alt.title}</Text>
-                  <Text style={[styles.tevtaSub, { color: c.muted }]}>{alt.duration} • Stipend: {alt.stipend} • {alt.institute}</Text>
-                </View>
-              ))}
+              )}
             </Card>
           )}
         </View>
@@ -290,7 +317,7 @@ const styles = StyleSheet.create({
   recGroup: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
   recFit: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
   recReason: { fontSize: FontSize.xs, lineHeight: 16 },
-  warningBox: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, padding: Spacing.sm, borderRadius: Radius.md, borderWidth: 1 },
+  warningBox: { alignItems: 'flex-start', gap: Spacing.xs, padding: Spacing.sm, borderRadius: Radius.md, borderWidth: 1 },
   warningText: { fontSize: FontSize.xs, flex: 1 },
   subHeading: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
   tevtaItem: { paddingVertical: Spacing.xs, borderBottomWidth: 1 },
@@ -298,4 +325,7 @@ const styles = StyleSheet.create({
   tevtaSub: { fontSize: 11 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
   chip: { paddingHorizontal: Spacing.md, paddingVertical: 6, borderRadius: Radius.lg },
+  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(16,185,129,0.12)' },
+  groupCard: { padding: Spacing.lg, borderRadius: Radius['2xl'], borderWidth: 1, gap: 6 },
+  groupTag: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.md },
 });

@@ -6,12 +6,15 @@ import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { fetchCareerMatches } from '../../api/careers';
+import { SelectField } from '../../components/SelectField';
+import { PlanBadge, UpgradeCard, usePlan } from '../../components/Premium';
 import { addCareerSkill, fetchCareerGap, fetchProfileSkills, removeCareerSkill, setTargetCareer, takeSkillGapCareer } from '../../api/features';
 
 const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 
-export function SkillGapScreen() {
+export function SkillGapScreen({ onNavigate }: { onNavigate?: (route: string) => void }) {
   const { dark, colors: c } = useTheme();
+  const { plan, isPremium } = usePlan();
   const [matches, setMatches] = useState<any[]>([]);
   const [careerId, setCareerId] = useState('');
   const [gap, setGap] = useState<any>(null);
@@ -44,7 +47,8 @@ export function SkillGapScreen() {
         setMatches(rows);
         setLimited(Boolean(result.limited));
         const wanted = takeSkillGapCareer();
-        const first = rows.find((m: any) => m.id === wanted) || rows[0];
+        const target = rows.find((m: any) => m.title === result.profile?.targetCareer);
+        const first = rows.find((m: any) => m.id === wanted) || target || rows[0];
         setCareerId(first?.id || '');
       } catch (e: any) {
         setError(e?.response?.data?.error || 'Could not load careers.');
@@ -90,18 +94,22 @@ export function SkillGapScreen() {
         <Text style={styles.eyebrow}>SKILL GAP</Text>
         <Text style={[styles.title, { color: c.text }]}>Skill Gap</Text>
         <Text style={[styles.subtitle, { color: c.muted }]}>See which skills a career needs, mark what you already know and plan the rest.</Text>
+        <PlanBadge plan={plan} />
       </Animated.View>
 
       {!!error && <Text style={{ color: Colors.danger }}>{error}</Text>}
-      {limited && <Text style={[styles.subtitle, { color: c.muted }]}>Free plan: skill gap for your top 3 matches. Upgrade to unlock every career.</Text>}
-
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-        {matches.map((m) => (
-          <TouchableOpacity key={m.id} onPress={() => setCareerId(m.id)} style={[styles.chip, { backgroundColor: careerId === m.id ? Colors.primary : c.surface2 }]}>
-            <Text style={[styles.chipText, { color: careerId === m.id ? '#06110d' : c.text }]}>{m.title} · {m.matchScore}%</Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
+      {matches.length === 0 ? (
+        <Card dark={dark} elevated style={[styles.card, { alignItems: 'center' }]}>
+          <Text style={[styles.cardTitle, { color: c.text }]}>No careers available yet</Text>
+          <Text style={{ color: c.muted, fontSize: FontSize.xs, textAlign: 'center' }}>An admin adds careers from Admin → Content → Careers.</Text>
+        </Card>
+      ) : (
+        <SelectField label="Career" value={careerId} onChange={setCareerId}
+          options={matches.map((m) => ({ value: m.id, label: `${m.title} — ${m.matchScore}% match` }))} />
+      )}
+      {limited && (
+        <Text style={[styles.subtitle, { color: c.muted }]}>Free plan: skill gap for your top 3 matches. <Text onPress={() => onNavigate?.('pricing')} style={{ color: Colors.primary, fontWeight: FontWeight.bold }}>Premium</Text> unlocks every career.</Text>
+      )}
 
       {gapLoading && !gap ? <ActivityIndicator color={Colors.primary} /> : gap && (
         <Card dark={dark} elevated style={styles.card}>
@@ -114,9 +122,13 @@ export function SkillGapScreen() {
               <Text style={[styles.scoreNumber, { color: Colors.primary }]}>{gap.readiness ?? 0}%</Text>
             </View>
           </View>
-          <Button title={gap.isTarget ? 'Your target career' : 'Set as my target'} onPress={setTarget} disabled={!!gap.isTarget || busy === 'target'} />
+          {gap.isTarget
+            ? <Text style={{ color: Colors.warning, fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>★ Your target career</Text>
+            : <Button title="Set as my target" onPress={setTarget} disabled={busy === 'target'} loading={busy === 'target'} />}
+          <Button title="Back to Career AI" variant="outline" onPress={() => onNavigate?.('career')} />
 
           <Text style={[styles.sectionHeading, { color: Colors.success }]}>You have ({(gap.have || []).length})</Text>
+          {!(gap.have || []).length && <Text style={{ color: c.muted, fontSize: FontSize.xs }}>None yet. Tick the skills you already know.</Text>}
           {(gap.have || []).map((s: string) => (
             <View key={s} style={[styles.skillRow, { backgroundColor: c.surface2 }]}>
               <Text style={[styles.skillName, { color: c.text }]}>{s}</Text>
@@ -124,16 +136,17 @@ export function SkillGapScreen() {
             </View>
           ))}
           <Text style={[styles.sectionHeading, { color: Colors.warning }]}>To build ({(gap.missing || []).length})</Text>
+          {!(gap.missing || []).length && <Text style={{ color: c.muted, fontSize: FontSize.xs }}>You have every key skill for this career.</Text>}
           {(gap.missing || []).map((s: string) => (
             <View key={s} style={[styles.skillRow, { backgroundColor: c.surface2 }]}>
               <Text style={[styles.skillName, { color: c.text }]}>{s}</Text>
-              <TouchableOpacity onPress={() => addSkill(s)} disabled={!!busy}><Text style={{ color: Colors.primary, fontWeight: FontWeight.bold }}>I have this</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => addSkill(s)} disabled={!!busy}>{busy === s ? <ActivityIndicator size="small" color={Colors.primary} /> : <Text style={{ color: Colors.primary, fontWeight: FontWeight.bold }}>✓ I have this</Text>}</TouchableOpacity>
             </View>
           ))}
         </Card>
       )}
 
-      {gap?.learningPlan?.length > 0 && (
+      {gap?.missing?.length > 0 && (
         <Card dark={dark} elevated style={styles.card}>
           <Text style={[styles.cardTitle, { color: c.text }]}>Learning plan</Text>
           {gap.learningPlan.map((item: any, i: number) => (
@@ -143,20 +156,26 @@ export function SkillGapScreen() {
                 <TouchableOpacity key={course.id || course.title} onPress={() => course.url && Linking.openURL(course.url)} style={[styles.skillRow, { backgroundColor: c.surface2 }]}>
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.skillName, { color: c.text }]}>{course.title}</Text>
-                    <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{[course.provider, course.duration, course.pricePkr === 0 ? 'Free' : null].filter(Boolean).join(' · ')}</Text>
+                    <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{[course.provider, course.duration, course.format, course.pricePkr === 0 ? 'Free' : course.pricePkr ? `Rs ${Number(course.pricePkr).toLocaleString('en-PK')}` : null].filter(Boolean).join(' · ')}</Text>
                   </View>
                   {!!course.url && <Text style={{ color: Colors.primary }}>Open</Text>}
                 </TouchableOpacity>
               ))}
+              {!(item.courses || []).length && (
+                <Text style={{ color: c.muted, fontSize: FontSize.xs }}>No course listed for this skill yet. <Text onPress={() => onNavigate?.('courses')} style={{ color: Colors.primary, fontWeight: FontWeight.bold }}>Browse courses</Text></Text>
+              )}
             </View>
           ))}
+          {gap.lockedSkills > 0 && (
+            <UpgradeCard title={`${gap.lockedSkills} more skill${gap.lockedSkills > 1 ? 's' : ''} in your plan`} text="Premium shows the full learning plan for every skill and career." onUpgrade={() => onNavigate?.('pricing')} />
+          )}
         </Card>
       )}
 
       <Card dark={dark} elevated style={styles.card}>
         <Text style={[styles.cardTitle, { color: c.text }]}>My skills</Text>
         <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Saved to your profile and used by Career AI.</Text>
-        <TextInput value={newSkill} onChangeText={setNewSkill} placeholder="e.g. Python, Biology" placeholderTextColor={c.muted} style={[styles.input, { color: c.text, borderColor: c.border }]} />
+        <TextInput value={newSkill} onChangeText={setNewSkill} placeholder="e.g. Python, Biology, Public speaking" maxLength={80} accessibilityLabel="Skill name" placeholderTextColor={c.muted} style={[styles.input, { color: c.text, borderColor: c.border }]} />
         <View style={styles.chipRow}>
           {LEVELS.map((level) => (
             <TouchableOpacity key={level} onPress={() => setNewLevel(level)} style={[styles.chip, { backgroundColor: newLevel === level ? Colors.primary : c.surface2 }]}>
@@ -164,13 +183,15 @@ export function SkillGapScreen() {
             </TouchableOpacity>
           ))}
         </View>
-        <Button title="Add skill" onPress={() => addSkill(newSkill, newLevel)} disabled={newSkill.trim().length < 2} />
+        <Button title="Add" onPress={() => addSkill(newSkill, newLevel)} disabled={newSkill.trim().length < 2 || !!busy} />
+        {skills.length === 0 && <Text style={{ color: c.muted, fontSize: FontSize.xs }}>No skills yet.</Text>}
         {skills.map((s) => (
           <View key={s.name} style={[styles.skillRow, { backgroundColor: c.surface2 }]}>
             <Text style={[styles.skillName, { color: c.text }]}>{s.name}{s.level ? ` · ${s.level}` : ''}</Text>
-            <TouchableOpacity onPress={() => removeSkill(s.name)}><Text style={{ color: Colors.danger }}>Remove</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => removeSkill(s.name)} disabled={busy === s.name} accessibilityLabel={`Remove ${s.name}`}>{busy === s.name ? <ActivityIndicator size="small" color={Colors.danger} /> : <Text style={{ color: Colors.danger, fontWeight: FontWeight.bold }}>✕</Text>}</TouchableOpacity>
           </View>
         ))}
+        {!isPremium && !!plan && <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Free plan: learning plan for the first 3 missing skills.</Text>}
       </Card>
     </ScrollView>
   );

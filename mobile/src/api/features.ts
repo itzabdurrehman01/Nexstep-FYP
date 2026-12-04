@@ -133,8 +133,8 @@ export async function fetchMentorWorkspace() {
   };
 }
 
-export async function actOnMentorSession(id: string, action: 'accept' | 'decline' | 'complete' | 'cancel') {
-  const { data } = await apiClient.post(`/api/mentorship/mentor/sessions/${id}/${action}`, {});
+export async function actOnMentorSession(id: string, action: 'accept' | 'decline' | 'complete' | 'cancel', body: Record<string, unknown> = {}) {
+  const { data } = await apiClient.post(`/api/mentorship/mentor/sessions/${id}/${action}`, body);
   return dataOf({ data });
 }
 

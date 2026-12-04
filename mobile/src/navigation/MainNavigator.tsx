@@ -189,7 +189,7 @@ export function MainNavigator() {
         {visibleTab === 'degreeCareer' && <DegreeCareerScreen />}
         {visibleTab === 'careerComparison' && <CareerComparisonScreen />}
         {visibleTab === 'quiz' && <AssessmentScreen forceStart={forceQuiz} onNavigate={(r) => { setForceQuiz(false); handleNavigate(r); }} onDone={() => { setForceQuiz(false); handleNavigate(isPageAllowed('career', role, level) ? 'career' : 'home'); }} />}
-        {visibleTab === 'skillGap' && <SkillGapScreen />}
+        {visibleTab === 'skillGap' && <SkillGapScreen onNavigate={handleNavigate} />}
         {visibleTab === 'resume' && <ResumeScreen />}
         {visibleTab === 'courses' && <CoursesScreen />}
         {visibleTab === 'mockInterview' && <MockInterviewScreen />}

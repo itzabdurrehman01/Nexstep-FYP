@@ -21,7 +21,7 @@ const copy: Record<Language, Record<CopyKey, string>> = {
     onboarding: 'Onboarding', grade8Matric: 'Grade 8 & Matric', fscMapper: 'F.Sc & Inter Mapper',
     universities: 'Universities', scholarships: 'Scholarships', tevtaIt: 'TEVTA & IT Diplomas',
     transnational: 'Foreign Degrees (TNE)', degreeCareer: 'Degree to Career', careerComparison: 'Career Comparison',
-    skillGap: 'Skill Gap Analyzer', resume: 'AI Resume Builder', courses: 'Skill Courses', mockInterview: 'Mock Interview AI',
+    skillGap: 'Skill Gap Analyzer', resume: 'Resume Builder', courses: 'Skill Courses', mockInterview: 'Mock Interview',
     chatbot: 'Career AI Chatbot', voiceAssistant: 'Voice Assistant', community: 'Community Forum', mentorship: '1-on-1 Mentorship',
     calendarNotif: 'Calendar & Alerts', analytics: 'Career Analytics', helpCenter: 'Help Center',
     recruiterPortal: 'Recruiter Portal', mentorPortal: 'Mentor Portal', adminPanel: 'Admin Panel', pricing: 'Pricing Plans',

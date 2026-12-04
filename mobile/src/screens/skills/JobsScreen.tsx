@@ -1,258 +1,229 @@
 /**
- * mobile/src/screens/JobsScreen.tsx
- * Jobs & Internships portal — pure React Native.
+ * Jobs & Internships — the mobile version of the website's tabs/JobPortalTab.jsx:
+ * same header, type and city filters, search, cards, save, official link and apply.
+ * Applying happens on the employer's site; NexStep only records it.
  */
-import React, { useEffect, useState, useCallback } from 'react';
-import {
-  View, Text, FlatList, StyleSheet, TouchableOpacity,
-  ActivityIndicator, RefreshControl,
-  TextInput, Alert, Modal, ScrollView, Linking,
-} from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, TextInput, Linking, FlatList, RefreshControl } from 'react-native';
+import { Briefcase, BriefcaseBusiness, Building2, MapPin, Search, CheckCircle2, Bookmark, ArrowRight, Clock, ExternalLink, DollarSign, RefreshCw, AlertTriangle } from 'lucide-react-native';
 import { fetchJobs } from '../../api/careers';
 import { addBookmark, createApplication, fetchApplications, fetchBookmarks, removeBookmark } from '../../api/features';
-import { Card } from '../../components/Card';
-import { Button } from '../../components/Button';
-import { Colors, Spacing, FontSize, FontWeight, Radius } from '../../utils/theme';
+import { SelectField, SampleDataNotice } from '../../components/SelectField';
+import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { useTheme } from '../../context/ThemeContext';
 
-interface Job {
-  id: string; title: string; company: string; location?: string;
-  type?: string; salaryRange?: string; skills?: string[];
-  description?: string; postedDate?: string; deadline?: string;
-  applyUrl?: string; officialUrl?: string;
+const GREEN = '#059669';
+
+type Job = {
+  id: string; title: string; company: string; type: string; location: string; city?: string; salary: string; description: string;
+  requirements: string[]; applyUrl: string; officialUrl: string; deadline?: string; sourceName?: string; verificationStatus?: string; isSample?: boolean;
+};
+
+/** Same field mapping and fallbacks as the website's toJobListing. */
+function toListing(job: any, index: number): Job {
+  const reqs = ['required_skills', 'requiredSkills', 'requirements', 'qualifications', 'skills'].map((k) => job?.[k]).find(Array.isArray)
+    || (typeof job?.skills === 'string' ? job.skills.split(',').map((s: string) => s.trim()).filter(Boolean) : []);
+  const min = job?.salary_min ?? job?.salaryMin;
+  const max = job?.salary_max ?? job?.salaryMax;
+  const salary = job?.stipendSalary
+    || (min ? `PKR ${Number(min).toLocaleString()}${max ? ` - ${Number(max).toLocaleString()}` : ''} / mo` : null)
+    || job?.salary || job?.salaryRange || job?.compensation || 'Salary not listed';
+  const link = job?.applyUrl || job?.applicationUrl || job?.applyLink || job?.officialUrl || 'https://njp.gov.pk';
+  return {
+    ...job,
+    id: String(job?.id ?? `job-${index}`),
+    title: job?.title || 'Career opportunity',
+    company: job?.company || job?.organization || 'Organisation not listed',
+    type: job?.type || job?.employmentType || 'Full-Time',
+    location: job?.location || (job?.city ? `${job.city}, Pakistan` : 'Pakistan'),
+    salary,
+    description: job?.description || 'Open opportunity details are available through the official listing.',
+    requirements: reqs,
+    applyUrl: link,
+    officialUrl: job?.officialUrl || link,
+  };
 }
 
-const jobUrl = (job: Job) => job.applyUrl || job.officialUrl || 'https://njp.gov.pk';
+const cityOf = (j: Job) => String(j.city || j.location || '').split('/')[0].trim();
 
 export function JobsScreen() {
-  const { dark, colors: c } = useTheme();
-
-  const [jobs,       setJobs]       = useState<Job[]>([]);
-  const [loading,    setLoading]    = useState(true);
+  const { colors: c } = useTheme();
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [search,     setSearch]     = useState('');
-  const [selected,   setSelected]   = useState<Job | null>(null);
-  const [applying,   setApplying]   = useState(false);
-  const [applied, setApplied] = useState<Set<string>>(new Set());
-  const [saved, setSaved] = useState<Set<string>>(new Set());
-  const [typeFilter, setTypeFilter] = useState('All');
+  const [fetchError, setFetchError] = useState('');
+  const [search, setSearch] = useState('');
+  const [filterType, setFilterType] = useState('All');
+  const [filterCity, setFilterCity] = useState('All');
+  const [applied, setApplied] = useState<string[]>([]);
+  const [saved, setSaved] = useState<string[]>([]);
 
-  const loadJobs = useCallback(async () => {
+  const load = useCallback(async () => {
+    setFetchError('');
     try {
       const [data, apps, marks] = await Promise.all([fetchJobs(), fetchApplications().catch(() => []), fetchBookmarks().catch(() => [])]);
-      setJobs(data);
-      setApplied(new Set(apps.filter((a: any) => /job/i.test(String(a.type))).map((a: any) => String(a.targetId || a.title))));
-      setSaved(new Set(marks.filter((b: any) => /job/i.test(String(b.type))).map((b: any) => String(b.id || b.itemId))));
-    } catch { /* handled */ }
-    finally { setLoading(false); setRefreshing(false); }
+      setJobs(data.map(toListing));
+      setApplied(apps.map((a: any) => String(a.targetId || a.id)));
+      setSaved(marks.map((b: any) => String(b.id)));
+    } catch {
+      setFetchError('Could not load job listings right now. Please try again later.');
+    } finally { setLoading(false); setRefreshing(false); }
   }, []);
+  useEffect(() => { void load(); }, [load]);
 
-  useEffect(() => { loadJobs(); }, [loadJobs]);
+  const typeOptions = useMemo(() => [...new Set(jobs.map((j) => j.type).filter(Boolean))].sort().map((t) => ({ value: t, label: t })), [jobs]);
+  const cityOptions = useMemo(() => {
+    const m = new Map<string, number>();
+    jobs.forEach((j) => { const city = cityOf(j); if (city) m.set(city, (m.get(city) || 0) + 1); });
+    return [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([city, n]) => ({ value: city, label: city, hint: `${n} ${n === 1 ? 'job' : 'jobs'}` }));
+  }, [jobs]);
 
-  const types = ['All', ...Array.from(new Set(jobs.map((j) => j.type).filter(Boolean))) as string[]];
-  const filtered = jobs.filter(j =>
-    (typeFilter === 'All' || j.type === typeFilter) &&
-    (!search ||
-    j.title.toLowerCase().includes(search.toLowerCase()) ||
-    j.company.toLowerCase().includes(search.toLowerCase()) ||
-    j.location?.toLowerCase().includes(search.toLowerCase()))
-  );
+  const q = search.toLowerCase();
+  const filtered = jobs.filter((j) => (j.title.toLowerCase().includes(q) || j.company.toLowerCase().includes(q))
+    && (filterType === 'All' || j.type === filterType)
+    && (filterCity === 'All' || cityOf(j).toLowerCase() === filterCity.toLowerCase()));
 
-  const applyForJob = async (job: Job) => {
-    setApplying(true);
-    try {
-      await createApplication({
-        type: 'Job / Internship',
-        title: job.title,
-        targetId: job.id,
-        targetName: job.company,
-        officialUrl: jobUrl(job),
-        notes: `Applied via mobile app for ${job.type ?? 'Full-time'} position.`,
-      });
-      setApplied((s) => new Set([...s, job.id, job.title]));
-      setSelected(null);
-      // The actual application happens on the employer's site.
-      Linking.openURL(jobUrl(job)).catch(() => Alert.alert('Could not open link', jobUrl(job)));
-    } catch (err: any) {
-      const msg = err?.response?.data?.error ?? 'Could not submit application. Please try again.';
-      Alert.alert('Error', msg);
-    } finally {
-      setApplying(false);
+  const apply = (job: Job) => {
+    void Linking.openURL(job.applyUrl);
+    if (applied.includes(job.id)) return;
+    setApplied((p) => [...p, job.id]);
+    createApplication({ targetId: job.id, title: job.title, targetName: job.company, type: 'Job / Internship', officialUrl: job.officialUrl }).catch(() => {});
+  };
+  const toggleSave = (job: Job) => {
+    if (saved.includes(job.id)) {
+      setSaved((p) => p.filter((i) => i !== job.id));
+      removeBookmark(job.id).catch(() => {});
+    } else {
+      setSaved((p) => [...p, job.id]);
+      addBookmark({ id: job.id, type: 'job', title: job.title, provider: job.company, officialUrl: job.officialUrl }).catch(() => {});
     }
   };
+  const refresh = () => { setRefreshing(true); void load(); };
 
-  if (loading) {
-    return <View style={[styles.center, { backgroundColor: c.bg }]}><ActivityIndicator color={Colors.primary} size="large" /></View>;
-  }
+  if (loading) return <View style={[styles.center, { backgroundColor: c.bg }]}><ActivityIndicator color={GREEN} size="large" /></View>;
+
+  const card = [styles.card, { backgroundColor: c.surface, borderColor: c.border }];
+  const header = (
+    <View style={{ gap: Spacing.md }}>
+      <View style={card}>
+        <View style={{ flexDirection: 'row', gap: Spacing.md, alignItems: 'flex-start' }}>
+          <View style={styles.heroIcon}><BriefcaseBusiness size={26} color="#fff" strokeWidth={2.25} /></View>
+          <View style={{ flex: 1, gap: 6 }}>
+            <View style={styles.pill}><CheckCircle2 size={12} color={GREEN} /><Text style={{ color: GREEN, fontSize: 11, fontWeight: FontWeight.bold }}>{jobs.length} Opportunities</Text></View>
+            <Text style={{ color: c.text, fontSize: FontSize.xl, fontWeight: FontWeight.extrabold }}>Graduate Job &amp; Internship Opportunities</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.sm }}>Top Tech, Finance &amp; Engineering roles tailored for fresh graduates</Text>
+          </View>
+        </View>
+        <TouchableOpacity onPress={refresh} accessibilityLabel="Refresh job listings" style={[styles.ghostBtn, { borderColor: c.border, alignSelf: 'flex-start' }]}>
+          <RefreshCw size={14} color={c.text} /><Text style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Refresh</Text>
+        </TouchableOpacity>
+        <SelectField value={filterType} onChange={setFilterType} options={typeOptions} allLabel="All types" searchPlaceholder="Search type…" />
+        <SelectField value={filterCity} onChange={setFilterCity} options={cityOptions} allLabel="All cities" searchPlaceholder="Search city…" />
+      </View>
+      <SampleDataNotice show={jobs.some((j) => j.isSample)} />
+      {!!fetchError && (
+        <View style={[styles.errorBox]}>
+          <AlertTriangle size={16} color="#b91c1c" />
+          <Text style={{ color: '#b91c1c', fontSize: FontSize.xs, flex: 1 }}>{fetchError}</Text>
+          <TouchableOpacity onPress={refresh} accessibilityLabel="Retry loading jobs" style={styles.inline}><RefreshCw size={13} color="#b91c1c" /><Text style={{ color: '#b91c1c', fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>Retry</Text></TouchableOpacity>
+        </View>
+      )}
+      <View style={[styles.search, { backgroundColor: c.surface, borderColor: c.border }]}>
+        <Search size={16} color={c.muted} />
+        <TextInput value={search} onChangeText={setSearch} placeholder="Search jobs, internships, companies, or technologies..." placeholderTextColor={c.muted}
+          accessibilityLabel="Search jobs, internships, companies, or technologies" style={{ flex: 1, color: c.text, fontSize: FontSize.sm, paddingVertical: 10 }} />
+      </View>
+    </View>
+  );
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      {/* Search bar */}
-      <View style={[styles.searchBar, { backgroundColor: c.surface, borderColor: c.border }]}>
-        <Text style={styles.searchIcon}>🔍</Text>
-        <TextInput
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search jobs, companies, locations..."
-          placeholderTextColor={c.muted}
-          style={[styles.searchInput, { color: c.text }]}
-          accessibilityLabel="Search jobs"
-          clearButtonMode="while-editing"
-        />
-      </View>
-
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingHorizontal: Spacing['2xl'], marginBottom: 8 }}>
-        {types.map((t) => (
-          <TouchableOpacity key={t} onPress={() => setTypeFilter(t)} style={{ paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999, backgroundColor: typeFilter === t ? Colors.primary : c.surface2 }}>
-            <Text style={{ color: typeFilter === t ? '#06110d' : c.text, fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>{t}</Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-      <Text style={[styles.countText, { color: c.muted }]}>
-        {filtered.length} {filtered.length === 1 ? 'position' : 'positions'} found
-      </Text>
-
-      <FlatList
-        data={filtered}
-        keyExtractor={(item, i) => item.id ?? String(i)}
-        contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadJobs(); }} tintColor={Colors.primary} />}
-        ListEmptyComponent={
-          <View style={styles.empty}>
-            <Text style={{ fontSize: 48, textAlign: 'center', marginBottom: Spacing.lg }}>💼</Text>
-            <Text style={[styles.emptyText, { color: c.muted }]}>No positions found. Try a different search.</Text>
+    <FlatList
+      style={{ flex: 1, backgroundColor: c.bg }}
+      contentContainerStyle={styles.content}
+      data={filtered}
+      keyExtractor={(j) => j.id}
+      keyboardShouldPersistTaps="handled"
+      ListHeaderComponent={header}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={GREEN} />}
+      ListEmptyComponent={
+        <View style={[...card, { alignItems: 'center' }]}>
+          <Briefcase size={32} color={c.muted} strokeWidth={1.8} />
+          <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>No matching opportunities found</Text>
+          <Text style={{ color: c.muted, fontSize: FontSize.sm, textAlign: 'center' }}>Try broadening your search term, switching the job type filter, or refreshing live listings.</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <TouchableOpacity onPress={() => { setSearch(''); setFilterType('All'); setFilterCity('All'); }} style={styles.primaryBtn}><Text style={styles.primaryText}>Clear Filters</Text></TouchableOpacity>
+            <TouchableOpacity onPress={refresh} style={[styles.ghostBtn, { borderColor: c.border }]}><RefreshCw size={13} color={c.text} /><Text style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Refresh Listings</Text></TouchableOpacity>
           </View>
-        }
-        renderItem={({ item }) => (
-          <TouchableOpacity onPress={() => setSelected(item)} activeOpacity={0.85} accessibilityRole="button" accessibilityLabel={`${item.title} at ${item.company}`}>
-            <Card dark={dark} style={styles.jobCard}>
-              <View style={styles.jobHeader}>
-                <View style={[styles.companyLogo, { backgroundColor: Colors.primary + '20' }]}>
-                  <Text style={{ fontSize: 18 }}>🏢</Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.jobTitle, { color: c.text }]}>{item.title}</Text>
-                  <Text style={[styles.companyName, { color: c.muted }]}>{item.company}</Text>
-                </View>
-                {item.type && (
-                  <View style={[styles.typeBadge, { backgroundColor: Colors.info + '20', borderColor: Colors.info }]}>
-                    <Text style={[styles.typeText, { color: Colors.info }]}>{item.type}</Text>
-                  </View>
-                )}
+        </View>
+      }
+      renderItem={({ item: job }) => {
+        const isApplied = applied.includes(job.id);
+        const isSaved = saved.includes(job.id);
+        return (
+          <View style={card}>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={styles.type}>{job.type}</Text>
+                <Text style={{ color: c.text, fontSize: FontSize.base, fontWeight: FontWeight.bold }}>{job.title}</Text>
+                <View style={styles.inline}><Building2 size={13} color={c.muted} /><Text style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>{job.company}</Text></View>
+                <View style={styles.inline}><CheckCircle2 size={12} color={GREEN} /><Text style={{ color: c.muted, fontSize: 11 }}>{[job.sourceName, job.verificationStatus].filter(Boolean).join(' • ') || 'Source not listed'}</Text></View>
               </View>
-              <View style={styles.jobMeta}>
-                {item.location && <Text style={[styles.metaText, { color: c.muted }]}>📍 {item.location}</Text>}
-                {item.salaryRange && <Text style={[styles.metaText, { color: Colors.primary }]}>💰 {item.salaryRange}</Text>}
-              </View>
-              <TouchableOpacity onPress={async () => {
-                try {
-                  if (saved.has(item.id)) { await removeBookmark(item.id); setSaved((s) => { const n = new Set(s); n.delete(item.id); return n; }); }
-                  else { await addBookmark({ id: item.id, type: 'job', title: item.title, provider: item.company }); setSaved((s) => new Set([...s, item.id])); }
-                } catch { Alert.alert('Bookmark', 'Sign in to save jobs.'); }
-              }}>
-                <Text style={{ color: Colors.primary, fontWeight: FontWeight.bold }}>{saved.has(item.id) ? 'Saved' : 'Save job'}</Text>
+              <TouchableOpacity onPress={() => toggleSave(job)} accessibilityLabel={isSaved ? 'Remove from saved jobs' : 'Save job'} accessibilityState={{ selected: isSaved }}
+                style={[styles.iconBtn, { borderColor: isSaved ? '#fcd34d' : c.border, backgroundColor: isSaved ? '#fffbeb' : c.surface2 }]}>
+                <Bookmark size={16} color={isSaved ? '#d97706' : c.muted} fill={isSaved ? '#d97706' : 'transparent'} />
               </TouchableOpacity>
-              {item.skills && item.skills.length > 0 && (
-                <View style={styles.skillsRow}>
-                  {item.skills.slice(0, 3).map(sk => (
-                    <View key={sk} style={[styles.skillTag, { backgroundColor: c.surface2, borderColor: c.border }]}>
-                      <Text style={[styles.skillText, { color: c.muted }]}>{sk}</Text>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </Card>
-          </TouchableOpacity>
-        )}
-      />
-
-      {/* Job Detail Modal */}
-      <Modal visible={!!selected} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSelected(null)}>
-        {selected && (
-          <View style={[styles.modalContainer, { backgroundColor: c.bg }]}>
-            <View style={[styles.modalHandle, { backgroundColor: c.border }]} />
-            <ScrollView contentContainerStyle={styles.modalScroll}>
-              <View style={styles.modalHeader}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.modalTitle, { color: c.text }]}>{selected.title}</Text>
-                  <Text style={[styles.modalCompany, { color: c.muted }]}>{selected.company}</Text>
-                </View>
-                <TouchableOpacity onPress={() => setSelected(null)} accessibilityLabel="Close">
-                  <Text style={[{ fontSize: FontSize.xl, color: c.muted }]}>✕</Text>
+            </View>
+            <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>{job.description}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+              <View style={styles.inline}><MapPin size={13} color={c.muted} /><Text style={{ color: c.text, fontSize: FontSize.xs }}>{job.location}</Text></View>
+              <View style={styles.inline}><DollarSign size={13} color={GREEN} /><Text style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>{job.salary}</Text></View>
+            </View>
+            <View style={{ gap: 6 }}>
+              <Text style={styles.label}>Key Requirements</Text>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {job.requirements.slice(0, 5).map((r) => <View key={r} style={[styles.chip, { backgroundColor: c.surface2, borderColor: c.border }]}><Text style={{ color: c.text, fontSize: 11 }}>{r}</Text></View>)}
+                {job.requirements.length > 5 && <Text style={{ color: c.muted, fontSize: 11 }}>+{job.requirements.length - 5} more</Text>}
+                {job.requirements.length === 0 && <Text style={{ color: c.muted, fontSize: 11 }}>See official listing for requirements</Text>}
+              </View>
+            </View>
+            <View style={[styles.footer, { borderTopColor: c.border }]}>
+              {job.officialUrl ? (
+                <TouchableOpacity onPress={() => { void Linking.openURL(job.officialUrl); }} accessibilityLabel={`View official listing for ${job.title}`} style={styles.inline}>
+                  <Text style={{ color: GREEN, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>Official Link</Text><ExternalLink size={13} color={GREEN} />
                 </TouchableOpacity>
-              </View>
-
-              <View style={styles.detailBadges}>
-                {selected.type     && <View style={[styles.typeBadge, { backgroundColor: Colors.info + '20', borderColor: Colors.info }]}><Text style={[styles.typeText, { color: Colors.info }]}>{selected.type}</Text></View>}
-                {selected.location && <Text style={[styles.metaText, { color: c.muted }]}>📍 {selected.location}</Text>}
-              </View>
-              {selected.salaryRange && (
-                <View style={[styles.salaryBlock, { backgroundColor: Colors.primary + '10', borderColor: Colors.primary }]}>
-                  <Text style={[styles.salaryText, { color: Colors.primary }]}>💰 {selected.salaryRange}</Text>
-                </View>
+              ) : (
+                <View style={styles.inline}><Clock size={13} color={c.muted} /><Text style={{ color: c.muted, fontSize: FontSize.xs }}>Apply before: {job.deadline || 'Rolling basis'}</Text></View>
               )}
-              {selected.description && (
-                <>
-                  <Text style={[styles.sectionHead, { color: c.text }]}>Description</Text>
-                  <Text style={[styles.bodyText, { color: c.muted }]}>{selected.description}</Text>
-                </>
-              )}
-              {selected.skills && selected.skills.length > 0 && (
-                <>
-                  <Text style={[styles.sectionHead, { color: c.text }]}>Required Skills</Text>
-                  <View style={styles.skillsRow}>
-                    {selected.skills.map(sk => (
-                      <View key={sk} style={[styles.skillTag, { backgroundColor: c.surface2, borderColor: c.border }]}>
-                        <Text style={[styles.skillText, { color: c.muted }]}>{sk}</Text>
-                      </View>
-                    ))}
-                  </View>
-                </>
-              )}
-              {selected.deadline && <Text style={[styles.deadlineText, { color: Colors.danger }]}>⏰ Deadline: {selected.deadline}</Text>}
-
-              <Button label={applied.has(selected.id) || applied.has(selected.title) ? 'Already applied' : 'Apply on official site →'} onPress={() => applyForJob(selected)} loading={applying} disabled={applied.has(selected.id) || applied.has(selected.title)} style={{ marginTop: Spacing['2xl'] }} />
-              <Button label="Open official listing" onPress={() => Linking.openURL(jobUrl(selected))} variant="ghost" style={{ marginTop: Spacing.md }} />
-              <Button label="Close" onPress={() => setSelected(null)} variant="ghost" style={{ marginTop: Spacing.md }} />
-            </ScrollView>
+              <TouchableOpacity onPress={() => apply(job)} disabled={isApplied}
+                accessibilityLabel={isApplied ? `Application submitted for ${job.title}` : `Apply to ${job.title} on the employer's website`}
+                style={[isApplied ? [styles.ghostBtn, { borderColor: c.border }] : styles.primaryBtn, { flexDirection: 'row', alignItems: 'center', gap: 5 }]}>
+                {isApplied ? <CheckCircle2 size={13} color={c.text} /> : null}
+                <Text style={isApplied ? { color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.bold } : styles.primaryText}>{isApplied ? 'Application Submitted' : 'Apply on Official Site'}</Text>
+                {!isApplied && <ArrowRight size={13} color="#fff" />}
+              </TouchableOpacity>
+            </View>
           </View>
-        )}
-      </Modal>
-    </View>
+        );
+      }}
+    />
   );
 }
 
 const styles = StyleSheet.create({
-  center:         { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  searchBar:      { flexDirection: 'row', alignItems: 'center', margin: Spacing['2xl'], marginBottom: Spacing.sm, padding: Spacing.lg, borderRadius: Radius.md, borderWidth: 1 },
-  searchIcon:     { fontSize: FontSize.lg, marginRight: Spacing.sm },
-  searchInput:    { flex: 1, fontSize: FontSize.base },
-  countText:      { marginHorizontal: Spacing['2xl'], marginBottom: Spacing.md, fontSize: FontSize.sm },
-  list:           { paddingHorizontal: Spacing['2xl'], gap: Spacing.lg, paddingBottom: 100 },
-  empty:          { alignItems: 'center', paddingTop: Spacing['5xl'] },
-  emptyText:      { fontSize: FontSize.base, textAlign: 'center' },
-  jobCard:        { gap: Spacing.md },
-  jobHeader:      { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md },
-  companyLogo:    { width: 44, height: 44, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
-  jobTitle:       { fontSize: FontSize.base, fontWeight: FontWeight.bold, marginBottom: 2 },
-  companyName:    { fontSize: FontSize.sm },
-  typeBadge:      { paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: Radius.full, borderWidth: 1 },
-  typeText:       { fontSize: FontSize.xs, fontWeight: FontWeight.semibold },
-  jobMeta:        { flexDirection: 'row', gap: Spacing.lg },
-  metaText:       { fontSize: FontSize.sm },
-  skillsRow:      { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
-  skillTag:       { paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: Radius.sm, borderWidth: 1 },
-  skillText:      { fontSize: FontSize.xs },
-  modalContainer: { flex: 1, paddingTop: Spacing.xl },
-  modalHandle:    { width: 40, height: 4, borderRadius: Radius.full, alignSelf: 'center', marginBottom: Spacing.lg },
-  modalScroll:    { padding: Spacing['2xl'], paddingBottom: 60 },
-  modalHeader:    { flexDirection: 'row', alignItems: 'flex-start', marginBottom: Spacing.xl },
-  modalTitle:     { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold },
-  modalCompany:   { fontSize: FontSize.base, marginTop: 2 },
-  detailBadges:   { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginBottom: Spacing.lg },
-  salaryBlock:    { padding: Spacing.lg, borderRadius: Radius.md, borderWidth: 1, marginBottom: Spacing.xl },
-  salaryText:     { fontSize: FontSize.lg, fontWeight: FontWeight.bold },
-  sectionHead:    { fontSize: FontSize.base, fontWeight: FontWeight.bold, marginBottom: Spacing.sm, marginTop: Spacing.xl },
-  bodyText:       { fontSize: FontSize.base, lineHeight: 22 },
-  deadlineText:   { fontSize: FontSize.sm, marginTop: Spacing.xl, fontWeight: FontWeight.semibold },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  content: { padding: Spacing.lg, paddingBottom: 100, gap: Spacing.md },
+  card: { borderRadius: Radius['2xl'], borderWidth: 1, padding: Spacing.lg, gap: Spacing.md },
+  heroIcon: { width: 52, height: 52, borderRadius: Radius['2xl'], backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center' },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(16,185,129,0.1)' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: Radius.xl, paddingHorizontal: Spacing.md },
+  errorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: Spacing.md, borderRadius: Radius.xl, backgroundColor: '#fef2f2', borderWidth: 1, borderColor: '#fecaca' },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  type: { color: GREEN, fontSize: 11, fontWeight: FontWeight.extrabold, textTransform: 'uppercase' },
+  iconBtn: { padding: 8, borderRadius: Radius.lg, borderWidth: 1 },
+  label: { color: '#64748b', fontSize: 11, fontWeight: FontWeight.extrabold, textTransform: 'uppercase' },
+  chip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 1 },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderTopWidth: 1, paddingTop: Spacing.md },
+  primaryBtn: { backgroundColor: GREEN, paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.lg },
+  primaryText: { color: '#fff', fontSize: FontSize.xs, fontWeight: FontWeight.bold },
+  ghostBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.lg },
 });
