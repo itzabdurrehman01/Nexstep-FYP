@@ -11,7 +11,7 @@ import { Card } from '../../components/Card';
 import { apiClient } from '../../api/client';
 import { fetchProfile } from '../../api/careers';
 import { isPageAllowedForLevel } from '../../config/access';
-import { academicJourney, deadlineReminders, journeyMilestones } from '../../utils/academicJourney';
+import { JourneyPanel } from '../../components/JourneyPanel';
 import { useLiveRefresh } from '../../utils/liveData';
 import { AnimatedBarFill } from '../../components/AnimatedBarFill';
 
@@ -55,9 +55,6 @@ export function ProgressScreen({ onNavigate }: { onNavigate?: (route: string) =>
   const cur = progress?.current || {};
   const readiness = Math.min(100, Math.round(Number(cur.readinessScore) || 0));
   const readinessLabel = readiness >= 80 ? 'Excellent — You are ready!' : readiness >= 60 ? 'Good progress' : readiness >= 40 ? 'Keep building' : 'Just starting';
-  const stages = academicJourney(level);
-  const milestones = journeyMilestones(profile);
-  const deadlines = deadlineReminders(profile);
   const history = (progress?.history || []).slice(-6);
   const stats = [
     { label: 'Skills', value: cur.skillsCount ?? 0, sub: 'added to profile' },
@@ -81,31 +78,11 @@ export function ProgressScreen({ onNavigate }: { onNavigate?: (route: string) =>
       <Text style={[styles.title, { color: c.text }]}>{ur ? 'آپ کی پیش رفت' : 'Your Progress'}</Text>
       <Text style={{ color: c.muted, fontSize: FontSize.sm }}>A unified view of your career readiness journey</Text>
 
-      <Card dark={dark} elevated style={styles.card}>
-        <Text style={[styles.cardTitle, { color: c.text }]}>From your class to university</Text>
-        <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{milestones.filter((m) => m.done).length} of {milestones.length} milestones done</Text>
-        <View style={styles.stages}>
-          {stages.map((s) => (
-            <View key={s.id} style={[styles.stage, {
-              backgroundColor: s.state === 'done' ? Colors.primary : c.surface2,
-              borderColor: s.state === 'current' ? Colors.primary : 'transparent',
-            }]}>
-              <Text style={{ color: s.state === 'done' ? '#06110d' : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{s.label}</Text>
-            </View>
-          ))}
-        </View>
-        {milestones.map((m, i) => check(m.done, m.label, `m${i}`, m.tab))}
-        {deadlines.length > 0 && <Text style={[styles.section, { color: c.text }]}>Upcoming deadlines</Text>}
-        {deadlines.map((d) => (
-          <View key={d.title} style={styles.checkRow}>
-            <Text style={{ color: c.text, fontSize: FontSize.sm, flex: 1 }}>{d.title}</Text>
-            <Text style={{ color: d.days <= 30 ? Colors.danger : c.muted, fontSize: FontSize.xs }}>{d.date} · {d.days}d</Text>
-          </View>
-        ))}
-      </Card>
+      <JourneyPanel profile={profile} onNavigate={onNavigate} />
 
       <Card dark={dark} elevated style={styles.card}>
         <Text style={[styles.big, { color: readiness >= 70 ? Colors.primary : readiness >= 40 ? '#f59e0b' : Colors.danger }]}>{readiness}%</Text>
+        <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Career Readiness</Text>
         <Text style={[styles.cardTitle, { color: c.text }]}>{readinessLabel}</Text>
         <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Complete the milestones below to improve your score.</Text>
         {readinessSteps(cur, level).map((s, i) => check(s.done, s.label, `r${i}`))}

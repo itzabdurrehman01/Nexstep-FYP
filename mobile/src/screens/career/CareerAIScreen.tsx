@@ -1,426 +1,363 @@
 /**
- * mobile/src/screens/CareerAIScreen.tsx
- * AI Career Recommendations — shows ranked career cards with match scores
- * and opens a detail sheet explaining WHY each career was recommended.
- * Pure React Native — no WebView.
+ * Career AI — same layout, wording and data as the website's CareerAiTab.jsx:
+ * careers ranked by the server against interests, group, skills and marks,
+ * with the factor breakdown, strengths/gaps, degrees, pathway, target and compare.
  */
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import {
-  View, Text, ScrollView, StyleSheet, TouchableOpacity,
-  Modal, ActivityIndicator, RefreshControl,
-  FlatList,
-} from 'react-native';
-import { fetchCareerMatches, fetchCareers, fetchProfile, fetchRecommendations, chatWithAI } from '../../api/careers';
-import { compareCareers, setSkillGapCareer, setTargetCareer } from '../../api/features';
-import { Card } from '../../components/Card';
-import { Button } from '../../components/Button';
-import { Input } from '../../components/Input';
-import { Colors, Spacing, FontSize, FontWeight, Radius } from '../../utils/theme';
+  AlertCircle, ArrowRight, CheckCircle2, ChevronDown, Circle, Columns3, GraduationCap, Info, ListChecks,
+  RefreshCw, Route, Sparkles, Square, SquareCheck, Star, Target, UserCog, X,
+} from 'lucide-react-native';
+import { apiClient } from '../../api/client';
+import { setSkillGapCareer } from '../../api/features';
+import { ProgressRing } from '../../components/ProgressRing';
+import { PlanBadge, UpgradeCard, usePlan } from '../../components/Premium';
 import { useTheme } from '../../context/ThemeContext';
+import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { useLiveRefresh } from '../../utils/liveData';
 
-interface Career {
-  id: string; title: string; demandLevel: string;
-  avgSalaryPkrMonth: number; growthDemand: string;
-  requiredSkills: string[]; riasecMatch: string[];
-  matchScore?: number; why?: string[]; entryTests?: string[]; topUniversities?: any[];
+const RIASEC: Record<string, string> = { R: 'Realistic', I: 'Investigative', A: 'Artistic', S: 'Social', E: 'Enterprising', C: 'Conventional' };
+type Sort = 'balanced' | 'interest' | 'marks';
+
+function tone(score: number) {
+  if (score >= 75) return '#10b981';
+  if (score >= 55) return '#3b82f6';
+  if (score >= 40) return '#f59e0b';
+  return '#94a3b8';
 }
+const errText = (e: any, fallback: string) => e?.response?.data?.error || fallback;
 
-function scoreColor(score: number) {
-  if (score >= 75) return Colors.success;
-  if (score >= 50) return Colors.warning;
-  return Colors.danger;
-}
-
-function demandBadgeColor(level: string) {
-  if (level === 'Very High') return Colors.success;
-  if (level === 'High')      return Colors.primary;
-  return Colors.warning;
-}
-
-/** Simple deterministic match score based on profile vs career */
-function computeScore(profile: any, career: Career): number {
-  let score = 20; // base
-  const userSkills = (profile?.skills ?? []).map((s: any) => (typeof s === 'string' ? s : s.name ?? '').toLowerCase());
-  const required   = (career.requiredSkills ?? []).map(s => s.toLowerCase());
-  const matched    = required.filter(r => userSkills.some((u: string) => u.includes(r.slice(0,5)) || r.includes(u.slice(0,5))));
-  if (required.length) score += Math.round((matched.length / required.length) * 40);
-  const riasec = career.riasecMatch ?? [];
-  const userCode = (profile?.topRiasecCluster ?? '').charAt(0);
-  if (userCode && riasec.includes(userCode)) score += 25;
-  if (career.demandLevel === 'Very High') score += 10;
-  else if (career.demandLevel === 'High') score += 7;
-  return Math.min(100, score);
-}
-
-interface Props { onNavigate: (r: string) => void }
-
-export function CareerAIScreen({ onNavigate }: Props) {
-  const { dark, colors: c } = useTheme();
-
-  const [careers,    setCareers]    = useState<Career[]>([]);
-  const [profile,    setProfile]    = useState<any>(null);
-  const [sortBy,     setSortBy]     = useState<'balanced' | 'interest' | 'marks'>('balanced');
-  const [loading,    setLoading]    = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [selected,   setSelected]   = useState<Career | null>(null);
-  const [chatOpen,   setChatOpen]   = useState(false);
-  const [chatMsg,    setChatMsg]    = useState('');
-  const [chatReply,  setChatReply]  = useState('');
-  const [chatLoading,setChatLoading]= useState(false);
-  const [picked, setPicked] = useState<string[]>([]);
-  const [compare, setCompare] = useState<any[] | null>(null);
-  const [targetTitle, setTargetTitle] = useState('');
-
-  const loadData = useCallback(async () => {
-    try {
-      const prof = await fetchProfile();
-      const matches = await fetchCareerMatches(sortBy).catch(() => null);
-      if (matches?.matches?.length) {
-        setCareers(matches.matches);
-      } else {
-        const recommendations = prof ? await fetchRecommendations(prof).catch(() => []) : [];
-        setCareers(recommendations.length ? recommendations : await fetchCareers());
-      }
-      setProfile(prof);
-      setTargetTitle(prof?.targetCareer || matches?.profile?.targetCareer || '');
-    } catch { /* handled */ }
-    finally { setLoading(false); setRefreshing(false); }
-  }, [sortBy]);
-
-  useEffect(() => { loadData(); }, [loadData]);
-
-  const ranked = careers
-    .map(car => ({ ...car, score: car.matchScore || computeScore(profile, car) }))
-    .sort((a, b) => b.score - a.score);
-
-  const sendChat = async () => {
-    if (!chatMsg.trim()) return;
-    setChatLoading(true);
-    const question = chatMsg.trim();
-    setChatMsg('');
-    try {
-      const reply = await chatWithAI(question, profile);
-      setChatReply(reply);
-    } catch {
-      setChatReply('AI counselor is unavailable right now. Please try again in a moment.');
-    } finally {
-      setChatLoading(false);
-    }
-  };
-
-  if (loading) {
-    return <View style={[styles.center, { backgroundColor: c.bg }]}><ActivityIndicator color={Colors.primary} size="large" /></View>;
-  }
-
+function MatchCard({ m, rank, isTarget, onTarget, onGap, selectable, selected, onSelect, busy }: {
+  m: any; rank: number; isTarget: boolean; onTarget: () => void; onGap: () => void;
+  selectable: boolean; selected: boolean; onSelect: () => void; busy: boolean;
+}) {
+  const { colors: c } = useTheme();
+  const [open, setOpen] = useState(rank === 1);
+  const car = m.career;
+  const degrees: string[] = car.degrees || [];
+  const salary = Number(car.startingSalaryPkr) || 0;
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
-      {/* Header */}
-      <View style={[styles.header, { borderBottomColor: c.border }]}>
+    <View style={[styles.card, { backgroundColor: c.surface, borderColor: selected ? Colors.primary : c.border, borderWidth: selected ? 2 : 1 }]}>
+      <View style={{ flexDirection: 'row', gap: Spacing.md }}>
+        <ProgressRing value={m.score} size={64} stroke={6} color={tone(m.score)} trackColor={c.surface2}>
+          <Text style={{ color: tone(m.score), fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>{m.score}%</Text>
+        </ProgressRing>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.headerTitle, { color: c.text }]}>Career AI</Text>
-          <Text style={[styles.headerSub, { color: c.muted }]}>
-            {sortBy === 'interest' ? 'Careers from your interest quiz' : sortBy === 'marks' ? 'Careers from your marks and group' : 'Ranked by interest, marks and skills'}
-          </Text>
-        </View>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          <TouchableOpacity
-            onPress={() => setSelected(ranked[0])}
-            style={[styles.chatBtn, { backgroundColor: Colors.accent }]}
-          >
-            <Text style={styles.chatBtnText}>👨‍👩‍👧 Parent Summary</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={() => setChatOpen(true)}
-            style={[styles.chatBtn, { backgroundColor: Colors.primary }]}
-          >
-            <Text style={styles.chatBtnText}>🤖 Ask AI</Text>
-          </TouchableOpacity>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
+            <Text style={{ color: c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.medium }}>#{rank}</Text>
+            <Text style={{ color: c.text, fontSize: FontSize.base, fontWeight: FontWeight.semibold }}>{car.title}</Text>
+            {isTarget && (
+              <View style={styles.targetTag}><Star size={11} color="#047857" fill="#047857" /><Text style={{ color: '#047857', fontSize: FontSize.xs, fontWeight: FontWeight.medium }}>My target</Text></View>
+            )}
+          </View>
+          <Text style={{ color: c.muted, fontSize: FontSize.xs, marginTop: 2 }}>{car.category} · {m.fit} · Interests {car.riasecCode}</Text>
+          {!!car.description && <Text style={{ color: c.text, fontSize: FontSize.sm, marginTop: 6, lineHeight: 19 }}>{car.description}</Text>}
         </View>
       </View>
+      {selectable && (
+        <TouchableOpacity onPress={onSelect} style={styles.compareTick} accessibilityRole="checkbox" accessibilityState={{ checked: selected }}>
+          {selected ? <SquareCheck size={17} color={Colors.primary} /> : <Square size={17} color={c.muted} />}
+          <Text style={{ color: c.text, fontSize: FontSize.xs }}>Compare</Text>
+        </TouchableOpacity>
+      )}
 
-      <View style={styles.sortRow}>
-        {([
-          ['balanced', 'Both'],
-          ['interest', 'By interest'],
-          ['marks', 'By marks'],
-        ] as const).map(([id, label]) => (
-          <TouchableOpacity
-            key={id}
-            onPress={() => { setSortBy(id); setLoading(true); }}
-            style={[styles.sortChip, { backgroundColor: sortBy === id ? Colors.primary : c.surface, borderColor: sortBy === id ? Colors.primary : c.border }]}
-          >
-            <Text style={{ color: sortBy === id ? '#fff' : c.text, fontWeight: FontWeight.semibold, fontSize: FontSize.sm }}>{label}</Text>
-          </TouchableOpacity>
+      <View style={{ gap: Spacing.sm }}>
+        {(m.factors || []).map((f: any) => (
+          <View key={f.key}>
+            <View style={styles.rowBetween}>
+              <Text style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.medium }}>{f.label}</Text>
+              <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{f.score}/{f.max}</Text>
+            </View>
+            <View style={[styles.bar, { backgroundColor: c.surface2 }]}>
+              <View style={{ height: '100%', width: `${(f.score / f.max) * 100}%`, backgroundColor: tone((f.score / f.max) * 100) }} />
+            </View>
+            <Text style={{ color: c.muted, fontSize: FontSize.xs, marginTop: 3 }}>{f.note}</Text>
+          </View>
         ))}
       </View>
 
-      {picked.length >= 2 && (
-        <TouchableOpacity
-          style={[styles.quizBanner, { backgroundColor: Colors.primaryLight, borderColor: Colors.primary }]}
-          onPress={async () => {
-            try { setCompare(await compareCareers(picked)); }
-            catch { setCompare(null); }
-          }}
-        >
-          <Text style={{ color: Colors.primaryHover, fontWeight: FontWeight.semibold }}>Compare {picked.length} selected careers</Text>
-        </TouchableOpacity>
-      )}
-      {!!targetTitle && <Text style={{ marginHorizontal: Spacing['2xl'], marginTop: Spacing.sm, color: Colors.primary }}>Target career: {targetTitle}</Text>}
-      {compare && (
-        <View style={{ paddingHorizontal: Spacing['2xl'], gap: 6 }}>
-          {compare.map((row: any) => (
-            <Text key={row.career?.id || row.id} style={{ color: c.text }}>{row.career?.title || row.title} · {row.score ?? row.matchScore}%</Text>
-          ))}
+      <TouchableOpacity onPress={() => setOpen((o) => !o)} accessibilityState={{ expanded: open }} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <ChevronDown size={16} color={c.text} style={{ transform: [{ rotate: open ? '180deg' : '0deg' }] }} />
+        <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>{open ? 'Hide details' : 'Why this career & how to get there'}</Text>
+      </TouchableOpacity>
+      {open && (
+        <View style={{ gap: Spacing.md }}>
+          {(m.strengths.length > 0 || m.gaps.length > 0) && (
+            <>
+              <View style={{ gap: 6 }}>
+                <Text style={[styles.overline, { color: '#047857' }]}>IN YOUR FAVOUR</Text>
+                {m.strengths.length ? m.strengths.map((s: string, i: number) => (
+                  <View key={i} style={styles.li}><CheckCircle2 size={15} color={Colors.primary} style={{ marginTop: 2 }} /><Text style={[styles.liText, { color: c.text }]}>{s}</Text></View>
+                )) : <Text style={{ color: c.muted, fontSize: FontSize.sm }}>Complete your profile to see your strengths.</Text>}
+              </View>
+              <View style={{ gap: 6 }}>
+                <Text style={[styles.overline, { color: '#b45309' }]}>TO WORK ON</Text>
+                {m.gaps.length ? m.gaps.map((s: string, i: number) => (
+                  <View key={i} style={styles.li}><Target size={15} color="#d97706" style={{ marginTop: 2 }} /><Text style={[styles.liText, { color: c.text }]}>{s}</Text></View>
+                )) : <Text style={{ color: c.muted, fontSize: FontSize.sm }}>Nothing major — keep going.</Text>}
+              </View>
+            </>
+          )}
+          {degrees.length > 0 && (
+            <View style={{ gap: 6 }}>
+              <View style={styles.li}><GraduationCap size={13} color={c.muted} /><Text style={[styles.overline, { color: c.muted }]}>DEGREES</Text></View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {degrees.map((d) => <Text key={d} style={[styles.pill, { backgroundColor: c.surface2, color: c.text }]}>{d}</Text>)}
+              </View>
+            </View>
+          )}
+          {!!car.pathway && (
+            <View style={{ gap: 6 }}>
+              <View style={styles.li}><Route size={13} color={c.muted} /><Text style={[styles.overline, { color: c.muted }]}>PATHWAY</Text></View>
+              <Text style={{ color: c.text, fontSize: FontSize.sm, lineHeight: 19 }}>{car.pathway}</Text>
+            </View>
+          )}
+          {(salary > 0 || !!car.demandLevel) && (
+            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>
+              {car.demandLevel ? `Demand: ${car.demandLevel}` : ''}{car.demandLevel && salary ? ' · ' : ''}{salary ? `Starting salary about Rs ${salary.toLocaleString('en-PK')} / month` : ''}
+            </Text>
+          )}
         </View>
       )}
-      <TouchableOpacity
-        style={[styles.quizBanner, { backgroundColor: Colors.primaryLight, borderColor: Colors.primary }]}
-        onPress={() => onNavigate('quiz')}
-        accessibilityRole="button"
-      >
-        <Text style={{ color: Colors.primaryHover, fontWeight: FontWeight.semibold, fontSize: FontSize.sm }}>
-          {profile?.topRiasecCluster
-            ? `Interest: ${profile.topRiasecCluster}  ·  Retake quiz to change →`
-            : 'Take the interest quiz for personalised matches →'}
-        </Text>
-      </TouchableOpacity>
 
-      <FlatList
-        data={ranked}
-        keyExtractor={item => item.id}
-        contentContainerStyle={styles.list}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); loadData(); }} tintColor={Colors.primary} />}
-        renderItem={({ item, index }) => (
-          <TouchableOpacity
-            onPress={() => setSelected(item)}
-            activeOpacity={0.85}
-            accessibilityRole="button"
-            accessibilityLabel={`${item.title} — ${item.score}% match`}
-          >
-            <Card style={styles.careerCard} dark={dark} elevated={index === 0}>
-              {/* Top row */}
-              <View style={styles.cardTop}>
-                <View style={styles.cardMeta}>
-                  {index < 3 && (
-                    <Text style={styles.rankBadge}>
-                      {index === 0 ? '🥇' : index === 1 ? '🥈' : '🥉'} Top Match
-                    </Text>
-                  )}
-                  <Text style={[styles.careerTitle, { color: c.text }]}>{item.title}</Text>
-                  <View style={styles.demandRow}>
-                    <View style={[styles.demandBadge, { backgroundColor: demandBadgeColor(item.demandLevel) + '20', borderColor: demandBadgeColor(item.demandLevel) }]}>
-                      <Text style={[styles.demandText, { color: demandBadgeColor(item.demandLevel) }]}>{item.demandLevel} Demand</Text>
-                    </View>
-                  </View>
-                </View>
-                {/* Score circle */}
-                <View style={[styles.scoreCircle, { borderColor: scoreColor(item.score) }]}>
-                  <Text style={[styles.scoreNum, { color: scoreColor(item.score) }]}>{item.score}</Text>
-                  <Text style={[styles.scorePct, { color: c.muted }]}>%</Text>
-                </View>
-              </View>
-
-              {/* Salary */}
-              <View style={[styles.salaryRow, { borderTopColor: c.border }]}>
-                <Text style={[styles.salaryLabel, { color: c.muted }]}>Entry salary</Text>
-                <Text style={[styles.salaryValue, { color: Colors.primary }]}>
-                  PKR {(item.avgSalaryPkrMonth / 1000).toFixed(0)}k / mo
-                </Text>
-              </View>
-
-              {/* Skills preview */}
-              <View style={styles.skillsRow}>
-                {(item.requiredSkills ?? []).slice(0, 3).map(sk => (
-                  <View key={sk} style={[styles.skillTag, { backgroundColor: c.surface2, borderColor: c.border }]}>
-                    <Text style={[styles.skillText, { color: c.muted }]}>{sk}</Text>
-                  </View>
-                ))}
-                {(item.requiredSkills?.length ?? 0) > 3 && (
-                  <View style={[styles.skillTag, { backgroundColor: c.surface2, borderColor: c.border }]}>
-                    <Text style={[styles.skillText, { color: c.muted }]}>+{item.requiredSkills.length - 3} more</Text>
-                  </View>
-                )}
-              </View>
-
-              <TouchableOpacity onPress={() => setPicked((s) => s.includes(item.id) ? s.filter((x) => x !== item.id) : s.length >= 3 ? s : [...s, item.id])}>
-                <Text style={[styles.detailHint, { color: picked.includes(item.id) ? Colors.gold : Colors.primary }]}>{picked.includes(item.id) ? 'Selected for compare' : 'Select to compare'}</Text>
-              </TouchableOpacity>
-              <Text style={[styles.detailHint, { color: Colors.primary }]}>Tap for WHY details →</Text>
-            </Card>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm }}>
+        <TouchableOpacity onPress={onGap} style={styles.primaryBtn}><Target size={15} color="#fff" /><Text style={styles.primaryText}>Skill gap</Text></TouchableOpacity>
+        {!isTarget && (
+          <TouchableOpacity onPress={onTarget} disabled={busy} style={[styles.ghostBtn, { borderColor: c.border, opacity: busy ? 0.5 : 1 }]}>
+            {busy ? <ActivityIndicator size="small" color={c.text} /> : <Star size={15} color={c.text} />}
+            <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>Set as my target</Text>
           </TouchableOpacity>
         )}
-      />
-
-      {/* Career Detail Modal */}
-      <Modal visible={!!selected} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setSelected(null)}>
-        {selected && (
-          <View style={[styles.modalContainer, { backgroundColor: c.bg }]}>
-            <View style={[styles.modalHandle, { backgroundColor: c.border }]} />
-            <ScrollView contentContainerStyle={styles.modalScroll}>
-              <View style={styles.modalHeader}>
-                <Text style={[styles.modalTitle, { color: c.text }]}>{selected.title}</Text>
-                <TouchableOpacity onPress={() => setSelected(null)} style={styles.closeBtn} accessibilityLabel="Close">
-                  <Text style={[styles.closeBtnText, { color: c.muted }]}>✕</Text>
-                </TouchableOpacity>
-              </View>
-
-              <View style={[styles.scoreRow, { backgroundColor: Colors.primary + '15', borderColor: Colors.primary }]}>
-                <Text style={[styles.scoreRowText, { color: Colors.primary }]}>
-                  {(selected as any).score}% Match Score
-                </Text>
-              </View>
-
-              <Text style={[styles.sectionHead, { color: c.text }]}>Why This Career?</Text>
-              <Text style={[styles.bodyText, { color: c.muted }]}>
-                {Array.isArray((selected as any).why) && (selected as any).why.length
-                  ? (selected as any).why.join('\n• ')
-                  : (selected as any).score >= 70
-                  ? `${selected.title} aligns strongly with your academic background and interests. Your profile shows good compatibility with the core requirements of this career.`
-                  : (selected as any).score >= 45
-                  ? `${selected.title} is a potential fit with some development needed. Building the missing skills listed below will significantly improve your readiness.`
-                  : `${selected.title} requires significant skill development. Consider completing the RIASEC quiz and updating your profile for a more accurate assessment.`}
-              </Text>
-
-              {(selected as any).entryTests?.length ? <>
-                <Text style={[styles.sectionHead, { color: c.text }]}>Relevant Entry Tests</Text>
-                <Text style={[styles.bodyText, { color: c.muted }]}>{(selected as any).entryTests.join(' • ')}</Text>
-              </> : null}
-
-              <Text style={[styles.sectionHead, { color: c.text }]}>Required Skills</Text>
-              <View style={styles.skillsGrid}>
-                {(selected.requiredSkills ?? []).map(sk => {
-                  const userSkills = (profile?.skills ?? []).map((s: any) => (typeof s === 'string' ? s : s.name ?? '').toLowerCase());
-                  const hasIt = userSkills.some((u: string) => u.includes(sk.toLowerCase().slice(0, 5)) || sk.toLowerCase().includes(u.slice(0, 5)));
-                  return (
-                    <View key={sk} style={[styles.skillTag, { backgroundColor: hasIt ? Colors.success + '20' : Colors.danger + '15', borderColor: hasIt ? Colors.success : Colors.danger }]}>
-                      <Text style={{ fontSize: FontSize.xs, color: hasIt ? Colors.success : Colors.danger, fontWeight: FontWeight.semibold }}>
-                        {hasIt ? '✓ ' : '✗ '}{sk}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
-
-              <Text style={[styles.sectionHead, { color: c.text }]}>Salary Range</Text>
-              <View style={[styles.salaryBlock, { backgroundColor: c.surface2, borderColor: c.border }]}>
-                <Text style={[styles.salaryBig, { color: Colors.primary }]}>
-                  PKR {(selected.avgSalaryPkrMonth / 1000).toFixed(0)}k – {(selected.avgSalaryPkrMonth * 2 / 1000).toFixed(0)}k / month
-                </Text>
-                <Text style={[styles.salaryNote, { color: c.muted }]}>Entry to mid-level in Pakistan</Text>
-              </View>
-
-              <Text style={[styles.sectionHead, { color: c.text }]}>Demand Outlook</Text>
-              <Text style={[styles.bodyText, { color: c.muted }]}>
-                {selected.demandLevel} demand — {selected.growthDemand ?? 'Growing field with strong prospects in Pakistan and globally.'}
-              </Text>
-
-              {!!(selected as any).factors?.length && (
-                <>
-                  <Text style={[styles.sectionHead, { color: c.text }]}>Match factors</Text>
-                  {(selected as any).factors.map((f: any, i: number) => (
-                    <Text key={i} style={[styles.bodyText, { color: c.muted }]}>{f.label || f.name || f.note}: {f.score ?? f.value ?? ''}</Text>
-                  ))}
-                </>
-              )}
-              <Button label="Set as my target" onPress={async () => { try { const title = await setTargetCareer(selected.id); setTargetTitle(title || selected.title); } catch { /* ignore */ } }} style={{ marginTop: Spacing['2xl'] }} />
-              <Button label="Start Skill Gap Analysis" onPress={() => { setSkillGapCareer(selected.id); setSelected(null); onNavigate('skillGap'); }} style={{ marginTop: Spacing.md }} />
-              <Button label="View Career Roadmap" onPress={() => { setSelected(null); onNavigate('roadmap'); }} variant="secondary" style={{ marginTop: Spacing.md }} />
-            </ScrollView>
-          </View>
-        )}
-      </Modal>
-
-      {/* AI Chat Modal */}
-      <Modal visible={chatOpen} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setChatOpen(false)}>
-        <View style={[styles.modalContainer, { backgroundColor: c.bg }]}>
-          <View style={[styles.modalHandle, { backgroundColor: c.border }]} />
-          <View style={[styles.modalHeader, { borderBottomColor: c.border, borderBottomWidth: 1 }]}>
-            <Text style={[styles.modalTitle, { color: c.text }]}>🤖 AI Career Counselor</Text>
-            <TouchableOpacity onPress={() => setChatOpen(false)} accessibilityLabel="Close chat">
-              <Text style={[styles.closeBtnText, { color: c.muted }]}>✕</Text>
-            </TouchableOpacity>
-          </View>
-          <ScrollView contentContainerStyle={styles.chatScroll}>
-            <Card dark={dark} style={styles.chatIntroCard}>
-              <Text style={[styles.bodyText, { color: c.muted }]}>
-                Ask anything about careers, university admissions, scholarships, or skill development in Pakistan.
-              </Text>
-            </Card>
-            {chatReply ? (
-              <Card dark={dark} style={[styles.chatReply, { borderLeftColor: Colors.primary }]}>
-                <Text style={[styles.bodyText, { color: c.text }]}>{chatReply}</Text>
-              </Card>
-            ) : null}
-            {chatLoading && <ActivityIndicator color={Colors.primary} style={{ marginTop: Spacing.xl }} />}
-          </ScrollView>
-          <View style={[styles.chatInputRow, { borderTopColor: c.border, backgroundColor: c.bg }]}>
-            <View style={{ flex: 1 }}>
-              <Input
-                value={chatMsg}
-                onChangeText={setChatMsg}
-                placeholder="Ask a career question..."
-                dark={dark}
-                onSubmitEditing={sendChat}
-                returnKeyType="send"
-              />
-            </View>
-            <Button label="Send" onPress={sendChat} loading={chatLoading} style={styles.sendBtn} />
-          </View>
-        </View>
-      </Modal>
+      </View>
     </View>
   );
 }
 
-const Colors2 = { primaryHover: '#047857' } as any;
+function CompareTable({ items, onClose }: { items: any[]; onClose: () => void }) {
+  const { colors: c } = useTheme();
+  const factor = (m: any, k: string) => m.factors.find((x: any) => x.key === k);
+  const rows: [string, (m: any) => string][] = [
+    ['Match', (m) => `${m.score}%`],
+    ...['interests', 'stream', 'skills', 'marks'].map((k) => [factor(items[0], k)?.label || k, (m: any) => { const f = factor(m, k); return f ? `${f.score}/${f.max}` : '—'; }] as [string, (m: any) => string]),
+    ['Category', (m) => m.career.category],
+    ['Interest code', (m) => m.career.riasecCode],
+    ['Usual groups', (m) => (m.career.streams || []).join(', ') || 'Any'],
+    ['Degrees', (m) => (m.career.degrees || []).join(', ') || '—'],
+    ['Skills you have', (m) => (m.have.length ? m.have.join(', ') : 'None yet')],
+    ['Skills to build', (m) => (m.missing.length ? m.missing.join(', ') : 'None')],
+  ];
+  return (
+    <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+      <View style={styles.rowBetween}>
+        <Text style={{ color: c.text, fontSize: FontSize.base, fontWeight: FontWeight.semibold }}>Comparison</Text>
+        <TouchableOpacity onPress={onClose} accessibilityLabel="Close comparison" style={{ padding: 6 }}><X size={16} color={c.muted} /></TouchableOpacity>
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator>
+        <View>
+          <View style={styles.tr}>
+            <View style={styles.th} />
+            {items.map((m) => <Text key={m.career.id} style={[styles.td, { color: c.text, fontWeight: FontWeight.semibold }]}>{m.career.title}</Text>)}
+          </View>
+          {rows.map(([label, fn]) => (
+            <View key={label} style={[styles.tr, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: c.border }]}>
+              <Text style={[styles.th, { color: c.muted }]}>{label}</Text>
+              {items.map((m) => <Text key={m.career.id} style={[styles.td, { color: label === 'Match' ? tone(m.score) : c.text, fontWeight: label === 'Match' ? FontWeight.bold : FontWeight.normal }]}>{fn(m)}</Text>)}
+            </View>
+          ))}
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+export function CareerAIScreen({ onNavigate }: { onNavigate: (r: string) => void }) {
+  const { colors: c } = useTheme();
+  const { plan, isPremium } = usePlan();
+  const [data, setData] = useState<any>(null);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [sortBy, setSortBy] = useState<Sort>('balanced');
+  const [category, setCategory] = useState('all');
+  const [selected, setSelected] = useState<string[]>([]);
+  const [compare, setCompare] = useState<any[] | null>(null);
+  const [busyTarget, setBusyTarget] = useState<string | null>(null);
+  const [compareError, setCompareError] = useState('');
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { data: json } = await apiClient.get('/api/career-ai/matches', { params: { sort: sortBy } });
+      setData(json); setError('');
+    } catch (e) { setError(errText(e, 'Could not load your matches.')); } finally { setLoading(false); }
+  }, [sortBy]);
+  useEffect(() => { void load(); }, [load]);
+  useLiveRefresh(load);
+
+  const rows: any[] = useMemo(() => data?.data || [], [data]);
+  const categories = useMemo(() => ['all', ...new Set(rows.map((m) => m.career.category))], [rows]);
+  const shown = rows.filter((m) => category === 'all' || m.career.category === category);
+  const p = data?.profile;
+
+  const setTarget = async (careerId: string) => {
+    setBusyTarget(careerId);
+    try {
+      const { data: json } = await apiClient.put('/api/career-ai/target', { careerId });
+      setData((d: any) => ({ ...d, profile: { ...d.profile, targetCareer: json.targetCareer } }));
+    } catch (e) { setError(errText(e, 'Could not save.')); } finally { setBusyTarget(null); }
+  };
+  const openGap = (careerId: string) => { setSkillGapCareer(careerId); onNavigate('skillGap'); };
+  const runCompare = async () => {
+    setCompareError('');
+    try {
+      const { data: json } = await apiClient.post('/api/career-ai/compare', { ids: selected });
+      setCompare(json.data);
+    } catch (e) { setCompareError(errText(e, 'Could not compare.')); }
+  };
+  const toggleSelect = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= 3 ? s : [...s, id]));
+
+  const profileSteps = p ? [
+    { done: !!p.riasec, label: p.riasec ? `Interests: ${String(p.riasec).split('').map((l: string) => RIASEC[l]).join(', ')}` : 'Take the interest quiz', hint: 'Interests count for 35% of each match. Retake the quiz to change this.', action: p.riasec ? 'Retake quiz' : 'Take quiz', tab: 'quiz' },
+    { done: !!p.stream || p.level === 'dae', label: p.stream ? `Group: ${p.stream}` : 'Add your group / stream', hint: 'Used to check which careers your group leads to.', action: 'Open settings', tab: 'settings' },
+    { done: p.skillsCount > 0, label: p.skillsCount ? `${p.skillsCount} skill${p.skillsCount === 1 ? '' : 's'} in your profile` : 'Add skills you already have', hint: 'Skills you list are matched against each career.', action: 'Add skills', tab: 'skillGap' },
+    { done: !!p.hasMarks, label: p.hasMarks ? 'Marks added' : 'Add your Matric / Inter marks', hint: 'Marks show how competitive your admissions will be.', action: 'Open settings', tab: 'settings' },
+  ] : [];
+  const completed = profileSteps.filter((s) => s.done).length;
+  const chip = (on: boolean, dark = false) => [styles.chip, { backgroundColor: on ? (dark ? c.text : Colors.primaryHover) : c.surface2 }];
+  const chipText = (on: boolean, dark = false) => ({ color: on ? (dark ? c.bg : '#fff') : c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.medium });
+
+  return (
+    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={false} onRefresh={() => void load()} tintColor={Colors.primary} />}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Sparkles size={22} color={Colors.primary} />
+        <Text style={[styles.title, { color: c.text }]}>Career AI</Text>
+      </View>
+      <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>
+        {sortBy === 'interest'
+          ? 'A different set of careers chosen from your interest quiz — not the marks list.'
+          : sortBy === 'marks'
+            ? 'A different set of careers chosen from your marks, grades and group — not the interest list.'
+            : 'Careers ranked against your interests, group, skills and marks.'}
+      </Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.sm }}>
+        <PlanBadge plan={plan} />
+        <TouchableOpacity onPress={() => void load()} disabled={loading} style={[styles.ghostBtn, { borderColor: c.border }]}>
+          {loading ? <ActivityIndicator size="small" color={c.text} /> : <RefreshCw size={15} color={c.text} />}
+          <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>Refresh</Text>
+        </TouchableOpacity>
+      </View>
+
+      {!!error && (
+        <View style={styles.errorBox} accessibilityRole="alert">
+          <AlertCircle size={15} color="#b91c1c" /><Text style={{ color: '#b91c1c', fontSize: FontSize.sm, flex: 1 }}>{error}</Text>
+        </View>
+      )}
+
+      {!data ? (!error && (
+        <View style={styles.loading}><ActivityIndicator color={c.muted} /><Text style={{ color: c.muted, fontSize: FontSize.sm }}>Calculating your matches…</Text></View>
+      )) : (
+        <>
+          {completed < profileSteps.length && (
+            <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+              <View style={styles.rowBetween}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><UserCog size={15} color={c.text} /><Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>Improve your matches</Text></View>
+                <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{completed} of {profileSteps.length} done</Text>
+              </View>
+              {profileSteps.map((s) => (
+                <View key={s.label} style={{ flexDirection: 'row', gap: Spacing.md, alignItems: 'flex-start' }}>
+                  {s.done ? <CheckCircle2 size={19} color={Colors.primary} /> : <Circle size={19} color={c.border} />}
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: s.done ? FontWeight.normal : FontWeight.medium }}>{s.label}</Text>
+                    {!s.done && <Text style={{ color: c.muted, fontSize: FontSize.xs, marginTop: 2 }}>{s.hint}</Text>}
+                  </View>
+                  {!s.done && <TouchableOpacity onPress={() => onNavigate(s.tab)}><Text style={{ color: '#047857', fontSize: FontSize.xs, fontWeight: FontWeight.medium }}>{s.action}</Text></TouchableOpacity>}
+                </View>
+              ))}
+            </View>
+          )}
+
+          {data.total === 0 ? (
+            <View style={[styles.empty, { borderColor: c.border }]}>
+              <ListChecks size={30} color={c.border} />
+              <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium, marginTop: 6 }}>No careers available yet</Text>
+              <Text style={{ color: c.muted, fontSize: FontSize.xs }}>An admin adds careers from Admin → Content → Careers.</Text>
+            </View>
+          ) : (
+            <>
+              <View style={styles.chips} accessibilityLabel="Rank careers by">
+                {([['balanced', 'Both'], ['interest', 'By interest'], ['marks', 'By marks']] as [Sort, string][]).map(([id, label]) => (
+                  <TouchableOpacity key={id} onPress={() => setSortBy(id)} accessibilityState={{ selected: sortBy === id }} style={chip(sortBy === id)}>
+                    <Text style={chipText(sortBy === id)}>{label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              <View style={styles.chips}>
+                {categories.map((cat) => (
+                  <TouchableOpacity key={cat} onPress={() => setCategory(cat)} accessibilityState={{ selected: category === cat }} style={chip(category === cat, true)}>
+                    <Text style={chipText(category === cat, true)}>{cat === 'all' ? 'All' : cat}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+              {isPremium && (
+                <TouchableOpacity onPress={() => void runCompare()} disabled={selected.length < 2} style={[styles.ghostBtn, { borderColor: c.border, alignSelf: 'flex-start', opacity: selected.length < 2 ? 0.5 : 1 }]}>
+                  <Columns3 size={15} color={c.text} /><Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>Compare {selected.length ? `(${selected.length})` : ''}</Text>
+                </TouchableOpacity>
+              )}
+              {isPremium && selected.length < 2 && (
+                <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }}><Info size={13} color={c.muted} /><Text style={{ color: c.muted, fontSize: FontSize.xs, flex: 1 }}>Tick “Compare” on two or three careers to see them side by side.</Text></View>
+              )}
+              {!!compareError && <Text style={{ color: Colors.danger, fontSize: FontSize.sm }}>{compareError}</Text>}
+              {compare && <CompareTable items={compare} onClose={() => setCompare(null)} />}
+
+              {shown.map((m) => (
+                <MatchCard key={m.career.id} m={m} rank={rows.indexOf(m) + 1}
+                  isTarget={p?.targetCareer === m.career.title}
+                  onTarget={() => void setTarget(m.career.id)} busy={busyTarget === m.career.id}
+                  onGap={() => openGap(m.career.id)}
+                  selectable={isPremium} selected={selected.includes(m.career.id)} onSelect={() => toggleSelect(m.career.id)} />
+              ))}
+
+              {data.limited && (
+                <UpgradeCard
+                  title={`${data.total - rows.length} more careers matched your profile`}
+                  text="Premium shows every match, lets you compare careers side by side and unlocks the full skill plan."
+                  onUpgrade={() => onNavigate('pricing')} />
+              )}
+              {!isPremium && !data.limited && (
+                <TouchableOpacity onPress={() => onNavigate('pricing')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={{ color: '#047857', fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>Compare careers with Premium</Text><ArrowRight size={15} color="#047857" />
+                </TouchableOpacity>
+              )}
+            </>
+          )}
+        </>
+      )}
+    </ScrollView>
+  );
+}
 
 const styles = StyleSheet.create({
-  center:         { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  header:         { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: Spacing['2xl'], borderBottomWidth: 1 },
-  headerTitle:    { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold },
-  headerSub:      { fontSize: FontSize.xs, marginTop: 2 },
-  chatBtn:        { flexDirection: 'row', paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm, borderRadius: Radius.full, alignItems: 'center' },
-  chatBtnText:    { color: '#fff', fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
-  quizBanner:     { margin: Spacing['2xl'], marginBottom: 0, padding: Spacing.lg, borderRadius: Radius.md, borderWidth: 1, borderStyle: 'dashed' },
-  sortRow:        { flexDirection: 'row', gap: Spacing.sm, paddingHorizontal: Spacing['2xl'], paddingTop: Spacing.lg },
-  sortChip:       { paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: Radius.full, borderWidth: 1 },
-  list:           { padding: Spacing['2xl'], gap: Spacing.lg, paddingBottom: 100 },
-  careerCard:     { gap: Spacing.md },
-  cardTop:        { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
-  cardMeta:       { flex: 1 },
-  rankBadge:      { fontSize: FontSize.xs, color: Colors.warning, fontWeight: FontWeight.bold, marginBottom: Spacing.xs },
-  careerTitle:    { fontSize: FontSize.lg, fontWeight: FontWeight.bold, marginBottom: Spacing.xs },
-  demandRow:      { flexDirection: 'row' },
-  demandBadge:    { paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: Radius.full, borderWidth: 1 },
-  demandText:     { fontSize: FontSize.xs, fontWeight: FontWeight.semibold },
-  scoreCircle:    { width: 56, height: 56, borderRadius: 28, borderWidth: 3, alignItems: 'center', justifyContent: 'center', marginLeft: Spacing.lg },
-  scoreNum:       { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, lineHeight: 20 },
-  scorePct:       { fontSize: FontSize.xs },
-  salaryRow:      { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: Spacing.md, borderTopWidth: 1 },
-  salaryLabel:    { fontSize: FontSize.sm },
-  salaryValue:    { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
-  skillsRow:      { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
-  skillsGrid:     { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs, marginBottom: Spacing.xl },
-  skillTag:       { paddingHorizontal: Spacing.sm, paddingVertical: 3, borderRadius: Radius.sm, borderWidth: 1 },
-  skillText:      { fontSize: FontSize.xs },
-  detailHint:     { fontSize: FontSize.xs, fontWeight: FontWeight.semibold, marginTop: Spacing.xs },
-  modalContainer: { flex: 1, paddingTop: Spacing.xl },
-  modalHandle:    { width: 40, height: 4, borderRadius: Radius.full, alignSelf: 'center', marginBottom: Spacing.lg },
-  modalScroll:    { padding: Spacing['2xl'], paddingBottom: 60 },
-  modalHeader:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing['2xl'], paddingBottom: Spacing.lg },
-  modalTitle:     { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold, flex: 1 },
-  closeBtn:       { padding: Spacing.sm },
-  closeBtnText:   { fontSize: FontSize.xl },
-  scoreRow:       { padding: Spacing.lg, borderRadius: Radius.md, borderWidth: 1, marginBottom: Spacing['2xl'], alignItems: 'center' },
-  scoreRowText:   { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold },
-  sectionHead:    { fontSize: FontSize.base, fontWeight: FontWeight.bold, marginBottom: Spacing.sm, marginTop: Spacing.xl },
-  bodyText:       { fontSize: FontSize.base, lineHeight: 22 },
-  salaryBlock:    { padding: Spacing.lg, borderRadius: Radius.md, borderWidth: 1, alignItems: 'center' },
-  salaryBig:      { fontSize: FontSize.xl, fontWeight: FontWeight.bold },
-  salaryNote:     { fontSize: FontSize.sm, marginTop: Spacing.xs },
-  chatScroll:     { padding: Spacing['2xl'], paddingBottom: 20 },
-  chatIntroCard:  { marginBottom: Spacing.xl },
-  chatReply:      { borderLeftWidth: 3, paddingLeft: Spacing.lg },
-  chatInputRow:   { flexDirection: 'row', alignItems: 'center', padding: Spacing.lg, borderTopWidth: 1, gap: Spacing.sm },
-  sendBtn:        { minWidth: 80 },
+  content:    { padding: Spacing.lg, paddingBottom: 100, gap: Spacing.md },
+  title:      { fontSize: FontSize['2xl'], fontWeight: FontWeight.semibold },
+  card:       { borderWidth: 1, borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.md },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  bar:        { height: 6, borderRadius: 3, overflow: 'hidden', marginTop: 4 },
+  targetTag:  { flexDirection: 'row', alignItems: 'center', gap: 3, paddingHorizontal: 6, paddingVertical: 2, borderRadius: Radius.md, backgroundColor: '#ecfdf5' },
+  compareTick:{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start' },
+  overline:   { fontSize: FontSize.xs, fontWeight: FontWeight.semibold, letterSpacing: 0.5 },
+  li:         { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
+  liText:     { fontSize: FontSize.sm, flex: 1, lineHeight: 19 },
+  pill:       { paddingHorizontal: 8, paddingVertical: 4, borderRadius: Radius.lg, fontSize: FontSize.xs, overflow: 'hidden' },
+  primaryBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: Radius.lg, backgroundColor: Colors.primaryHover },
+  primaryText:{ color: '#fff', fontSize: FontSize.sm, fontWeight: FontWeight.medium },
+  ghostBtn:   { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: Radius.lg, borderWidth: 1 },
+  errorBox:   { flexDirection: 'row', gap: 8, padding: Spacing.md, borderRadius: Radius.lg, backgroundColor: '#fef2f2' },
+  loading:    { paddingVertical: 60, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
+  empty:      { borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius['2xl'], paddingVertical: 50, alignItems: 'center', gap: 2 },
+  chips:      { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  chip:       { height: 32, paddingHorizontal: 12, borderRadius: Radius.lg, justifyContent: 'center' },
+  tr:         { flexDirection: 'row' },
+  th:         { width: 110, paddingVertical: 8, paddingRight: 8, fontSize: FontSize.xs, fontWeight: FontWeight.medium },
+  td:         { width: 160, paddingVertical: 8, paddingHorizontal: 8, fontSize: FontSize.sm },
 });

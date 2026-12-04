@@ -1,267 +1,270 @@
+/**
+ * FSc stream & entry-test career mapper — the mobile version of the website's tabs/FscMapperTab.jsx:
+ * marks/city/budget/interests/stream form → POST /api/calculate-fsc, the IBCC A-Level equivalence box,
+ * the matched careers and the Pakistan entry tests guide (GET /api/entry-tests).
+ */
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Linking } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import { Compass, CheckCircle2, ArrowRight, BookOpen, GraduationCap, Award, Calculator } from 'lucide-react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput } from 'react-native';
+import { Award, BookOpen, Calculator, ArrowRight, ChevronDown, ChevronUp, FileText } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { Card } from '../../components/Card';
-import { Button } from '../../components/Button';
+import { SelectField, SampleDataNotice } from '../../components/SelectField';
 import { fetchProfile } from '../../api/careers';
-import { normalizeStream } from '../../config/access';
+import { normalizeStream, streamsForLevel } from '../../config/access';
 import { apiClient } from '../../api/client';
 
-function groupFromStream(stream?: string | null) {
-  const s = normalizeStream(stream).toLowerCase();
-  if (!s) return null;
-  if (s.includes('medical') || s.includes('bio')) return FSC_GROUPS[0];
-  if (s.includes('engineer')) return FSC_GROUPS[1];
-  if (s.includes('ics') || s.includes('computer')) return FSC_GROUPS[2];
-  if (s.includes('icom') || s.includes('commerce')) return FSC_GROUPS[3];
-  if (s.includes('fa') || s.includes('human') || s.includes('art')) return FSC_GROUPS[4];
-  if (s.includes('a-level') || s.includes('alevel') || s.includes('ibcc')) return FSC_GROUPS[5];
-  return null;
-}
-
-const FSC_GROUPS = [
-  { id: 'pre_med', title: 'F.Sc Pre-Medical', keySubjects: 'Physics, Chemistry, Biology', unis: 'MBBS, BDS, Pharm-D, Biotechnology, Nursing', careers: 'Doctor, Surgeon, Pharmacist, Geneticist' },
-  { id: 'pre_eng', title: 'F.Sc Pre-Engineering', keySubjects: 'Physics, Chemistry, Mathematics', unis: 'BS Electrical, Mechanical, Civil, Mechatronics, CS', careers: 'Engineer, Architect, Product Designer' },
-  { id: 'ics', title: 'ICS (Computer Science)', keySubjects: 'Physics/Stats, Computer Science, Math', unis: 'BS Software Engineering, Computer Science, AI, Data Science', careers: 'Software Developer, AI Engineer, Cyber Analyst' },
-  { id: 'icom', title: 'I.Com (Commerce)', keySubjects: 'Accounting, Economics, Commerce, Math', unis: 'BBA, BS Accounting & Finance, CA, ACCA', careers: 'Chartered Accountant, Financial Analyst, Auditor' },
-  { id: 'fa', title: 'FA / Humanities', keySubjects: 'Civics, Fine Arts, Psychology, Economics', unis: 'LLB (Law), International Relations, Media Studies, English', careers: 'Advocate, Journalist, Diplomat, Graphic Designer' },
-  { id: 'alevels', title: 'A-Levels / IBCC Equivalence', keySubjects: 'Custom 3 Major Subjects (Math/Physics/Bio/Chem)', unis: 'Pakistani & Foreign University Admissions', careers: 'Global Professional Pathways' },
+const GRADE_OPTIONS = [
+  { value: '90', label: 'A* (90% Marks)' },
+  { value: '85', label: 'A (85% Marks)' },
+  { value: '75', label: 'B (75% Marks)' },
+  { value: '65', label: 'C (65% Marks)' },
+  { value: '55', label: 'D (55% Marks)' },
 ];
 
-const A_LEVEL_GRADES: Record<string, number> = {
-  'A*': 90,
-  'A': 85,
-  'B': 75,
-  'C': 65,
-  'D': 55,
-  'E': 45
-};
+const profileStream = (p: any) => normalizeStream(p?.education?.stream || p?.preferredStream || p?.stream || '');
 
 export function FscMapperScreen({ onNavigate }: Props) {
   const { dark, colors: c } = useTheme();
-  const [selectedStream, setSelectedStream] = useState(FSC_GROUPS[2]); // Default ICS
-  const [fscPct, setFscPct] = useState('76');
-  const [entryScore, setEntryScore] = useState('75');
-  const [calcResult, setCalcResult] = useState<any>(null);
-  const [calculating, setCalculating] = useState(false);
-  // Entry test guide (same data as the website): pattern, cut-offs, careers, dates, tips.
-  const [tests, setTests] = useState<any[]>([]);
-  const [openTest, setOpenTest] = useState<string | null>(null);
-  useEffect(() => {
-    apiClient.get('/api/entry-tests').then(({ data }) => setTests(Array.isArray(data?.data) ? data.data : [])).catch(() => setTests([]));
-  }, []);
   const [profile, setProfile] = useState<any>(null);
+  const [fscPct, setFscPct] = useState('80');
+  const [entryTestScore, setEntryTestScore] = useState('75');
+  const [stream, setStream] = useState('');
+  const [city, setCity] = useState('');
+  const [budgetAnnualPkr, setBudgetAnnualPkr] = useState('');
+  const [interests, setInterests] = useState('');
+  const [calcResult, setCalcResult] = useState<any>(null);
+  const [loading, setLoading] = useState(false);
+  const [expandedTest, setExpandedTest] = useState<string | null>(null);
+  const [tests, setTests] = useState<any[]>([]);
+  const [aLevelGrades, setALevelGrades] = useState(['90', '90', '90']);
 
   useEffect(() => {
+    apiClient.get('/api/entry-tests').then(({ data }) => setTests(Array.isArray(data?.data) ? data.data : [])).catch(() => setTests([]));
     fetchProfile().then((p) => {
       if (!p) return;
       setProfile(p);
-      const group = groupFromStream(p.preferredStream || p.education?.stream);
-      if (group) setSelectedStream(group);
       if (p.marks?.fscPct) setFscPct(String(p.marks.fscPct));
-      if (p.marks?.entryTestScore) setEntryScore(String(p.marks.entryTestScore));
+      if (p.marks?.entryTestScore) setEntryTestScore(String(p.marks.entryTestScore));
+      setStream(profileStream(p));
+      if (p.city) setCity(p.city);
+      const budget = p.budgetAnnualPkr || p.budget?.annualPkr;
+      if (budget) setBudgetAnnualPkr(String(budget));
+      setInterests(Array.isArray(p.interests) ? p.interests.join(', ') : (p.interests || ''));
     }).catch(() => {});
   }, []);
 
-  // IBCC A-Level Equivalence State
-  const [sub1Grade, setSub1Grade] = useState('A*');
-  const [sub2Grade, setSub2Grade] = useState('A');
-  const [sub3Grade, setSub3Grade] = useState('B');
-  const [ibccResult, setIbccResult] = useState<any>(null);
+  const streamChoices = streamsForLevel(profile?.education?.level);
+  const streamOptions = [
+    ...streamChoices.map((s) => ({ value: s, label: s })),
+    ...(stream && !streamChoices.includes(stream) ? [{ value: stream, label: stream }] : []),
+  ];
 
-  // Same server calculation as the website, so both apps show the same careers and campuses for the same marks.
+  const ibccPct = Math.round(aLevelGrades.reduce((sum, g) => sum + Number(g), 0) / aLevelGrades.length);
+  const ibccMarks = Math.round((ibccPct / 100) * 1100);
+
   const handleCalculateMerit = async () => {
-    setCalculating(true);
+    setLoading(true);
     try {
       const { data } = await apiClient.post('/api/calculate-fsc', {
-        fscPct: Number(fscPct) || 0,
-        entryTestScore: Number(entryScore) || 0,
-        stream: selectedStream.title,
-        city: profile?.city || '',
-        budgetAnnualPkr: profile?.budgetAnnualPkr || 0,
-        interests: Array.isArray(profile?.interests) ? profile.interests.join(', ') : (profile?.interests || ''),
-        topRiasecCluster: profile?.topRiasecCluster || '',
+        fscPct: parseFloat(fscPct) || 0,
+        entryTestScore: parseFloat(entryTestScore) || 0,
+        stream,
+        city,
+        budgetAnnualPkr,
+        interests,
+        topRiasecCluster: profile?.topRiasecCluster || profile?.riasecCode || '',
       });
-      setCalcResult({ aggregateScore: Number(data?.aggregateScore) || 0, matches: Array.isArray(data?.matches) ? data.matches.slice(0, 6) : [] });
-    } catch {
-      setCalcResult({ aggregateScore: 0, matches: [], error: 'Could not calculate right now. Please try again.' });
-    } finally { setCalculating(false); }
+      setCalcResult({
+        ...data,
+        aggregateScore: Number(data?.aggregateScore) || 0,
+        matches: Array.isArray(data?.matches) ? data.matches.map((career: any) => ({
+          ...career,
+          topUniversities: Array.isArray(career?.topUniversities) ? career.topUniversities : [],
+          entryTests: Array.isArray(career?.entryTests) ? career.entryTests : [],
+        })) : [],
+      });
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleCalculateIBCC = () => {
-    const m1 = A_LEVEL_GRADES[sub1Grade] || 75;
-    const m2 = A_LEVEL_GRADES[sub2Grade] || 75;
-    const m3 = A_LEVEL_GRADES[sub3Grade] || 75;
-    const avgPct = Math.round((m1 + m2 + m3) / 3);
-    const totalMarks = Math.round((avgPct / 100) * 1100);
-
-    setIbccResult({
-      avgPct,
-      totalMarks,
-      equivalenceCategory: totalMarks >= 880 ? 'Pre-Engineering / Pre-Medical Safe (80%+ Equivalence)' : 'General Science Safe',
-    });
-  };
+  const input = [styles.input, { borderColor: c.border, backgroundColor: c.surface, color: c.text }];
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: c.bg }]} contentContainerStyle={styles.content}>
-      <Animated.View entering={FadeInDown.duration(350)} style={styles.header}>
-        <Text style={styles.eyebrow}>INTERMEDIATE & HIGHER SECONDARY</Text>
-        <Text style={[styles.title, { color: c.text }]}>F.Sc & IBCC Pathway Mapper</Text>
-        <Text style={[styles.subtitle, { color: c.muted }]}>
-          Explore F.Sc subject combinations, calculate university aggregate cutoffs, and convert Cambridge A-Level grades to official IBCC marks.
+    <ScrollView style={[styles.container, { backgroundColor: c.bg }]} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <SampleDataNotice />
+
+      {/* Merit calculator card */}
+      <Card dark={dark} elevated style={styles.card}>
+        <View style={styles.row}>
+          <Award size={20} color="#059669" />
+          <Text style={[styles.h1, { color: c.text }]}>FSc Stream & Entry Test Career Path Mapper</Text>
+        </View>
+        <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Enter FSc Percentage & Entry Test Scores</Text>
+
+        <Field c={c} label="FSc / Inter Percentage %">
+          <TextInput value={fscPct} onChangeText={setFscPct} keyboardType="numeric" style={[input, { fontWeight: FontWeight.bold }]} />
+        </Field>
+        <Field c={c} label="Preferred city">
+          <TextInput value={city} onChangeText={setCity} placeholder="e.g. Islamabad" placeholderTextColor={c.muted} style={input} />
+        </Field>
+        <Field c={c} label="Annual budget (PKR)">
+          <TextInput value={budgetAnnualPkr} onChangeText={setBudgetAnnualPkr} keyboardType="numeric" placeholder="e.g. 250000" placeholderTextColor={c.muted} style={input} />
+        </Field>
+        <Field c={c} label="Interests or skills">
+          <TextInput value={interests} onChangeText={setInterests} placeholder="e.g. coding, maths" placeholderTextColor={c.muted} style={input} />
+        </Field>
+        <Field c={c} label="Entry Test Score % (or Marks)">
+          <TextInput value={entryTestScore} onChangeText={setEntryTestScore} keyboardType="numeric" style={[input, { fontWeight: FontWeight.bold }]} />
+        </Field>
+        <SelectField label="Preferred / Current Stream" value={stream} onChange={(v) => setStream(normalizeStream(v) || v)} options={streamOptions} placeholder="Select stream" />
+
+        <TouchableOpacity onPress={handleCalculateMerit} disabled={loading} style={[styles.primaryBtn, loading && { opacity: 0.7 }]} accessibilityRole="button">
+          <Calculator size={16} color="#fff" />
+          <Text style={styles.primaryBtnText}>{loading ? 'Calculating Merit Score...' : 'Match Eligible Careers & Merit Cutoffs'}</Text>
+        </TouchableOpacity>
+      </Card>
+
+      {/* IBCC Cambridge A-Level equivalence */}
+      <Card dark={dark} elevated style={styles.card}>
+        <View style={styles.row}>
+          <FileText size={20} color="#2563eb" />
+          <Text style={[styles.h2, { color: c.text, flex: 1 }]}>Cambridge O/A-Level IBCC Equivalence Calculator</Text>
+        </View>
+        <Text style={styles.ibccBadge}>Official IBCC Formula</Text>
+        <Text style={{ color: c.muted, fontSize: FontSize.xs, lineHeight: 17 }}>
+          Convert A-Level letter grades (A*, A, B, C, D) into certified IBCC percentage and 1100-mark aggregate for Pakistani medical and engineering admission.
         </Text>
-      </Animated.View>
-
-      {/* Stream Selector Horizontal Scroll */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.streamRow}>
-        {FSC_GROUPS.map((grp) => (
-          <TouchableOpacity
-            key={grp.id}
-            onPress={() => setSelectedStream(grp)}
-            style={[
-              styles.streamCard,
-              {
-                backgroundColor: selectedStream.id === grp.id ? Colors.primary : c.surface,
-                borderColor: selectedStream.id === grp.id ? Colors.primary : c.border
-              }
-            ]}
-          >
-            <Text style={[styles.streamTitle, { color: selectedStream.id === grp.id ? '#06110d' : c.text }]}>
-              {grp.title}
-            </Text>
-          </TouchableOpacity>
+        {['Subject 1', 'Subject 2', 'Subject 3'].map((sub, idx) => (
+          <View key={sub} style={[styles.subBox, { borderColor: c.border, backgroundColor: c.surface2 }]}>
+            <SelectField label={`${sub} Grade`} value={aLevelGrades[idx]} options={GRADE_OPTIONS}
+              onChange={(v) => setALevelGrades((prev) => prev.map((g, i) => (i === idx ? v : g)))} />
+          </View>
         ))}
-      </ScrollView>
-
-      {/* Stream Detail Card */}
-      <Card dark={dark} elevated style={styles.card}>
-        <Text style={[styles.detailHeading, { color: c.text }]}>{selectedStream.title}</Text>
-        <View style={styles.detailRow}>
-          <Text style={[styles.detailLabel, { color: c.muted }]}>Core Subjects:</Text>
-          <Text style={[styles.detailVal, { color: c.text }]}>{selectedStream.keySubjects}</Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Text style={[styles.detailLabel, { color: c.muted }]}>Eligible Degrees:</Text>
-          <Text style={[styles.detailVal, { color: Colors.primary, fontWeight: FontWeight.bold }]}>{selectedStream.unis}</Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Text style={[styles.detailLabel, { color: c.muted }]}>Top Careers:</Text>
-          <Text style={[styles.detailVal, { color: c.text }]}>{selectedStream.careers}</Text>
-        </View>
-      </Card>
-
-      {/* IBCC Cambridge A-Level Equivalence Calculator */}
-      <Card dark={dark} elevated style={styles.card}>
-        <View style={styles.ibccHeader}>
-          <Text style={[styles.detailHeading, { color: c.text }]}>Cambridge A-Level IBCC Equivalence</Text>
-          <Text style={styles.ibccBadge}>Official IBCC Formula</Text>
-        </View>
-
-        <Text style={[styles.label, { color: c.muted }]}>Select A-Level Subject Grades:</Text>
-
-        <View style={styles.grid3}>
-          {[{ label: 'Subject 1', val: sub1Grade, set: setSub1Grade }, { label: 'Subject 2', val: sub2Grade, set: setSub2Grade }, { label: 'Subject 3', val: sub3Grade, set: setSub3Grade }].map((item, idx) => (
-            <View key={idx} style={{ flex: 1 }}>
-              <Text style={[styles.label, { color: c.text }]}>{item.label}</Text>
-              <View style={styles.chipRow}>
-                {['A*', 'A', 'B', 'C'].map((g) => (
-                  <TouchableOpacity key={g} onPress={() => item.set(g)} style={[styles.chip, { backgroundColor: item.val === g ? Colors.accent : c.surface2 }]}>
-                    <Text style={[styles.chipText, { color: item.val === g ? '#fff' : c.text }]}>{g}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-          ))}
-        </View>
-
-        <Button title="Calculate Certified IBCC Equivalence Marks" onPress={handleCalculateIBCC} variant="secondary" style={{ marginTop: Spacing.xs }} />
-
-        {ibccResult && (
-          <View style={[styles.resultBox, { backgroundColor: c.surface2 }]}>
-            <View style={styles.resultHeader}>
-              <Text style={[styles.resultTitle, { color: c.text }]}>Converted IBCC Marks</Text>
-              <Text style={styles.aggBadge}>{ibccResult.totalMarks} / 1100 ({ibccResult.avgPct}%)</Text>
-            </View>
-            <Text style={[styles.ibccCatText, { color: Colors.primary }]}>{ibccResult.equivalenceCategory}</Text>
-          </View>
-        )}
-      </Card>
-
-      {/* Aggregate Cutoff Calculator */}
-      <Card dark={dark} elevated style={styles.card}>
-        <Text style={[styles.detailHeading, { color: c.text }]}>University Aggregate Estimator</Text>
-
-        <View style={styles.grid2}>
+        <View style={styles.ibccResult}>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.label, { color: c.text }]}>F.Sc / Inter Marks %</Text>
-            <TextInput value={fscPct} onChangeText={setFscPct} keyboardType="numeric" style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]} />
+            <Text style={{ color: '#0f172a', fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>Estimated IBCC Equivalent Marks:</Text>
+            <Text style={{ color: '#475569', fontSize: FontSize.xs }}>
+              {ibccPct >= 60 ? 'Meets eligibility for PMDC Medical & PEC Engineering entry tests.' : 'Below the 60% needed for PMDC Medical & PEC Engineering entry tests.'}
+            </Text>
           </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.label, { color: c.text }]}>Entry Test Score %</Text>
-            <TextInput value={entryScore} onChangeText={setEntryScore} keyboardType="numeric" style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]} />
-          </View>
+          <Text style={{ color: '#047857', fontWeight: FontWeight.extrabold, fontSize: FontSize.lg }}>{ibccMarks} / 1100 ({ibccPct}%)</Text>
         </View>
-
-        <Button title={calculating ? 'Calculating…' : 'Calculate University Aggregate'} onPress={handleCalculateMerit} disabled={calculating} style={{ marginTop: Spacing.sm }} />
-
-        {calcResult && (
-          <View style={styles.resultBox}>
-            <View style={styles.resultHeader}>
-              <Text style={[styles.resultTitle, { color: c.text }]}>Estimated Merit Aggregate</Text>
-              <Text style={styles.aggBadge}>{calcResult.aggregateScore}%</Text>
-            </View>
-            {!!calcResult.error && <Text style={{ color: Colors.danger }}>{calcResult.error}</Text>}
-            {calcResult.matches.map((car: any) => (
-              <View key={car.id} style={[styles.uniRow, { backgroundColor: c.surface2 }]}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.uniName, { color: c.text }]}>{car.title}</Text>
-                  <Text style={[styles.uniProg, { color: c.muted }]}>
-                    {(car.topUniversities || []).slice(0, 3).map((u: any) => (typeof u === 'string' ? u : `${u.name}${u.city ? ` (${u.city})` : ''}`)).join(', ') || 'Review university options'}
-                  </Text>
-                </View>
-                {/* Strong / Possible / Reach each get their own colour, as on the website. */}
-                <Text style={[styles.uniStatus, { color: car.fitCategory === 'Strong Match' ? Colors.primary : car.fitCategory === 'Possible Match' ? Colors.warning : Colors.danger }]}>{car.fitCategory}</Text>
-              </View>
-            ))}
-          </View>
-        )}
       </Card>
 
-      {tests.length > 0 && (
-        <Card dark={dark} elevated style={{ padding: Spacing.lg, gap: Spacing.sm }}>
-          <Text style={[styles.detailHeading, { color: c.text }]}>Entry test guide</Text>
-          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Which test unlocks which career, the paper pattern, typical cut-offs and when to register.</Text>
-          {tests.map((t) => {
-            const open = openTest === t.id;
+      {/* Calculator output */}
+      {calcResult && (
+        <Card dark={dark} elevated style={styles.card}>
+          <View style={[styles.row, { justifyContent: 'space-between', alignItems: 'flex-start' }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.h2, { color: c.text }]}>Matched Career Pathways</Text>
+              <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Based on Pakistan standard 50% FSc + 50% Entry Test aggregate formula</Text>
+            </View>
+            <View style={{ alignItems: 'flex-end' }}>
+              <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Your Aggregate</Text>
+              <Text style={{ color: '#047857', fontWeight: FontWeight.extrabold, fontSize: FontSize.xl }}>{calcResult.aggregateScore}%</Text>
+            </View>
+          </View>
+
+          {calcResult.matches.map((car: any) => {
+            const tone = car.fitCategory === 'Strong Match' ? { bg: '#d1fae5', fg: '#065f46' }
+              : car.fitCategory === 'Possible Match' ? { bg: '#fef3c7', fg: '#92400e' } : { bg: '#ffe4e6', fg: '#9f1239' };
             return (
-              <View key={t.id} style={{ borderWidth: 1, borderColor: c.border, borderRadius: Radius.lg, padding: Spacing.md, gap: 4 }}>
-                <TouchableOpacity onPress={() => setOpenTest(open ? null : t.id)}>
-                  <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>{t.name} {open ? '▾' : '▸'}</Text>
-                  <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{t.fullName}</Text>
+              <View key={car.id} style={[styles.matchCard, { borderColor: c.border, backgroundColor: c.surface2 }]}>
+                <View style={[styles.row, { justifyContent: 'space-between' }]}>
+                  <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.sm, flex: 1 }}>{car.title}</Text>
+                  <Text style={[styles.fitPill, { backgroundColor: tone.bg, color: tone.fg }]}>{car.fitCategory}</Text>
+                </View>
+                <Text numberOfLines={2} style={{ color: c.muted, fontSize: FontSize.xs }}>{car.description}</Text>
+                <View style={{ gap: 2 }}>
+                  <Detail c={c} k="Suggested campuses:" v={car.topUniversities.length ? car.topUniversities.map((u: any) => (typeof u === 'string' ? u : `${u.name} (${u.city})`)).join(', ') : 'Review university options'} />
+                  <Detail c={c} k="Entry Tests:" v={car.entryTests.join(', ')} />
+                  <Detail c={c} k="Past cutoff:" v={car.historicalCutoff || 'See the verified year on each university.'} />
+                  <Detail c={c} k="Scholarships:" v={(car.scholarships || []).join(', ') || 'HEC, PEEF, and provincial schemes'} />
+                  <Detail c={c} k="Monthly Salary PKR:" v={String(car.avgSalaryPkr ?? '')} />
+                </View>
+                {Array.isArray(car.why) && car.why.slice(0, 3).map((reason: string, i: number) => (
+                  <Text key={i} style={{ color: c.muted, fontSize: 11, lineHeight: 18 }}>• {reason}</Text>
+                ))}
+                <TouchableOpacity onPress={() => onNavigate?.('universities')} style={[styles.primaryBtn, { paddingVertical: 8 }]} accessibilityRole="button">
+                  <Text style={styles.primaryBtnText}>View University Merit Cutoffs</Text>
+                  <ArrowRight size={14} color="#fff" />
                 </TouchableOpacity>
-                {open && (
-                  <View style={{ gap: 3 }}>
-                    <Text style={{ color: c.text, fontSize: FontSize.xs }}><Text style={{ fontWeight: FontWeight.bold }}>Unlocks: </Text>{(t.targetCareers || []).join(', ')}</Text>
-                    <Text style={{ color: c.text, fontSize: FontSize.xs }}><Text style={{ fontWeight: FontWeight.bold }}>Syllabus / pattern: </Text>{t.testPattern}</Text>
-                    <Text style={{ color: c.text, fontSize: FontSize.xs }}><Text style={{ fontWeight: FontWeight.bold }}>Cut-offs: </Text>{t.cutoffRangePct}</Text>
-                    <Text style={{ color: c.text, fontSize: FontSize.xs }}><Text style={{ fontWeight: FontWeight.bold }}>Registration: </Text>{t.registrationMonth} · {t.conductedBy}</Text>
-                    {(t.preparationTips || []).map((tip: string) => <Text key={tip} style={{ color: c.muted, fontSize: FontSize.xs }}>• {tip}</Text>)}
-                    {!!t.officialUrl && (
-                      <TouchableOpacity onPress={() => Linking.openURL(t.officialUrl)}>
-                        <Text style={{ color: Colors.primary, fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>Official website ↗</Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                )}
               </View>
             );
           })}
         </Card>
       )}
+
+      {/* Entry test guide */}
+      <Card dark={dark} elevated style={styles.card}>
+        <View style={[styles.row, { paddingBottom: Spacing.sm, borderBottomWidth: 1, borderBottomColor: c.border }]}>
+          <BookOpen size={20} color="#059669" />
+          <Text style={[styles.h2, { color: c.text, flex: 1 }]}>Pakistan Entry Tests Guide (MDCAT, ECAT, NTS-NAT, NUMS, GAT)</Text>
+        </View>
+        {tests.length === 0 && (
+          <View style={{ alignItems: 'center', padding: Spacing.lg, gap: 4 }}>
+            <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>No entry tests yet</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.xs, textAlign: 'center' }}>Entry test details (MDCAT, ECAT, NET, etc.) will appear here once they are added.</Text>
+          </View>
+        )}
+        {tests.map((test) => {
+          const isExpanded = expandedTest === test.id;
+          return (
+            <View key={test.id} style={[styles.testBox, { borderColor: c.border, backgroundColor: c.surface2 }]}>
+              <TouchableOpacity onPress={() => setExpandedTest(isExpanded ? null : test.id)} style={[styles.row, { padding: Spacing.md }]} accessibilityRole="button" accessibilityState={{ expanded: isExpanded }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <View style={[styles.row, { flexWrap: 'wrap' }]}>
+                    <Text style={{ color: c.text, fontWeight: FontWeight.extrabold, fontSize: FontSize.sm }}>{test.name}</Text>
+                    <Text style={styles.conducted}>{test.conductedBy}</Text>
+                  </View>
+                  <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{test.fullName}</Text>
+                </View>
+                {isExpanded ? <ChevronUp size={20} color={c.muted} /> : <ChevronDown size={20} color={c.muted} />}
+              </TouchableOpacity>
+              {isExpanded && (
+                <View style={{ padding: Spacing.md, paddingTop: Spacing.sm, gap: Spacing.sm, backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.border }}>
+                  <Block c={c} k="Merit Cutoff & Eligibility:" v={test.cutoffRangePct} />
+                  <Block c={c} k="Syllabus and paper pattern:" v={test.testPattern} />
+                  <Block c={c} k="Registration Season:" v={test.registrationMonth} green />
+                  <View>
+                    <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>Preparation Tips:</Text>
+                    {(test.preparationTips || []).map((tip: string, idx: number) => (
+                      <Text key={idx} style={{ color: c.muted, fontSize: FontSize.xs, marginTop: 3 }}>• {tip}</Text>
+                    ))}
+                  </View>
+                </View>
+              )}
+            </View>
+          );
+        })}
+      </Card>
     </ScrollView>
+  );
+}
+
+function Field({ c, label, children }: { c: any; label: string; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: 4 }}>
+      <Text style={[styles.label, { color: c.text }]}>{label}</Text>
+      {children}
+    </View>
+  );
+}
+
+function Detail({ c, k, v }: { c: any; k: string; v: string }) {
+  return <Text style={{ color: c.text, fontSize: FontSize.xs }}><Text style={{ fontWeight: FontWeight.bold }}>{k}</Text> {v}</Text>;
+}
+
+function Block({ c, k, v, green }: { c: any; k: string; v: string; green?: boolean }) {
+  return (
+    <View>
+      <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>{k}</Text>
+      <Text style={{ color: green ? '#047857' : c.muted, fontWeight: green ? FontWeight.semibold : FontWeight.normal, fontSize: FontSize.xs, marginTop: 2 }}>{v}</Text>
+    </View>
   );
 }
 
@@ -271,35 +274,20 @@ interface Props {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: Spacing['2xl'], paddingBottom: 60, gap: Spacing.lg },
-  header: { gap: Spacing.xs },
-  eyebrow: { color: Colors.primary, fontSize: FontSize.xs, letterSpacing: 1.2, fontWeight: FontWeight.extrabold },
-  title: { fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
-  subtitle: { fontSize: FontSize.sm, lineHeight: 20 },
-  streamRow: { gap: Spacing.sm, paddingRight: Spacing.md },
-  streamCard: { paddingHorizontal: Spacing.lg, paddingVertical: Spacing.md, borderRadius: Radius.xl, borderWidth: 1 },
-  streamTitle: { fontSize: FontSize.xs, fontWeight: FontWeight.extrabold },
-  card: { padding: Spacing.xl, borderRadius: Radius['2xl'], gap: Spacing.sm },
-  detailHeading: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold },
-  detailRow: { gap: 2 },
-  detailLabel: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
-  detailVal: { fontSize: FontSize.sm },
-  ibccHeader: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: Spacing.xs },
-  ibccBadge: { backgroundColor: Colors.accent + '20', color: Colors.accent, fontSize: FontSize.xs, fontWeight: FontWeight.extrabold, paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: Radius.md },
-  grid2: { flexDirection: 'row', gap: Spacing.md },
-  grid3: { gap: Spacing.sm, marginTop: Spacing.xs },
+  content: { padding: Spacing.lg, paddingBottom: 60, gap: Spacing.lg },
+  card: { padding: Spacing.lg, borderRadius: Radius['2xl'], gap: Spacing.md },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  h1: { flex: 1, fontSize: FontSize.xl, fontWeight: FontWeight.bold },
+  h2: { fontSize: FontSize.base, fontWeight: FontWeight.bold },
   label: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
-  input: { borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: FontSize.sm, marginTop: 4 },
-  chipRow: { flexDirection: 'row', gap: 4, marginTop: 2 },
-  chip: { paddingHorizontal: Spacing.sm, paddingVertical: 4, borderRadius: Radius.md },
-  chipText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
-  resultBox: { padding: Spacing.md, borderRadius: Radius.lg, gap: Spacing.xs, marginTop: Spacing.sm },
-  resultHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  resultTitle: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
-  aggBadge: { backgroundColor: Colors.primary, color: '#06110d', fontSize: FontSize.xs, fontWeight: FontWeight.extrabold, paddingHorizontal: Spacing.md, paddingVertical: 4, borderRadius: Radius.full },
-  ibccCatText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
-  uniRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: Spacing.md, borderRadius: Radius.lg },
-  uniName: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
-  uniProg: { fontSize: FontSize.xs },
-  uniStatus: { fontSize: FontSize.xs, color: Colors.primary, fontWeight: FontWeight.extrabold },
+  input: { borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md, paddingVertical: 8, fontSize: FontSize.sm },
+  primaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#059669', borderRadius: Radius.xl, paddingVertical: 11, paddingHorizontal: Spacing.lg },
+  primaryBtnText: { color: '#fff', fontWeight: FontWeight.bold, fontSize: FontSize.xs },
+  ibccBadge: { alignSelf: 'flex-start', backgroundColor: '#eff6ff', color: '#1d4ed8', borderColor: '#bfdbfe', borderWidth: 1, fontSize: FontSize.xs, fontWeight: FontWeight.bold, paddingHorizontal: 10, paddingVertical: 3, borderRadius: Radius.md },
+  subBox: { padding: Spacing.sm, borderRadius: Radius.xl, borderWidth: 1 },
+  ibccResult: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, padding: Spacing.md, borderRadius: Radius.xl, backgroundColor: '#ecfdf5', borderWidth: 1, borderColor: '#a7f3d0' },
+  matchCard: { padding: Spacing.lg, borderRadius: Radius['2xl'], borderWidth: 1, gap: Spacing.sm },
+  fitPill: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: Radius.sm, fontSize: 11, fontWeight: FontWeight.bold, overflow: 'hidden' },
+  testBox: { borderWidth: 1, borderRadius: Radius.xl, overflow: 'hidden' },
+  conducted: { fontSize: 11, paddingHorizontal: 8, paddingVertical: 2, borderRadius: Radius.sm, backgroundColor: '#d1fae5', color: '#065f46', fontWeight: FontWeight.bold, overflow: 'hidden' },
 });

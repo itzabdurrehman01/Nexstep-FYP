@@ -1,250 +1,367 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Modal, Alert, TextInput } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import { CheckCircle2, Sparkles, Zap, Award, CreditCard, X } from 'lucide-react-native';
+/**
+ * Plans — the mobile version of the website's tabs/PricingTab.jsx: plans from the server, current plan,
+ * pending payment with withdraw, manual checkout (JazzCash / Easypaisa / bank with admin approval),
+ * payment history and "How payment works".
+ */
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Modal, Platform, KeyboardAvoidingView } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import * as ImagePicker from 'expo-image-picker';
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import {
+  Crown, Check, AlertCircle, CheckCircle2, Copy, Smartphone, Landmark, X, Upload, Clock, Receipt, Info,
+} from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
-import { Card } from '../../components/Card';
-import { Button } from '../../components/Button';
-import { apiClient } from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
+import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { API_BASE_URL, apiClient, authHeader } from '../../api/client';
 import { fetchPaymentAccount, submitManualPayment, withdrawManualPayment } from '../../api/features';
+import { useLiveRefresh } from '../../utils/liveData';
 
-const CheckCircle2Icon: any = CheckCircle2;
-const XIcon: any = X;
+const GREEN = '#059669';
+const rs = (n: unknown) => `Rs ${Number(n || 0).toLocaleString('en-PK')}`;
+const fmtDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+const fmtDateTime = (d: Date) => d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+const PERIOD: Record<string, string> = { MONTHLY: '/ month', QUARTERLY: '/ 3 months', ANNUAL: '/ year', LIFETIME: 'once' };
+const STATUS: Record<string, { label: string; bg: string; fg: string }> = {
+  COMPLETED: { label: 'Approved', bg: 'rgba(16,185,129,0.12)', fg: '#047857' },
+  PROCESSING: { label: 'Waiting for approval', bg: 'rgba(245,158,11,0.14)', fg: '#b45309' },
+  PENDING: { label: 'Started', bg: 'rgba(100,116,139,0.14)', fg: '#475569' },
+  FAILED: { label: 'Not approved', bg: 'rgba(239,68,68,0.12)', fg: '#b91c1c' },
+  CANCELLED: { label: 'Withdrawn', bg: 'rgba(100,116,139,0.14)', fg: '#475569' },
+  REFUNDED: { label: 'Refunded', bg: 'rgba(100,116,139,0.14)', fg: '#475569' },
+};
+const METHOD_ICON: Record<string, any> = { JAZZCASH: Smartphone, EASYPAISA: Smartphone, BANK_TRANSFER: Landmark };
+const METHOD_LABEL: Record<string, string> = { JAZZCASH: 'JazzCash', EASYPAISA: 'Easypaisa', BANK_TRANSFER: 'Bank transfer', CARD: 'Card' };
+const errMsg = (e: any) => e?.response?.data?.error || e?.message || 'Something went wrong.';
 
-const PAYMENT_METHODS = [
-  { id: 'JAZZCASH', name: 'JazzCash Mobile Wallet', icon: '📱', desc: 'Hosted JazzCash checkout' },
-  { id: 'EASYPAISA', name: 'Easypaisa Wallet', icon: '📲', desc: 'Hosted Easypaisa checkout' },
-  { id: 'CARD', name: 'Credit / Debit Card', icon: '💳', desc: 'Available after card gateway integration' },
-  { id: 'BANK_TRANSFER', name: 'Bank Transfer', icon: '🏛️', desc: 'Manual verification by the NexStep team' },
-];
-
-const PLANS = [
-  { slug: 'free', name: 'Student Free', price: 'PKR 0', period: 'Forever Free', features: ['Grade 8 & Matric Evaluator', 'F.Sc Stream Eligibility Calculator', 'University & Scholarship Directory', 'Basic Resume Builder'], isPopular: false },
-  { slug: 'premium', name: 'Student Pro AI', price: 'PKR 999', period: 'per month', features: ['Everything in Free', 'Unlimited AI Mock Interviews', 'Full Skill Gap Action Plan', 'ATS Resume Score Optimizer', 'Priority 1-on-1 Counselor Access'], isPopular: true },
-  { slug: 'pro', name: 'Institutional / School', price: 'PKR 1,999', period: 'per month', features: ['Bulk Student Enrollment', 'School Analytics Dashboard', 'Dedicated Career Guidance Expert', 'Custom BISE Board Integration'], isPopular: false },
-];
+type Plan = { id: string; slug: string; name: string; price_pkr: number; billing_period: string; description?: string; features?: string[] };
+type Method = { method: string; label: string; accountTitle?: string; accountNumber?: string; bankName?: string; iban?: string };
 
 export function PricingScreen() {
-  const { dark, colors: c } = useTheme();
-  const [selectedPlan, setSelectedPlan] = useState<any | null>(null);
-  const [selectedGateway, setSelectedGateway] = useState('');
-  const [plans, setPlans] = useState(PLANS);
-  const [providers, setProviders] = useState<any[]>([]);
-  const [paymentLoading, setPaymentLoading] = useState(true);
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [account, setAccount] = useState<any>(null);
-  const [txId, setTxId] = useState('');
-  const [senderName, setSenderName] = useState('');
-  const [senderAccount, setSenderAccount] = useState('');
+  const { colors: c } = useTheme();
+  const { user } = useAuth();
+  const [plans, setPlans] = useState<Plan[] | null>(null);
+  const [me, setMe] = useState<any>(null);
+  const [methods, setMethods] = useState<Method[]>([]);
+  const [instructions, setInstructions] = useState('');
+  const [history, setHistory] = useState<any[]>([]);
+  const [checkoutPlan, setCheckoutPlan] = useState<Plan | null>(null);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const providersById = useMemo(() => Object.fromEntries(providers.map((provider) => [provider.id, provider])), [providers]);
-  const selectedProvider = providersById[selectedGateway];
-
-  useEffect(() => {
-    let active = true;
-    fetchPaymentAccount().then(setAccount).catch(() => {});
-    Promise.all([apiClient.get('/api/payments/plans'), apiClient.get('/api/payments/providers')])
-      .then(([plansResponse, providersResponse]) => {
-        if (!active) return;
-        const apiPlans = Array.isArray(plansResponse.data?.data) ? plansResponse.data.data : [];
-        if (apiPlans.length) {
-          setPlans(apiPlans.map((plan: any) => ({
-            slug: plan.slug,
-            name: plan.name,
-            price: Number(plan.price_pkr) === 0 ? 'PKR 0' : `PKR ${Number(plan.price_pkr).toLocaleString('en-PK')}`,
-            period: plan.billing_period ? `per ${plan.billing_period}` : 'per month',
-            features: Array.isArray(plan.features) ? plan.features : [],
-            isPopular: plan.slug === 'premium',
-          })));
-        }
-        setProviders(Array.isArray(providersResponse.data?.data) ? providersResponse.data.data : []);
-      })
-      .catch(() => {
-        if (active) setProviders([]);
-      })
-      .finally(() => {
-        if (active) setPaymentLoading(false);
-      });
-    return () => { active = false; };
+  const loadAccount = useCallback(async () => {
+    try {
+      const [acc, mm] = await Promise.all([fetchPaymentAccount(), apiClient.get('/api/payments/manual-methods')]);
+      setMe(acc.me); setMethods(acc.methods); setHistory(acc.history); setInstructions(mm.data?.instructions || '');
+    } catch (e) { setError(errMsg(e)); }
   }, []);
 
   useEffect(() => {
-    const firstAvailable = PAYMENT_METHODS.find((method) => providersById[method.id]?.enabled);
-    if (!providersById[selectedGateway]?.enabled) setSelectedGateway(firstAvailable?.id ?? '');
-  }, [providersById, selectedGateway]);
+    apiClient.get('/api/payments/plans')
+      .then(({ data }) => setPlans(Array.isArray(data?.data) ? data.data : []))
+      .catch((e) => { setError(errMsg(e)); setPlans([]); });
+  }, []);
+  useEffect(() => { void loadAccount(); }, [loadAccount]);
+  useLiveRefresh(loadAccount);
 
-  const handleCheckout = async () => {
-    if (!selectedPlan) return;
-    if (selectedPlan.price !== 'PKR 0' && !selectedProvider?.enabled) {
-      Alert.alert('Payment unavailable', 'This payment method is not configured yet. Please select an available option or contact support.');
-      return;
-    }
+  const premium = me?.tier === 'premium';
+  const pending = me?.pending;
+  const monthly = plans?.find((p) => p.slug === 'premium');
 
-    setIsProcessing(true);
-    try {
-      if (selectedPlan.price === 'PKR 0') {
-        const { data } = await apiClient.post('/api/payments/initiate', { planSlug: selectedPlan.slug, provider: 'BANK_TRANSFER' });
-        if (data.status === 'activated') Alert.alert('Plan activated', 'Your free plan is now active.', [{ text: 'OK', onPress: () => setSelectedPlan(null) }]);
-        return;
-      }
-      if (!txId.trim() || !senderName.trim()) {
-        Alert.alert('Payment details', 'Enter the transaction ID and the name you paid from — same as the website.');
-        return;
-      }
-      await submitManualPayment({
-        planSlug: selectedPlan.slug,
-        method: selectedGateway || 'JAZZCASH',
-        transactionId: txId.trim(),
-        senderName: senderName.trim(),
-        senderAccount: senderAccount.trim(),
-        paidAt: new Date().toISOString(),
-        note: 'Submitted from the NexStep mobile app',
-      });
-      Alert.alert('Submitted', 'Your payment is waiting for admin approval, just like on the website.');
-      setSelectedPlan(null);
-      setAccount(await fetchPaymentAccount());
-    } catch (error: any) {
-      Alert.alert('Checkout could not start', error?.response?.data?.error || 'Please check your connection and try again.');
-    } finally {
-      setIsProcessing(false);
-    }
+  const withdraw = async () => {
+    setBusy(true);
+    try { await withdrawManualPayment(pending.id); setNotice('Your payment submission was withdrawn.'); await loadAccount(); }
+    catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
   };
 
+  const card = [styles.card, { backgroundColor: c.surface, borderColor: c.border }];
+
   return (
-    <ScrollView style={[styles.container, { backgroundColor: c.bg }]} contentContainerStyle={styles.content}>
-      <Animated.View entering={FadeInDown.duration(350)} style={styles.header}>
-        <Text style={styles.eyebrow}>TRANSPARENT SUBSCRIPTIONS</Text>
-        <Text style={[styles.title, { color: c.text }]}>Pricing Plans</Text>
-        <Text style={[styles.subtitle, { color: c.muted }]}>
-          Choose the right plan to accelerate your career and academic journey. Supports all Pakistani payment gateways.
-        </Text>
-      </Animated.View>
+    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={styles.content}>
+      <View style={{ gap: 4 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Crown size={24} color={GREEN} />
+          <Text style={{ color: c.text, fontSize: FontSize['2xl'], fontWeight: FontWeight.bold }}>Plans</Text>
+        </View>
+        <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>Start free. Upgrade to Premium for every career match, full skill plans and unlimited mentor-reviewed interviews.</Text>
+      </View>
 
-      {plans.map((plan, i) => (
-        <Card key={i} dark={dark} elevated style={[styles.card, plan.isPopular && { borderColor: Colors.primary, borderWidth: 2 }]}>
-          {plan.isPopular && (
-            <View style={styles.popBadge}>
-              <Text style={styles.popText}>MOST POPULAR FOR STUDENTS</Text>
-            </View>
-          )}
+      {!!notice && <View style={[styles.banner, styles.bannerOk]}><CheckCircle2 size={16} color="#047857" /><Text style={{ color: '#047857', flex: 1, fontSize: FontSize.sm }}>{notice}</Text></View>}
+      {!!error && <View style={[styles.banner, styles.bannerErr]} accessibilityRole="alert"><AlertCircle size={16} color="#b91c1c" /><Text style={{ color: '#b91c1c', flex: 1, fontSize: FontSize.sm }}>{error}</Text></View>}
 
-          <Text style={[styles.planName, { color: c.text }]}>{plan.name}</Text>
-          <View style={styles.priceRow}>
-            <Text style={[styles.priceVal, { color: plan.isPopular ? Colors.primary : c.text }]}>{plan.price}</Text>
-            <Text style={[styles.pricePeriod, { color: c.muted }]}> / {plan.period}</Text>
-          </View>
-
-          <View style={styles.featureList}>
-            {plan.features.map((feat, idx) => (
-              <View key={idx} style={styles.featRow}>
-                <CheckCircle2Icon size={16} color={Colors.primary} />
-                <Text style={[styles.featText, { color: c.text }]}>{feat}</Text>
-              </View>
-            ))}
-          </View>
-
-          <Button
-            title={plan.price === 'PKR 0' ? 'Activate Free Plan' : 'Select Secure Checkout'}
-            onPress={() => {
-              setSelectedPlan(plan);
-            }}
-            variant={plan.isPopular ? 'primary' : 'secondary'}
-          />
-        </Card>
-      ))}
-
-      {/* Local Payment Gateway Modal */}
-      <Modal visible={!!selectedPlan} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: c.surface }]}>
-            {selectedPlan && (
-              <>
-                <View style={styles.modalHeader}>
-                  <View>
-                    <Text style={styles.eyebrow}>PAKISTANI PAYMENT GATEWAY</Text>
-                    <Text style={[styles.modalTitle, { color: c.text }]}>Checkout: {selectedPlan.name}</Text>
-                  </View>
-                  <TouchableOpacity onPress={() => setSelectedPlan(null)}>
-                    <XIcon size={22} color={c.text} />
-                  </TouchableOpacity>
-                </View>
-
-                <Text style={[styles.subtitle, { color: c.muted }]}>{selectedPlan.price === 'PKR 0' ? 'Activate the free plan for your account.' : `Select an available payment method (${selectedPlan.price}):`}</Text>
-
-                {selectedPlan.price !== 'PKR 0' && PAYMENT_METHODS.map((pm) => {
-                  const provider = providersById[pm.id];
-                  const isAvailable = Boolean(provider?.enabled);
-                  return (
-                  <TouchableOpacity
-                    key={pm.id}
-                    disabled={!isAvailable}
-                    onPress={() => isAvailable && setSelectedGateway(pm.id)}
-                    style={[
-                      styles.gwCard,
-                      {
-                        backgroundColor: selectedGateway === pm.id && isAvailable ? Colors.primary + '15' : c.surface2,
-                        borderColor: selectedGateway === pm.id && isAvailable ? Colors.primary : c.border,
-                        opacity: isAvailable ? 1 : 0.55,
-                      }
-                    ]}
-                  >
-                    <Text style={{ fontSize: 22 }}>{pm.icon}</Text>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.gwTitle, { color: c.text }]}>{pm.name}</Text>
-                      <Text style={[styles.gwDesc, { color: c.muted }]}>{isAvailable ? pm.desc : paymentLoading ? 'Checking availability…' : provider?.reason || 'Unavailable'}</Text>
-                    </View>
-                  </TouchableOpacity>
-                  );
-                })}
-
-                <TextInput value={txId} onChangeText={setTxId} placeholder="Transaction / JazzCash ID" placeholderTextColor={c.muted} style={{ borderWidth: 1, borderColor: c.border, borderRadius: 10, padding: 10, color: c.text }} />
-                <TextInput value={senderName} onChangeText={setSenderName} placeholder="Sender name" placeholderTextColor={c.muted} style={{ borderWidth: 1, borderColor: c.border, borderRadius: 10, padding: 10, color: c.text }} />
-                <TextInput value={senderAccount} onChangeText={setSenderAccount} placeholder="Sender account / mobile (optional)" placeholderTextColor={c.muted} style={{ borderWidth: 1, borderColor: c.border, borderRadius: 10, padding: 10, color: c.text }} />
-                {account?.methods?.length ? <Text style={[styles.securityNote, { color: c.muted }]}>Pay to the JazzCash / Easypaisa / bank details shown on the website, then submit the same proof here.</Text> : null}
-                {account?.history?.filter((h: any) => h.status === 'PROCESSING' || h.status === 'PENDING').map((h: any) => (
-                  <Button key={h.id} title={`Withdraw pending ${h.id.slice(0, 6)}`} variant="ghost" onPress={async () => { await withdrawManualPayment(h.id); setAccount(await fetchPaymentAccount()); }} />
-                ))}
-                <Text style={[styles.securityNote, { color: c.muted }]}>NexStep never asks for your card number, wallet PIN, or CNIC in the app.</Text>
-                <Button
-                  title={selectedPlan.price === 'PKR 0' ? 'Activate Free Plan' : `Continue with ${PAYMENT_METHODS.find(m => m.id === selectedGateway)?.name || 'an available payment method'}`}
-                  onPress={handleCheckout}
-                  loading={isProcessing}
-                  disabled={selectedPlan.price !== 'PKR 0' && !selectedProvider?.enabled}
-                  style={{ marginTop: Spacing.sm }}
-                />
-              </>
-            )}
+      {me && (
+        <View style={[card, { flexDirection: 'row', alignItems: 'center', gap: Spacing.md }, premium && { borderColor: 'rgba(16,185,129,0.5)' }]}>
+          <View style={[styles.crownBox, { backgroundColor: premium ? 'rgba(16,185,129,0.15)' : c.surface2 }]}><Crown size={20} color={premium ? GREEN : c.muted} /></View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.base }}>{premium ? me.planName : 'Free plan'}</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{premium ? `Active until ${fmtDate(me.expiresAt)}. Paying again adds time to your plan.` : 'You are on the Free plan.'}</Text>
           </View>
         </View>
-      </Modal>
+      )}
+
+      {pending && (
+        <View style={[card, { borderColor: 'rgba(245,158,11,0.5)', backgroundColor: 'rgba(245,158,11,0.06)', gap: 6 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Clock size={16} color="#b45309" /><Text style={{ color: '#b45309', fontWeight: FontWeight.bold }}>Payment waiting for approval</Text></View>
+          <Text style={{ color: c.text, fontSize: FontSize.sm }}>{pending.plan_name} · {rs(pending.amount_pkr)} · {METHOD_LABEL[pending.provider] || pending.provider} · TID {pending.manual_details?.transactionId} · sent {fmtDate(pending.initiated_at)}</Text>
+          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>You will get a notification when an admin approves it.</Text>
+          <TouchableOpacity onPress={withdraw} disabled={busy} style={[styles.btnGhost, { borderColor: c.border, alignSelf: 'flex-start' }]}>
+            {busy && <ActivityIndicator size="small" color={c.text} />}
+            <Text style={{ color: c.text, fontWeight: FontWeight.medium, fontSize: FontSize.sm }}>Withdraw submission</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+
+      {!plans ? <ActivityIndicator color={GREEN} style={{ marginVertical: Spacing.xl }} /> : plans.map((p) => {
+        const paid = Number(p.price_pkr) > 0;
+        const saving = p.billing_period === 'ANNUAL' && monthly ? monthly.price_pkr * 12 - p.price_pkr : 0;
+        const highlight = p.slug === 'premium';
+        return (
+          <View key={p.id} style={[card, { gap: Spacing.sm }, highlight && { borderColor: '#10b981', borderWidth: 2 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+              <Text style={{ color: c.text, fontSize: FontSize.lg, fontWeight: FontWeight.bold, flex: 1 }}>{p.name}</Text>
+              {saving > 0 && <View style={styles.saveBadge}><Text style={{ color: '#047857', fontSize: 11, fontWeight: FontWeight.bold }}>Save {rs(saving)}</Text></View>}
+            </View>
+            <Text><Text style={{ color: c.text, fontSize: FontSize['3xl'], fontWeight: FontWeight.bold }}>{paid ? rs(p.price_pkr) : 'Free'}</Text>{paid && <Text style={{ color: c.muted, fontSize: FontSize.sm }}> {PERIOD[p.billing_period] || ''}</Text>}</Text>
+            {!!p.description && <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{p.description}</Text>}
+            <View style={{ gap: 6, marginVertical: 4 }}>
+              {(p.features || []).map((f) => (
+                <View key={f} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}><Check size={16} color={GREEN} style={{ marginTop: 2 }} /><Text style={{ color: c.text, fontSize: FontSize.sm, flex: 1 }}>{f}</Text></View>
+              ))}
+            </View>
+            {!paid ? (
+              <Text style={{ color: c.muted, fontSize: FontSize.sm, textAlign: 'center', paddingVertical: 8 }}>{premium ? 'Included' : 'Your current plan'}</Text>
+            ) : (
+              <TouchableOpacity onPress={() => { setNotice(''); setError(''); setCheckoutPlan(p); }} disabled={!!pending || methods.length === 0}
+                style={[styles.btnPrimary, (!!pending || methods.length === 0) && { opacity: 0.5 }]} accessibilityRole="button">
+                <Crown size={16} color="#fff" /><Text style={styles.btnPrimaryText}>{premium ? 'Extend Premium' : 'Get Premium'}</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        );
+      })}
+
+      {me && methods.length === 0 && (
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}><Info size={16} color={c.muted} style={{ marginTop: 2 }} /><Text style={{ color: c.muted, fontSize: FontSize.sm, flex: 1 }}>Online payment is not open yet — the admin has not added payment accounts.</Text></View>
+      )}
+
+      {history.length > 0 && (
+        <View style={[card, { gap: Spacing.sm }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Receipt size={18} color={GREEN} /><Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.base }}>Payment history</Text></View>
+          {history.map((h) => {
+            const st = STATUS[h.status] || STATUS.PENDING;
+            return (
+              <View key={h.id} style={[styles.histRow, { borderColor: c.border }]}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                  <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.sm, flex: 1 }}>{h.plan_name} · {rs(h.amount_pkr)}</Text>
+                  <View style={[styles.statusPill, { backgroundColor: st.bg }]}><Text style={{ color: st.fg, fontSize: 11, fontWeight: FontWeight.bold }}>{st.label}</Text></View>
+                </View>
+                <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{fmtDate(h.initiated_at)} · {METHOD_LABEL[h.provider] || h.provider} · TID {h.manual_details?.transactionId || h.provider_txn_id || '—'}</Text>
+                {h.status === 'FAILED' && !!h.failure_reason && <Text style={{ color: '#b91c1c', fontSize: FontSize.xs }}>{h.failure_reason}</Text>}
+              </View>
+            );
+          })}
+        </View>
+      )}
+
+      <View style={[card, { gap: Spacing.sm }]}>
+        <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.base }}>How payment works</Text>
+        {[
+          'Choose a Premium plan and a payment method (JazzCash, Easypaisa or bank transfer).',
+          'Send the exact amount to the account shown, from your own app or a shop.',
+          'Enter the transaction ID from your SMS or receipt. A screenshot helps.',
+          'An admin verifies it, usually within 24 hours, and Premium switches on. If something does not match, you get the reason and can submit again.',
+        ].map((s, i) => <Text key={i} style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>{i + 1}. {s}</Text>)}
+      </View>
+
+      {checkoutPlan && (
+        <Checkout plan={checkoutPlan} methods={methods} instructions={instructions} email={user?.email}
+          onClose={() => setCheckoutPlan(null)}
+          onDone={() => { setCheckoutPlan(null); setNotice('Payment submitted. An admin will verify it, usually within 24 hours — you will get a notification.'); void loadAccount(); }} />
+      )}
     </ScrollView>
   );
 }
 
+function CopyRow({ label, value }: { label: string; value?: string }) {
+  const { colors: c } = useTheme();
+  const [copied, setCopied] = useState(false);
+  if (!value) return null;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: c.muted, fontSize: 11 }}>{label}</Text>
+        <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.bold }} selectable>{value}</Text>
+      </View>
+      <TouchableOpacity onPress={() => { void Clipboard.setStringAsync(value).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}
+        style={[styles.copyBtn, { borderColor: c.border }]} accessibilityLabel={`Copy ${label}`}>
+        {copied ? <Check size={13} color={GREEN} /> : <Copy size={13} color={c.text} />}
+        <Text style={{ color: c.text, fontSize: 12 }}>{copied ? 'Copied' : 'Copy'}</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
+
+function Label({ text }: { text: string }) {
+  const { colors: c } = useTheme();
+  return <Text style={{ color: c.muted, fontSize: 12, fontWeight: FontWeight.medium }}>{text}</Text>;
+}
+
+type ReceiptFile = { uri: string; mimeType: string; name: string; size?: number };
+
+function Checkout({ plan, methods, instructions, email, onClose, onDone }: { plan: Plan; methods: Method[]; instructions: string; email?: string; onClose: () => void; onDone: () => void }) {
+  const { colors: c } = useTheme();
+  const [method, setMethod] = useState(methods[0]?.method || '');
+  const [form, setForm] = useState({ transactionId: '', senderName: '', senderAccount: '', note: '' });
+  const [paidAt, setPaidAt] = useState(new Date());
+  const [iosPicker, setIosPicker] = useState(false);
+  const [file, setFile] = useState<ReceiptFile | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const m = methods.find((x) => x.method === method);
+  const set = (k: keyof typeof form, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const input = [styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.bg }];
+
+  const pickPaidAt = () => {
+    if (Platform.OS !== 'android') { setIosPicker(true); return; }
+    DateTimePickerAndroid.open({
+      value: paidAt, mode: 'date', maximumDate: new Date(),
+      onChange: (ev, date) => {
+        if (ev.type !== 'set' || !date) return;
+        DateTimePickerAndroid.open({
+          value: paidAt, mode: 'time',
+          onChange: (ev2, time) => {
+            if (ev2.type !== 'set' || !time) return;
+            const d = new Date(date);
+            d.setHours(time.getHours(), time.getMinutes(), 0, 0);
+            setPaidAt(d);
+          },
+        });
+      },
+    });
+  };
+
+  const pickFile = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+    if (res.canceled || !res.assets?.[0]) return;
+    const a = res.assets[0];
+    setFile({ uri: a.uri, mimeType: a.mimeType || 'image/jpeg', name: a.fileName || 'receipt.jpg', size: a.fileSize });
+  };
+
+  const submit = async () => {
+    setError('');
+    if (!form.transactionId.trim() || !form.senderName.trim() || !form.senderAccount.trim()) { setError('Fill in the transaction ID, the account name and the account number.'); return; }
+    if (paidAt.getTime() > Date.now() + 60_000) { setError('The payment time cannot be in the future.'); return; }
+    if (file?.size && file.size > 3 * 1024 * 1024) { setError('The screenshot must be 3 MB or smaller.'); return; }
+    setBusy(true);
+    try {
+      const res: any = await submitManualPayment({ ...form, planSlug: plan.slug, method, paidAt: paidAt.toISOString() });
+      if (file && res?.id) {
+        const blob = await (await fetch(file.uri)).blob();
+        await fetch(`${API_BASE_URL}/api/payments/manual/${res.id}/receipt`, { method: 'PUT', headers: { 'Content-Type': file.mimeType, ...(await authHeader()) }, body: blob }).catch(() => {});
+      }
+      onDone();
+    } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
+  };
+
+
+  return (
+    <Modal visible animationType="slide" transparent onRequestClose={onClose}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.overlay}>
+        <View style={[styles.sheet, { backgroundColor: c.surface }]} accessibilityLabel={`Pay for ${plan.name}`}>
+          <ScrollView contentContainerStyle={{ gap: Spacing.md, paddingBottom: Spacing.lg }} keyboardShouldPersistTaps="handled">
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+              <View>
+                <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.lg }}>{plan.name}</Text>
+                <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{rs(plan.price_pkr)} {PERIOD[plan.billing_period] || ''}</Text>
+              </View>
+              <TouchableOpacity onPress={onClose} accessibilityLabel="Close" style={{ padding: 4 }}><X size={20} color={c.text} /></TouchableOpacity>
+            </View>
+
+            <Text style={styles.step}>1. Choose how you will pay</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {methods.map((x) => {
+                const I = METHOD_ICON[x.method] || Smartphone;
+                const on = method === x.method;
+                return (
+                  <TouchableOpacity key={x.method} onPress={() => setMethod(x.method)} accessibilityState={{ selected: on }}
+                    style={[styles.methodBtn, { borderColor: on ? '#10b981' : c.border, backgroundColor: on ? 'rgba(16,185,129,0.1)' : 'transparent' }]}>
+                    <I size={16} color={on ? GREEN : c.text} /><Text style={{ color: on ? GREEN : c.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>{x.label}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {m && (
+              <View style={{ gap: 8 }}>
+                <Text style={styles.step}>2. Send {rs(plan.price_pkr)} to</Text>
+                <View style={[styles.payBox, { borderColor: c.border, backgroundColor: c.surface2 }]}>
+                  {!!m.bankName && <CopyRow label="Bank" value={m.bankName} />}
+                  <CopyRow label="Account title" value={m.accountTitle} />
+                  <CopyRow label={m.method === 'BANK_TRANSFER' ? 'Account number' : `${m.label} number`} value={m.accountNumber} />
+                  {!!m.iban && <CopyRow label="IBAN" value={m.iban} />}
+                  <CopyRow label="Amount" value={String(plan.price_pkr)} />
+                </View>
+                <Text style={{ color: c.muted, fontSize: FontSize.xs }}>If the app lets you add a message, write your NexStep email{email ? ` (${email})` : ''} so we can match the payment faster.</Text>
+                {!!instructions && <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{instructions}</Text>}
+              </View>
+            )}
+
+            <Text style={styles.step}>3. Enter your payment details</Text>
+            <Label text="Transaction ID (TID)" />
+            <TextInput value={form.transactionId} onChangeText={(v) => set('transactionId', v)} maxLength={40} placeholder="e.g. 0123456789 (from your SMS or receipt)" placeholderTextColor={c.muted} style={input} accessibilityLabel="Transaction ID (TID)" />
+            <Label text="Paid from (account name)" />
+            <TextInput value={form.senderName} onChangeText={(v) => set('senderName', v)} maxLength={120} placeholder="e.g. Muhammad Ali" placeholderTextColor={c.muted} style={input} accessibilityLabel="Paid from (account name)" />
+            <Label text={method === 'BANK_TRANSFER' ? 'Your account (last 4 digits)' : 'Your mobile account number'} />
+            <TextInput value={form.senderAccount} onChangeText={(v) => set('senderAccount', v)} maxLength={40} keyboardType={method === 'BANK_TRANSFER' ? 'default' : 'phone-pad'}
+              placeholder={method === 'BANK_TRANSFER' ? 'e.g. 4521' : 'e.g. 0300 1234567'} placeholderTextColor={c.muted} style={input} />
+            <Label text="When did you pay?" />
+            <TouchableOpacity onPress={pickPaidAt} style={[input, { justifyContent: 'center' }]} accessibilityRole="button" accessibilityLabel="When did you pay?">
+              <Text style={{ color: c.text, fontSize: FontSize.sm }}>{fmtDateTime(paidAt)}</Text>
+            </TouchableOpacity>
+            {iosPicker && <DateTimePicker value={paidAt} mode="datetime" maximumDate={new Date()} onChange={(_, d) => { if (d) setPaidAt(d); }} />}
+            <Label text="Receipt screenshot (optional, speeds up approval)" />
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <TouchableOpacity onPress={pickFile} style={[styles.btnGhost, { borderColor: c.border }]}><Upload size={15} color={c.text} /><Text style={{ color: c.text, fontSize: FontSize.sm }}>{file ? 'Change file' : 'Choose image'}</Text></TouchableOpacity>
+              {file && <Text style={{ color: c.muted, fontSize: FontSize.xs, flex: 1 }} numberOfLines={1}>{file.name}</Text>}
+            </View>
+            <Label text="Note for the admin (optional)" />
+            <TextInput value={form.note} onChangeText={(v) => set('note', v)} maxLength={500} placeholder="e.g. Paid from my father's JazzCash account" placeholderTextColor={c.muted} style={input} />
+            {!!error && <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }} accessibilityRole="alert"><AlertCircle size={15} color="#b91c1c" /><Text style={{ color: '#b91c1c', fontSize: FontSize.sm, flex: 1 }}>{error}</Text></View>}
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity onPress={submit} disabled={busy || !method} style={[styles.btnPrimary, { flex: 1 }, (busy || !method) && { opacity: 0.5 }]}>
+                {busy ? <ActivityIndicator size="small" color="#fff" /> : <CheckCircle2 size={16} color="#fff" />}
+                <Text style={styles.btnPrimaryText}>Submit payment</Text>
+              </TouchableOpacity>
+              <TouchableOpacity onPress={onClose} style={[styles.btnGhost, { borderColor: c.border }]}><Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>Cancel</Text></TouchableOpacity>
+            </View>
+            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>An admin checks the payment, usually within 24 hours. Premium switches on as soon as it is approved and you get a notification.</Text>
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: Spacing['2xl'], paddingBottom: 60, gap: Spacing.lg },
-  header: { gap: Spacing.xs },
-  eyebrow: { color: Colors.primary, fontSize: FontSize.xs, letterSpacing: 1.2, fontWeight: FontWeight.extrabold },
-  title: { fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
-  subtitle: { fontSize: FontSize.sm, lineHeight: 20 },
-  card: { padding: Spacing.xl, borderRadius: Radius['2xl'], gap: Spacing.sm },
-  popBadge: { backgroundColor: Colors.primary, paddingHorizontal: Spacing.md, paddingVertical: 4, borderRadius: Radius.full, alignSelf: 'flex-start' },
-  popText: { color: '#06110d', fontSize: 10, fontWeight: FontWeight.extrabold },
-  planName: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold },
-  priceRow: { flexDirection: 'row', alignItems: 'baseline' },
-  priceVal: { fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
-  pricePeriod: { fontSize: FontSize.xs },
-  featureList: { gap: 6, marginVertical: Spacing.xs },
-  featRow: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center' },
-  featText: { fontSize: FontSize.xs, fontWeight: FontWeight.medium },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  modalContent: { borderTopLeftRadius: Radius['2xl'], borderTopRightRadius: Radius['2xl'], padding: Spacing['2xl'], gap: Spacing.sm },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.xs },
-  modalTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold },
-  gwCard: { flexDirection: 'row', gap: Spacing.md, alignItems: 'center', padding: Spacing.md, borderRadius: Radius.lg, borderWidth: 1, marginVertical: 2 },
-  gwTitle: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
-  gwDesc: { fontSize: FontSize.xs },
-  securityNote: { fontSize: FontSize.xs, lineHeight: 18, marginTop: Spacing.sm },
+  content: { padding: Spacing.lg, paddingBottom: 60, gap: Spacing.lg },
+  card: { borderRadius: Radius['2xl'], borderWidth: 1, padding: Spacing.lg },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: Spacing.md, borderRadius: Radius.lg, borderWidth: 1 },
+  bannerOk: { backgroundColor: 'rgba(16,185,129,0.08)', borderColor: 'rgba(16,185,129,0.3)' },
+  bannerErr: { backgroundColor: 'rgba(239,68,68,0.08)', borderColor: 'rgba(239,68,68,0.3)' },
+  crownBox: { width: 40, height: 40, borderRadius: Radius.lg, alignItems: 'center', justifyContent: 'center' },
+  saveBadge: { backgroundColor: 'rgba(16,185,129,0.12)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999 },
+  btnPrimary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 44, borderRadius: Radius.xl, backgroundColor: GREEN, paddingHorizontal: Spacing.lg },
+  btnPrimaryText: { color: '#fff', fontWeight: FontWeight.medium, fontSize: FontSize.sm },
+  btnGhost: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40, borderRadius: Radius.xl, borderWidth: 1, paddingHorizontal: Spacing.md },
+  histRow: { borderTopWidth: 1, paddingTop: Spacing.sm, gap: 3 },
+  statusPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, alignSelf: 'flex-start' },
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
+  sheet: { maxHeight: '92%', borderTopLeftRadius: Radius['2xl'], borderTopRightRadius: Radius['2xl'], padding: Spacing.lg },
+  step: { color: '#64748b', fontSize: 11, fontWeight: FontWeight.bold, textTransform: 'uppercase', letterSpacing: 0.6 },
+  payBox: { borderWidth: 1, borderRadius: Radius.xl, padding: Spacing.md, gap: 10 },
+  input: { borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md, minHeight: 44, fontSize: FontSize.sm },
+  methodBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 40, borderRadius: Radius.xl, borderWidth: 1 },
+  copyBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 5, borderRadius: Radius.md, borderWidth: 1 },
 });

@@ -1,186 +1,271 @@
+/**
+ * Mentorship — the mobile version of the website's tabs/MentorshipTab.jsx:
+ * your mentor(s) with "Request session or interview" (kind, topic, date & time, length, message),
+ * and "Your sessions" with Join / Cancel. Refreshes like the website.
+ */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, FlatList, Modal, Alert, TextInput, ScrollView } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import { X } from 'lucide-react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Linking, Platform, Image } from 'react-native';
+import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
+import { UserRound, CalendarPlus, Clock, Video, AlertCircle, CheckCircle2, X, Briefcase, Inbox } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
-import { Card } from '../../components/Card';
-import { Button } from '../../components/Button';
+import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { SelectField } from '../../components/SelectField';
 import { cancelMentorshipRequest, fetchMentorSessions, fetchMyMentors, requestMentorship } from '../../api/features';
+import { useLiveRefresh } from '../../utils/liveData';
 
-const XIcon: any = X;
-const KINDS = [
+const GREEN = '#059669';
+const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
+const STATUS: Record<string, { label: string; bg: string; fg: string }> = {
+  requested: { label: 'Waiting for mentor', bg: '#fffbeb', fg: '#b45309' },
+  upcoming: { label: 'Confirmed', bg: '#ecfdf5', fg: '#047857' },
+  completed: { label: 'Completed', bg: '#f1f5f9', fg: '#334155' },
+  declined: { label: 'Declined', bg: '#fef2f2', fg: '#b91c1c' },
+  cancelled: { label: 'Cancelled', bg: '#fef2f2', fg: '#b91c1c' },
+  no_show: { label: 'Missed', bg: '#fef2f2', fg: '#b91c1c' },
+};
+const REQUEST_KINDS = [
   { id: 'session', label: 'Career session', hint: 'Subject choice, university, or career plan' },
   { id: 'interview', label: 'Interview prep', hint: 'Admission or job interview practice' },
   { id: 'mock_interview', label: 'Mock interview', hint: 'A full practice interview with feedback' },
-] as const;
-const DURATIONS = [30, 45, 60, 90];
-const STATUS: Record<string, string> = {
-  requested: 'Waiting for mentor',
-  upcoming: 'Confirmed',
-  completed: 'Completed',
-  declined: 'Declined',
-  cancelled: 'Cancelled',
-  no_show: 'Missed',
-};
+];
+const errText = (e: any) => e?.response?.data?.error || e?.message || 'Something went wrong.';
 
-function soonIso() {
-  const d = new Date(Date.now() + 2 * 60 * 60 * 1000);
-  d.setMinutes(0, 0, 0);
-  return d.toISOString();
-}
-
-export function MentorshipScreen() {
-  const { dark, colors: c } = useTheme();
-  const [mentors, setMentors] = useState<any[]>([]);
-  const [sessions, setSessions] = useState<any[]>([]);
-  const [selected, setSelected] = useState<any | null>(null);
-  const [kind, setKind] = useState<(typeof KINDS)[number]['id']>('session');
+function RequestForm({ mentor, onSent, onCancel, c }: { mentor: any; onSent: () => void; onCancel: () => void; c: any }) {
+  const [kind, setKind] = useState('session');
   const [topic, setTopic] = useState('');
-  const [message, setMessage] = useState('');
+  const [when, setWhen] = useState<Date | null>(null);
   const [minutes, setMinutes] = useState(60);
-  const [when, setWhen] = useState(soonIso());
+  const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [iosPicker, setIosPicker] = useState(false);
+  const minDate = () => new Date(Date.now() + 60 * 60 * 1000);
 
-  const load = useCallback(async () => {
-    try {
-      const [m, s] = await Promise.all([fetchMyMentors(), fetchMentorSessions()]);
-      setMentors(m);
-      setSessions(s);
-    } catch (error: any) {
-      Alert.alert('Mentorship', error?.response?.data?.error || 'Could not load mentors.');
-    }
-  }, []);
-
-  useEffect(() => { void load(); }, [load]);
-
-  const active = useMemo(() => sessions.filter((s) => ['requested', 'upcoming'].includes(s.status)), [sessions]);
-  const past = useMemo(() => sessions.filter((s) => !['requested', 'upcoming'].includes(s.status)), [sessions]);
-
-  const send = async () => {
-    if (!selected || !topic.trim()) {
-      Alert.alert('Incomplete', 'Write what you want to discuss.');
-      return;
-    }
-    const preferred = new Date(when);
-    if (preferred.getTime() < Date.now() + 50 * 60 * 1000) {
-      Alert.alert('Pick a later time', 'Choose a time at least one hour from now.');
-      return;
-    }
-    setBusy(true);
-    try {
-      await requestMentorship({
-        mentorId: selected.id,
-        kind,
-        topic: topic.trim(),
-        preferredAt: preferred.toISOString(),
-        durationMinutes: minutes,
-        message: message.trim(),
-      });
-      setSelected(null);
-      setTopic('');
-      setMessage('');
-      Alert.alert('Request sent', 'Your mentor will accept or suggest another time.');
-      await load();
-    } catch (error: any) {
-      Alert.alert('Request failed', error?.response?.data?.error || 'Could not send the request.');
-    } finally { setBusy(false); }
+  const pickWhen = () => {
+    if (Platform.OS !== 'android') { setIosPicker(true); return; }
+    const base = when || minDate();
+    DateTimePickerAndroid.open({
+      value: base, mode: 'date', minimumDate: minDate(),
+      onChange: (ev, date) => {
+        if (ev.type !== 'set' || !date) return;
+        DateTimePickerAndroid.open({
+          value: date, mode: 'time',
+          onChange: (ev2, time) => {
+            if (ev2.type !== 'set' || !time) return;
+            const d = new Date(date);
+            d.setHours(time.getHours(), time.getMinutes(), 0, 0);
+            setWhen(d);
+          },
+        });
+      },
+    });
   };
 
-  const cancel = async (id: string) => {
-    try { await cancelMentorshipRequest(id); await load(); }
-    catch (error: any) { Alert.alert('Cancel failed', error?.response?.data?.error || 'Could not cancel.'); }
+  const submit = async () => {
+    // Same rules as the website's required fields and min date/time.
+    if (!topic.trim()) { setError('Write what you want to discuss.'); return; }
+    if (!when) { setError('Choose a preferred date & time.'); return; }
+    if (when.getTime() < Date.now() + 55 * 60 * 1000) { setError('Choose a time at least one hour from now.'); return; }
+    setBusy(true); setError('');
+    try {
+      await requestMentorship({ mentorId: mentor.id, kind, topic: topic.trim(), preferredAt: when.toISOString(), durationMinutes: minutes, message });
+      onSent();
+    } catch (e) { setError(errText(e)); } finally { setBusy(false); }
   };
 
+  const input = [styles.input, { borderColor: c.border, backgroundColor: c.bg, color: c.text }];
   return (
-    <View style={[styles.container, { backgroundColor: c.bg }]}>
-      <FlatList
-        data={mentors}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.content}
-        ListHeaderComponent={
-          <Animated.View entering={FadeInDown.duration(350)} style={styles.header}>
-            <Text style={styles.eyebrow}>MENTORSHIP</Text>
-            <Text style={[styles.title, { color: c.text }]}>Mentorship</Text>
-            <Text style={[styles.subtitle, { color: c.muted }]}>Request a career session, interview prep, or a mock interview with a mentor.</Text>
-            {mentors.length === 0 && <Text style={{ color: c.muted, marginTop: 8 }}>No mentors assigned yet. Ask your admin to add one.</Text>}
-            {active.length > 0 && <Text style={[styles.section, { color: c.text }]}>Your sessions</Text>}
-            {active.map((s) => (
-              <Card key={s.id} dark={dark} style={styles.sessionCard}>
-                <Text style={[styles.mentorName, { color: c.text }]}>{s.topic || s.kind}</Text>
-                <Text style={{ color: c.muted }}>{STATUS[s.status] || s.status} · {s.scheduledAt ? new Date(s.scheduledAt).toLocaleString() : ''} · {s.durationMinutes || 60} min</Text>
-                {s.status === 'requested' && <TouchableOpacity onPress={() => cancel(s.id)}><Text style={{ color: Colors.danger, marginTop: 6 }}>Cancel request</Text></TouchableOpacity>}
-              </Card>
-            ))}
-          </Animated.View>
-        }
-        renderItem={({ item }) => (
-          <Card dark={dark} elevated style={styles.card}>
-            <Text style={[styles.mentorName, { color: c.text }]}>{item.name}</Text>
-            <Text style={{ color: Colors.primary }}>{item.headline || 'NexStep Mentor'}{item.organization ? ` · ${item.organization}` : ''}</Text>
-            {!!item.expertise?.length && <Text style={{ color: c.muted }}>{item.expertise.join(', ')}</Text>}
-            <Button title="Request session or interview" onPress={() => setSelected(item)} />
-          </Card>
+    <View style={[styles.form, { borderColor: c.border }]}>
+      <Text style={[styles.label, { color: c.muted }]}>What do you want to request?</Text>
+      {REQUEST_KINDS.map((k) => {
+        const on = kind === k.id;
+        return (
+          <TouchableOpacity key={k.id} onPress={() => setKind(k.id)} accessibilityState={{ selected: on }}
+            style={[styles.kind, { borderColor: on ? '#10b981' : c.border, backgroundColor: on ? '#ecfdf5' : 'transparent' }]}>
+            <Text style={{ color: on ? '#065f46' : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>{k.label}</Text>
+            <Text style={{ color: '#64748b', fontSize: FontSize.xs, marginTop: 2 }}>{k.hint}</Text>
+          </TouchableOpacity>
+        );
+      })}
+      <View style={{ gap: 4 }}>
+        <Text style={[styles.label, { color: c.muted }]}>What do you want to discuss?</Text>
+        <TextInput value={topic} onChangeText={setTopic} maxLength={300} placeholder="e.g. Choosing between Pre-Medical and ICS" placeholderTextColor={c.muted} style={input} />
+      </View>
+      <View style={{ gap: 4 }}>
+        <Text style={[styles.label, { color: c.muted }]}>Preferred date & time</Text>
+        <TouchableOpacity onPress={pickWhen} accessibilityRole="button" accessibilityLabel="Preferred date & time" style={[input, { justifyContent: 'center' }]}>
+          <Text style={{ color: when ? c.text : c.muted, fontSize: FontSize.sm }}>{when ? fmt(when.toISOString()) : 'Choose date and time'}</Text>
+        </TouchableOpacity>
+        {iosPicker && (
+          <DateTimePicker value={when || minDate()} mode="datetime" minimumDate={minDate()}
+            onChange={(_, d) => { if (d) setWhen(d); }} />
         )}
-        ListFooterComponent={past.length ? (
-          <View style={{ gap: 8 }}>
-            <Text style={[styles.section, { color: c.text }]}>Past sessions</Text>
-            {past.map((s) => (
-              <Text key={s.id} style={{ color: c.muted }}>{s.topic} · {STATUS[s.status] || s.status}</Text>
-            ))}
-          </View>
-        ) : null}
-      />
-
-      <Modal visible={!!selected} animationType="slide" transparent>
-        <View style={styles.overlay}>
-          <ScrollView style={[styles.sheet, { backgroundColor: c.surface }]} contentContainerStyle={{ gap: Spacing.sm, paddingBottom: 32 }}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: c.text }]}>Request with {selected?.name}</Text>
-              <TouchableOpacity onPress={() => setSelected(null)}><XIcon size={20} color={c.text} /></TouchableOpacity>
-            </View>
-            {KINDS.map((k) => (
-              <TouchableOpacity key={k.id} onPress={() => setKind(k.id)} style={[styles.slot, { backgroundColor: kind === k.id ? Colors.primary + '22' : c.surface2 }]}>
-                <Text style={[styles.slotText, { color: c.text }]}>{k.label}</Text>
-                <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{k.hint}</Text>
-              </TouchableOpacity>
-            ))}
-            <TextInput value={topic} onChangeText={setTopic} placeholder="What do you want to discuss?" placeholderTextColor={c.muted} style={[styles.input, { color: c.text, borderColor: c.border }]} />
-            <TextInput value={message} onChangeText={setMessage} placeholder="Message (optional)" placeholderTextColor={c.muted} multiline style={[styles.input, { color: c.text, borderColor: c.border, minHeight: 72 }]} />
-            <Text style={{ color: c.muted }}>Preferred time (ISO). Default is two hours from now.</Text>
-            <TextInput value={when} onChangeText={setWhen} placeholderTextColor={c.muted} style={[styles.input, { color: c.text, borderColor: c.border }]} />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-              {DURATIONS.map((m) => (
-                <TouchableOpacity key={m} onPress={() => setMinutes(m)} style={[styles.chip, { backgroundColor: minutes === m ? Colors.primary : c.surface2 }]}>
-                  <Text style={{ color: minutes === m ? '#06110d' : c.text, fontWeight: FontWeight.bold }}>{m} min</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            <Button title="Send request" onPress={send} loading={busy} />
-          </ScrollView>
-        </View>
-      </Modal>
+      </View>
+      <SelectField label="Length" value={String(minutes)} onChange={(v) => setMinutes(Number(v))} options={[30, 45, 60, 90].map((m) => ({ value: String(m), label: `${m} minutes` }))} />
+      <View style={{ gap: 4 }}>
+        <Text style={[styles.label, { color: c.muted }]}>Message (optional)</Text>
+        <TextInput value={message} onChangeText={setMessage} maxLength={1000} multiline textAlignVertical="top" style={[input, { minHeight: 76 }]} />
+      </View>
+      {!!error && <Text accessibilityRole="alert" style={{ color: '#dc2626', fontSize: FontSize.sm }}>{error}</Text>}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <TouchableOpacity onPress={submit} disabled={busy} style={[styles.btn, { backgroundColor: GREEN }, busy && { opacity: 0.6 }]}>
+          {busy && <ActivityIndicator size="small" color="#fff" />}
+          <Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>Send request</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={onCancel} style={styles.btn}><Text style={{ color: c.muted, fontSize: FontSize.sm }}>Cancel</Text></TouchableOpacity>
+      </View>
     </View>
   );
 }
 
+export function MentorshipScreen() {
+  const { colors: c } = useTheme();
+  const [mentors, setMentors] = useState<any[] | null>(null);
+  const [sessions, setSessions] = useState<any[]>([]);
+  const [requesting, setRequesting] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+  const [error, setError] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const [m, s] = await Promise.all([fetchMyMentors(), fetchMentorSessions()]);
+      setMentors(m); setSessions(s); setError('');
+    } catch (e) { setError(errText(e)); setMentors((x) => x || []); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  useLiveRefresh(load);
+
+  const cancel = async (s: any) => {
+    try { await cancelMentorshipRequest(s.id); setNotice('Request cancelled.'); load(); } catch (e) { setError(errText(e)); }
+  };
+
+  const active = useMemo(() => sessions.filter((s) => ['requested', 'upcoming'].includes(s.status))
+    .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime()), [sessions]);
+  const past = useMemo(() => sessions.filter((s) => !['requested', 'upcoming'].includes(s.status)), [sessions]);
+
+  return (
+    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <View>
+        <Text style={{ color: c.text, fontSize: FontSize['2xl'], fontWeight: FontWeight.semibold }}>Mentorship</Text>
+        <Text style={{ color: c.muted, fontSize: FontSize.sm, marginTop: 4 }}>Request a career session, interview prep, or a mock interview with a mentor.</Text>
+      </View>
+
+      {!!error && (
+        <View style={[styles.banner, { backgroundColor: '#fef2f2' }]} accessibilityRole="alert">
+          <AlertCircle size={16} color="#b91c1c" style={{ marginTop: 2 }} /><Text style={{ flex: 1, color: '#b91c1c', fontSize: FontSize.sm }}>{error}</Text>
+        </View>
+      )}
+      {!!notice && (
+        <View style={[styles.banner, { backgroundColor: '#ecfdf5' }]}>
+          <CheckCircle2 size={16} color="#065f46" style={{ marginTop: 2 }} /><Text style={{ flex: 1, color: '#065f46', fontSize: FontSize.sm }}>{notice}</Text>
+        </View>
+      )}
+
+      <View style={{ gap: Spacing.sm }}>
+        <Text style={[styles.h2, { color: c.text }]}>Your mentor</Text>
+        {!mentors ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingVertical: 40 }}>
+            <ActivityIndicator size="small" color={c.muted} /><Text style={{ color: c.muted, fontSize: FontSize.sm }}>Loading…</Text>
+          </View>
+        ) : mentors.length === 0 ? (
+          <View style={[styles.empty, { borderColor: c.border }]}>
+            <UserRound size={32} color={c.muted} />
+            <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold, marginTop: 8 }}>No mentors available yet</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.xs, marginTop: 4, textAlign: 'center' }}>Ask your admin to add mentors, then you can request a session or interview here.</Text>
+          </View>
+        ) : mentors.map((m) => (
+          <View key={m.id} style={[styles.card, { borderColor: c.border, backgroundColor: c.surface }]}>
+            <View style={{ flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start' }}>
+              <View style={styles.avatar}>
+                {m.avatarUrl ? <Image source={{ uri: m.avatarUrl }} style={{ width: 48, height: 48 }} />
+                  : <Text style={{ color: '#047857', fontSize: FontSize.base, fontWeight: FontWeight.semibold }}>{String(m.name || '?').charAt(0).toUpperCase()}</Text>}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: c.text, fontSize: FontSize.base, fontWeight: FontWeight.semibold }}>{m.name}</Text>
+                {!!m.headline && <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{m.headline}</Text>}
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                  <Briefcase size={13} color="#64748b" />
+                  <Text style={{ color: '#64748b', fontSize: FontSize.xs }}>
+                    {[m.organization, m.yearsExperience != null ? `${m.yearsExperience} years experience` : null].filter(Boolean).join(' · ') || 'Mentor'}
+                  </Text>
+                </View>
+              </View>
+            </View>
+            {m.expertise?.length > 0 && (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                {m.expertise.map((e: string) => <Text key={e} style={[styles.tag, { backgroundColor: c.surface2, color: c.text }]}>{e}</Text>)}
+              </View>
+            )}
+            {!!(m.availability || m.sessionMode) && (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Clock size={13} color="#64748b" /><Text style={{ color: '#64748b', fontSize: FontSize.xs }}>{[m.availability, m.sessionMode].filter(Boolean).join(' · ')}</Text>
+              </View>
+            )}
+            {requesting === m.id ? (
+              <RequestForm mentor={m} c={c} onCancel={() => setRequesting(null)}
+                onSent={() => { setRequesting(null); setNotice('Request sent. Your mentor will accept or suggest another time.'); load(); }} />
+            ) : (
+              <TouchableOpacity onPress={() => { setRequesting(m.id); setNotice(''); }} style={[styles.btn, { backgroundColor: GREEN, alignSelf: 'flex-start' }]}>
+                <CalendarPlus size={16} color="#fff" /><Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>Request session or interview</Text>
+              </TouchableOpacity>
+            )}
+          </View>
+        ))}
+      </View>
+
+      <View style={{ gap: Spacing.sm }}>
+        <Text style={[styles.h2, { color: c.text }]}>Your sessions</Text>
+        {active.length === 0 && past.length === 0 ? (
+          <View style={[styles.empty, { borderColor: c.border, paddingVertical: 40 }]}>
+            <Inbox size={32} color={c.muted} />
+            <Text style={{ color: c.muted, fontSize: FontSize.sm, marginTop: 8 }}>No session requests yet.</Text>
+          </View>
+        ) : (
+          <View style={[styles.card, { padding: 0, gap: 0, borderColor: c.border, backgroundColor: c.surface }]}>
+            {[...active, ...past].map((s, i) => {
+              const st = STATUS[s.status] || STATUS.completed;
+              return (
+                <View key={s.id} style={[{ padding: Spacing.md, gap: 6 }, i > 0 && { borderTopWidth: 1, borderTopColor: c.border }]}>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                    <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>{s.topic}</Text>
+                    <Text style={[styles.tag, { backgroundColor: st.bg, color: st.fg }]}>{st.label}</Text>
+                  </View>
+                  <Text style={{ color: '#64748b', fontSize: FontSize.xs }}>{s.mentor?.name} · {fmt(s.scheduledAt)} · {s.durationMinutes} min</Text>
+                  {!!s.mentorResponse && <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Mentor: {s.mentorResponse}</Text>}
+                  {s.status === 'completed' && !!s.notes && <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Notes: {s.notes}</Text>}
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    {s.status === 'upcoming' && !!s.meetingLink && (
+                      <TouchableOpacity onPress={() => Linking.openURL(s.meetingLink)} style={[styles.btn, { backgroundColor: GREEN }]}>
+                        <Video size={16} color="#fff" /><Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>Join</Text>
+                      </TouchableOpacity>
+                    )}
+                    {['requested', 'upcoming'].includes(s.status) && (
+                      <TouchableOpacity onPress={() => cancel(s)} style={styles.btn}>
+                        <X size={16} color="#dc2626" /><Text style={{ color: '#dc2626', fontSize: FontSize.sm }}>Cancel</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        )}
+      </View>
+    </ScrollView>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: Spacing['2xl'], paddingBottom: 60, gap: Spacing.md },
-  header: { marginBottom: Spacing.sm, gap: 6 },
-  eyebrow: { color: Colors.primary, fontSize: FontSize.xs, letterSpacing: 1.2, fontWeight: FontWeight.extrabold },
-  title: { fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
-  subtitle: { fontSize: FontSize.sm, lineHeight: 20 },
-  section: { fontSize: FontSize.base, fontWeight: FontWeight.bold, marginTop: 12 },
-  card: { padding: Spacing.xl, borderRadius: Radius['2xl'], gap: Spacing.sm, marginBottom: Spacing.sm },
-  sessionCard: { padding: Spacing.md, borderRadius: Radius.lg, marginTop: 8 },
-  mentorName: { fontSize: FontSize.base, fontWeight: FontWeight.bold },
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  sheet: { maxHeight: '88%', borderTopLeftRadius: Radius['2xl'], borderTopRightRadius: Radius['2xl'], padding: Spacing['2xl'] },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  modalTitle: { fontSize: FontSize.base, fontWeight: FontWeight.extrabold, flex: 1 },
-  slot: { padding: Spacing.md, borderRadius: Radius.lg },
-  slotText: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
-  input: { borderWidth: 1, borderRadius: Radius.md, padding: Spacing.md },
-  chip: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.full },
+  content: { padding: Spacing.lg, paddingBottom: 60, gap: Spacing.lg },
+  h2: { fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
+  banner: { flexDirection: 'row', gap: 8, borderRadius: Radius.xl, paddingHorizontal: Spacing.md, paddingVertical: 10 },
+  empty: { borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius['2xl'], paddingVertical: 48, paddingHorizontal: Spacing.lg, alignItems: 'center' },
+  card: { borderWidth: 1, borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.sm },
+  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: '#ecfdf5', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  tag: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: Radius.md, fontSize: FontSize.xs, fontWeight: FontWeight.medium, overflow: 'hidden' },
+  form: { borderWidth: 1, borderRadius: Radius.xl, padding: Spacing.md, gap: Spacing.sm },
+  label: { fontSize: FontSize.xs, fontWeight: FontWeight.medium },
+  kind: { borderWidth: 1, borderRadius: Radius.xl, paddingHorizontal: 12, paddingVertical: 8 },
+  input: { minHeight: 40, borderWidth: 1, borderRadius: Radius.xl, paddingHorizontal: 12, paddingVertical: 8, fontSize: FontSize.sm },
+  btn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: Radius.xl },
 });

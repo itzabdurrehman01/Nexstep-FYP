@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { ActivityIndicator, BackHandler, View, Text, StyleSheet, SafeAreaView, StatusBar, TouchableOpacity, Modal, ScrollView, TextInput } from 'react-native';
+import { ActivityIndicator, BackHandler, View, Text, StyleSheet, StatusBar, TouchableOpacity, Modal, ScrollView, TextInput } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, ChevronRight, Crown, Languages, LogOut, Moon, Search, Sun, X } from 'lucide-react-native';
 import { TabBar } from '../components/TabBar';
 import { useTheme } from '../context/ThemeContext';
@@ -170,14 +171,14 @@ export function MainNavigator() {
         {visibleTab === 'home' && <DashboardScreen onNavigate={handleNavigate} />}
         {visibleTab === 'workspace' && <MentorPortalScreen />}
         {visibleTab === 'career' && <CareerAIScreen onNavigate={handleNavigate} />}
-        {visibleTab === 'roadmap' && <RoadmapScreen />}
+        {visibleTab === 'roadmap' && <RoadmapScreen onNavigate={handleNavigate} />}
         {visibleTab === 'jobs' && <JobsScreen />}
         {visibleTab === 'profile' && <ProfileScreen onNavigate={handleNavigate} />}
 
         {/* All Extended Screens */}
-        {visibleTab === 'onboarding' && <OnboardingScreen onDone={() => {
-          setForceQuiz(true);
-          handleNavigate('quiz');
+        {visibleTab === 'onboarding' && <OnboardingScreen onNavigate={(route) => {
+          if (route === 'quiz') setForceQuiz(true);
+          handleNavigate(route);
         }} />}
         {visibleTab === 'grade8Matric' && <Grade8MatricScreen onNavigate={handleNavigate} />}
         {visibleTab === 'fscMapper' && <FscMapperScreen onNavigate={handleNavigate} />}
@@ -187,7 +188,7 @@ export function MainNavigator() {
         {visibleTab === 'transnational' && <TransnationalScreen />}
         {visibleTab === 'degreeCareer' && <DegreeCareerScreen />}
         {visibleTab === 'careerComparison' && <CareerComparisonScreen />}
-        {visibleTab === 'quiz' && <AssessmentScreen forceStart={forceQuiz} onDone={() => { setForceQuiz(false); handleNavigate(isPageAllowed('career', role, level) ? 'career' : 'home'); }} />}
+        {visibleTab === 'quiz' && <AssessmentScreen forceStart={forceQuiz} onNavigate={(r) => { setForceQuiz(false); handleNavigate(r); }} onDone={() => { setForceQuiz(false); handleNavigate(isPageAllowed('career', role, level) ? 'career' : 'home'); }} />}
         {visibleTab === 'skillGap' && <SkillGapScreen />}
         {visibleTab === 'resume' && <ResumeScreen />}
         {visibleTab === 'courses' && <CoursesScreen />}
@@ -197,10 +198,10 @@ export function MainNavigator() {
         {visibleTab === 'community' && <CommunityScreen />}
         {visibleTab === 'mentorship' && <MentorshipScreen />}
         {visibleTab === 'calendarNotif' && <CalendarNotifScreen />}
-        {visibleTab === 'analytics' && <AnalyticsScreen />}
+        {visibleTab === 'analytics' && <AnalyticsScreen onNavigate={handleNavigate} />}
         {visibleTab === 'progressTracker' && <ProgressScreen onNavigate={handleNavigate} />}
-        {visibleTab === 'settings' && <SettingsScreen />}
-        {visibleTab === 'helpCenter' && <HelpCenterScreen />}
+        {visibleTab === 'settings' && <SettingsScreen onNavigate={handleNavigate} />}
+        {visibleTab === 'helpCenter' && <HelpCenterScreen onNavigate={handleNavigate} />}
         {visibleTab === 'mentorPortal' && role === 'MENTOR' && <MentorPortalScreen />}
         {visibleTab === 'pricing' && <PricingScreen />}
         {visibleTab === 'pathway' && <PathwayScreen onNavigate={handleNavigate} />}
@@ -212,7 +213,8 @@ export function MainNavigator() {
       <TabBar activeTab={visibleTab} onTabPress={handleNavigate} dark={dark} role={role} level={level} moreOpen={isServicesOpen} />
 
       {/* All Services Quick Launcher Drawer Modal */}
-      <Modal visible={isServicesOpen} animationType="slide" transparent>
+      {/* onRequestClose: Android Back closes the menu through our state, so More can reopen it. */}
+      <Modal visible={isServicesOpen} animationType="slide" transparent onRequestClose={() => setIsServicesOpen(false)}>
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surface }]}>
             <View style={styles.modalHeader}>

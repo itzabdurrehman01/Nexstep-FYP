@@ -1,128 +1,292 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, RefreshControl } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import { BarChart3, TrendingUp, Award, CheckCircle2, Zap } from 'lucide-react-native';
+/**
+ * Progress Analytics. Same sections, wording and data as the website's AnalyticsTab.jsx
+ * (services/analyticsService.js): profile, Career AI matches, roadmap, interviews,
+ * applications and marks, all from the server.
+ */
+import React, { useCallback, useEffect, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, Share } from 'react-native';
+import { Award, Target, User, Zap } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { Card } from '../../components/Card';
-import { fetchStudentAnalytics } from '../../api/careers';
-import { useLiveRefresh } from '../../utils/liveData';
+import { ProgressRing } from '../../components/ProgressRing';
 import { AnimatedBarFill } from '../../components/AnimatedBarFill';
 import { apiClient } from '../../api/client';
+import { fetchProfile, fetchRoadmap } from '../../api/careers';
+import { fetchInterviews } from '../../api/features';
+import { useLiveRefresh } from '../../utils/liveData';
 
-export function AnalyticsScreen() {
+type Match = { title: string; shortTitle: string; score: number; demandLevel: string | null; have: string[]; missing: string[] };
+
+const listOf = (v: any) => (Array.isArray(v) ? v : []);
+const shortSkill = (s: string) => (s.length > 22 ? `${s.slice(0, 22)}…` : s);
+
+function profileCompletion(profile: any) {
+  const checks = [
+    !!profile?.name, !!profile?.city, !!profile?.preferredStream, !!profile?.topRiasecCluster,
+    !!profile?.marks?.matricPct, !!profile?.marks?.fscPct,
+    Array.isArray(profile?.skills) && profile.skills.length > 0, !!profile?.targetCareer, !!profile?.goals,
+  ];
+  const done = checks.filter(Boolean).length;
+  return { done, total: checks.length, pct: Math.round((done / checks.length) * 100) };
+}
+
+export function AnalyticsScreen({ onNavigate }: { onNavigate?: (route: string) => void }) {
   const { dark, colors: c } = useTheme();
-  const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  // Background refreshes keep the current numbers on screen instead of flashing a spinner.
-  const load = async () => {
-    try {
-      const [analytics, progress] = await Promise.all([
-        fetchStudentAnalytics(),
-        apiClient.get('/api/progress').then(({ data: d }) => d?.current ?? null).catch(() => null),
-      ]);
-      setData({ ...analytics, progress });
-    } finally { setLoading(false); }
-  };
-  useEffect(() => { void load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useLiveRefresh(load);
-  // Saved results come in two shapes: plain { R: 72, ... } or { result: { riasecPct } }.
-  const rawScores = data?.quizzes?.[0]?.fullScores ?? data?.quizzes?.[0]?.full_scores ?? {};
-  const scores: Record<string, number> = rawScores?.result?.riasecPct ?? rawScores?.riasecPct ?? rawScores;
-  const riasec = [
-    ['Realistic (R)', 'R', Colors.accent], ['Investigative (I)', 'I', Colors.primary],
-    ['Artistic (A)', 'A', Colors.gold], ['Social (S)', 'S', Colors.info],
-    ['Enterprising (E)', 'E', Colors.warning], ['Conventional (C)', 'C', c.muted],
-  ].map(([label, code, color]) => {
-    const score = Number(scores[code as string] ?? 0);
-    // Raw sums (out of 25) are turned into percentages, the same as the quiz result screen.
-    const pct = score > 25 ? score : (score / 25) * 100;
-    return { code: label, pct: Math.round(Math.max(0, Math.min(100, pct))), barColor: color };
-  });
-  const completedProfileFields = data ? ['city', 'gradeLevel', 'preferredStream', 'targetCareer', 'topRiasecCluster']
-    .filter((key) => Boolean(data.profile?.[key])).length : 0;
-  // The server score is the one shown on both dashboards; the local estimate is a fallback.
-  const readiness = typeof data?.progress?.readinessScore === 'number' ? data.progress.readinessScore : Math.min(100, completedProfileFields * 12 + (data?.roadmap ? 20 : 0) + Math.min(20, (data?.applications?.length ?? 0) * 4));
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [profile, setProfile] = useState<any>(null);
+  const [matches, setMatches] = useState<Match[]>([]);
+  const [roadmap, setRoadmap] = useState<any>(null);
+  const [interviews, setInterviews] = useState<any[]>([]);
+  const [applications, setApplications] = useState<any[] | null>(null);
 
-  if (loading && !data) return <View style={[styles.center, { backgroundColor: c.bg }]}><ActivityIndicator color={Colors.primary} size="large" /></View>;
+  const load = useCallback(async () => {
+    setError('');
+    try {
+      const [p, m, rm, iv, apps] = await Promise.all([
+        fetchProfile(),
+        apiClient.get('/api/career-ai/matches', { params: { sort: 'balanced' } }).then(({ data }) => data).catch(() => null),
+        fetchRoadmap().catch(() => null),
+        fetchInterviews().catch(() => []),
+        apiClient.get('/api/applications').then(({ data }) => listOf(data?.data)).catch(() => null),
+      ]);
+      setProfile(p);
+      setMatches(listOf(m?.data).map((row: any) => ({
+        title: row.career?.title || '',
+        shortTitle: String(row.career?.title || '').split(' ').slice(0, 3).join(' '),
+        score: Math.round(Number(row.score) || 0),
+        demandLevel: row.career?.demandLevel || null,
+        have: listOf(row.have),
+        missing: listOf(row.missing),
+      })));
+      setRoadmap(rm);
+      setInterviews(listOf(iv));
+      setApplications(apps);
+    } catch {
+      setError('Failed to load analytics data. Please refresh.');
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+  useLiveRefresh(load);
+
+  if (loading) return <View style={[styles.center, { backgroundColor: c.bg }]}><ActivityIndicator size="large" color={Colors.primary} /></View>;
+
+  if (error) {
+    return (
+      <View style={[styles.center, { backgroundColor: c.bg, padding: Spacing['2xl'] }]}>
+        <Text style={{ color: c.text, fontWeight: FontWeight.extrabold, fontSize: FontSize.lg }}>Couldn't load analytics</Text>
+        <Text style={{ color: c.muted, marginVertical: Spacing.md, textAlign: 'center' }}>{error}</Text>
+        <TouchableOpacity style={styles.btn} onPress={() => { setLoading(true); void load(); }}><Text style={styles.btnText}>Retry</Text></TouchableOpacity>
+      </View>
+    );
+  }
+
+  // ── Same derived numbers as analyticsService.js ──
+  const completion = profileCompletion(profile);
+  const top = matches[0];
+  const totalRequired = top ? top.have.length + top.missing.length : 0;
+  const skillsHave = top?.have.length ?? 0;
+  const skillsPct = totalRequired ? Math.round((skillsHave / totalRequired) * 100) : 0;
+  const skillRows = top ? [
+    ...top.have.map((s) => ({ skill: shortSkill(s), have: true })),
+    ...top.missing.map((s) => ({ skill: shortSkill(s), have: false })),
+  ].slice(0, 10) : [];
+
+  const milestones = listOf(roadmap?.milestones).map((ms: any) => {
+    const tasks = listOf(ms.tasks);
+    const done = tasks.filter((t: any) => t.done).length;
+    return { name: String(ms.title || '').split(' ').slice(0, 3).join(' '), fullTitle: ms.title, completed: done, total: tasks.length, pct: tasks.length ? Math.round((done / tasks.length) * 100) : 0 };
+  });
+  const allTasks = listOf(roadmap?.milestones).flatMap((ms: any) => listOf(ms.tasks));
+  const doneTasks = allTasks.filter((t: any) => t.done).length;
+  const roadmapPct = allTasks.length ? Math.round((doneTasks / allTasks.length) * 100) : 0;
+
+  const scores = interviews.map((s) => Number(s.overallScore)).filter((n) => Number.isFinite(n));
+  const avgInterview = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
+  const trend = scores.length >= 2 ? scores[0] - scores[1] : 0;
+  const trendData = interviews.slice(0, 8).reverse().map((s, i) => ({
+    session: `S${i + 1}`, score: Number(s.overallScore) || 0, category: s.category || 'General', date: s.date || s.createdAt || s.created_at || '',
+  }));
+
+  const byType: Record<string, number> = {};
+  (applications || []).forEach((a: any) => { const t = a.type ?? 'Other'; byType[t] = (byType[t] ?? 0) + 1; });
+  const categories = [
+    ...Object.entries(byType).map(([name, value]) => ({ name, value })),
+    ...(doneTasks > 0 ? [{ name: 'Roadmap Tasks', value: doneTasks }] : []),
+    ...(interviews.length > 0 ? [{ name: 'Interviews', value: interviews.length }] : []),
+    ...(skillsHave > 0 ? [{ name: 'Skills', value: skillsHave }] : []),
+  ];
+  const categoryTotal = categories.reduce((a, b) => a + b.value, 0);
+
+  const marks = [
+    ...(profile?.marks?.matricPct ? [{ subject: 'Matric', score: Number(profile.marks.matricPct), color: '#10b981' }] : []),
+    ...(profile?.marks?.fscPct ? [{ subject: 'FSc / Inter', score: Number(profile.marks.fscPct), color: '#3b82f6' }] : []),
+    ...(profile?.marks?.entryTestScore ? [{ subject: 'Entry Test', score: Number(profile.marks.entryTestScore), color: '#8b5cf6' }] : []),
+  ];
+
+  const events = [
+    ...(applications || []).slice(0, 5).map((a: any) => ({ date: a.createdAt || a.date || '—', type: 'Application', detail: `${a.type || 'Job'} — ${a.title || a.company || 'Submitted'}`, metric: a.status || 'Submitted', color: Colors.info })),
+    ...trendData.slice().reverse().map((s) => ({ date: s.date || '—', type: 'Interview', detail: `${s.category || 'Mock'} — Session ${s.session}`, metric: `${s.score}%`, color: s.score >= 75 ? Colors.primary : s.score >= 50 ? Colors.warning : Colors.danger })),
+    ...milestones.filter((ms) => ms.completed > 0).map((ms) => ({ date: roadmap?.lastUpdated || '—', type: 'Roadmap', detail: `${ms.fullTitle || ms.name}`, metric: `${ms.completed}/${ms.total} done`, color: Colors.primary })),
+  ].slice(0, 8);
+
+  const kpis = [
+    { label: 'Profile Completion', pct: completion.pct, sub: `${completion.done}/${completion.total} fields complete`, note: completion.pct >= 70 ? 'Strong' : completion.pct >= 40 ? 'On track' : 'Build up', color: '#8b5cf6', Icon: User },
+    { label: 'Skill Match %', pct: skillsPct, sub: `${skillsHave} skills matched`, note: skillsPct >= 70 ? 'High' : skillsPct >= 40 ? 'Moderate' : 'Developing', color: '#f59e0b', Icon: Zap },
+    { label: 'Roadmap Progress', pct: roadmapPct, sub: `${doneTasks}/${allTasks.length || 0} tasks done`, note: allTasks.length > 0 ? `${roadmapPct}% overall` : 'Start roadmap', color: Colors.primary, Icon: Target },
+    { label: 'Interview Avg', pct: avgInterview, sub: `${interviews.length} sessions practiced`, note: trend >= 0 ? `+${trend} trend` : `${trend} trend`, color: '#6366f1', Icon: Award },
+  ];
+
+  const empty = (title: string, body: string, action?: { label: string; tab: string }) => (
+    <View style={{ alignItems: 'center', paddingVertical: Spacing.md, gap: 4 }}>
+      <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>{title}</Text>
+      <Text style={{ color: c.muted, fontSize: FontSize.xs, textAlign: 'center' }}>{body}</Text>
+      {action && onNavigate && (
+        <TouchableOpacity style={[styles.btn, { marginTop: 6 }]} onPress={() => onNavigate(action.tab)}><Text style={styles.btnText}>{action.label} ›</Text></TouchableOpacity>
+      )}
+    </View>
+  );
+  const chart = (title: string, subtitle: string, body: React.ReactNode) => (
+    <Card dark={dark} style={styles.card}>
+      <Text style={[styles.cardTitle, { color: c.text }]}>{title}</Text>
+      <Text style={{ color: c.muted, fontSize: FontSize.xs, marginBottom: Spacing.sm }}>{subtitle}</Text>
+      {body}
+    </Card>
+  );
+  const bar = (label: string, pct: number, color: string, right?: string) => (
+    <View key={label} style={{ marginTop: 6 }}>
+      <View style={styles.rowBetween}>
+        <Text numberOfLines={1} style={{ color: c.text, fontSize: FontSize.xs, flex: 1 }}>{label}</Text>
+        <Text style={{ color: c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{right ?? `${pct}%`}</Text>
+      </View>
+      <View style={[styles.bar, { backgroundColor: c.border }]}>
+        <AnimatedBarFill pct={Math.max(0, Math.min(100, pct))} style={[styles.barFill, { backgroundColor: color }]} />
+      </View>
+    </View>
+  );
+
+  const exportReport = () => Share.share({
+    message: [
+      'NexStep — Progress Analytics',
+      ...kpis.map((k) => `${k.label}: ${k.pct}% (${k.sub})`),
+      top ? `Top career match: ${top.title} ${top.score}%` : '',
+    ].filter(Boolean).join('\n'),
+  });
 
   return (
-    <ScrollView style={[styles.container, { backgroundColor: c.bg }]} contentContainerStyle={styles.content}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => void load()} tintColor={Colors.primary} />}>
-      <Animated.View entering={FadeInDown.duration(350)} style={styles.header}>
-        <Text style={styles.eyebrow}>PROGRESS & PERFORMANCE REPORT</Text>
-        <Text style={[styles.title, { color: c.text }]}>Career Analytics</Text>
-        <Text style={[styles.subtitle, { color: c.muted }]}>
-          Track your skill growth, RIASEC Holland Code breakdown, and job market readiness index.
-        </Text>
-      </Animated.View>
+    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} tintColor={Colors.primary} />}>
+      <View style={styles.hero}>
+        <Text style={styles.heroTitle}>Progress Analytics</Text>
+        <Text style={styles.heroSub}>Track your roadmap milestones, interview performance, skill mastery, and career match scores — all in real time.</Text>
+        <TouchableOpacity style={[styles.btn, { alignSelf: 'flex-start', marginTop: Spacing.md }]} onPress={exportReport} accessibilityLabel="Export analytics report">
+          <Text style={styles.btnText}>Export</Text>
+        </TouchableOpacity>
+      </View>
 
-      {/* Main Readiness Card */}
-      <Card dark={dark} elevated style={styles.card}>
-        <View style={styles.readinessHeader}>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.cardTitle, { color: c.text }]}>Career Readiness Score</Text>
-            <Text style={[styles.cardSub, { color: c.muted }]}>Profile, quiz, skills, roadmap, tests and interviews. Same score as your dashboard.</Text>
-          </View>
-          <View style={[styles.scoreBadge, { backgroundColor: Colors.primary + '25' }]}>
-            <Text style={[styles.scoreVal, { color: Colors.primary }]}>{readiness}%</Text>
-          </View>
-        </View>
-      </Card>
-
-      {/* RIASEC Profile Breakdown */}
-      <Card dark={dark} elevated style={styles.card}>
-        <Text style={[styles.cardTitle, { color: c.text }]}>RIASEC Holland Code Profile</Text>
-
-        {riasec.map((item, i) => (
-          <View key={i} style={styles.riasecRow}>
-            <View style={styles.riasecLabelRow}>
-              <Text style={[styles.riasecText, { color: c.text }]}>{item.code}</Text>
-              <Text style={[styles.riasecPct, { color: item.barColor }]}>{item.pct}%</Text>
+      <View style={styles.kpiGrid}>
+        {kpis.map(({ label, pct, sub, note, color, Icon }) => (
+          <View key={label} style={[styles.kpi, { backgroundColor: c.surface, borderColor: c.border }]}>
+            <View style={styles.rowBetween}>
+              <Icon size={18} color={color} />
+              <ProgressRing value={pct} color={color} trackColor={c.border} size={42} stroke={4}>
+                <Text style={{ fontSize: 9, color: c.muted }}>{pct}</Text>
+              </ProgressRing>
             </View>
-            <View style={[styles.barBg, { backgroundColor: c.surface2 }]}>
-              <AnimatedBarFill pct={item.pct} style={[styles.barFill, { backgroundColor: item.barColor }]} />
-            </View>
+            <Text style={{ color: Colors.primary, fontSize: 11, fontWeight: FontWeight.extrabold, textAlign: 'right' }}>{note}</Text>
+            <Text style={[styles.overline, { color: c.muted }]}>{label.toUpperCase()}</Text>
+            <Text style={{ color: c.text, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold }}>{pct}<Text style={{ color: c.muted, fontSize: FontSize.base }}>%</Text></Text>
+            <Text style={{ color: c.muted, fontSize: 11 }}>{sub}</Text>
           </View>
         ))}
-      </Card>
-
-      {/* Application Stats */}
-      <View style={styles.grid2}>
-        <Card dark={dark} elevated style={{ flex: 1, padding: Spacing.lg, gap: 4 }}>
-          <Text style={[styles.statNum, { color: Colors.primary }]}>{data?.interviews?.length ?? 0}</Text>
-          <Text style={[styles.statLabel, { color: c.muted }]}>Interview Sessions</Text>
-        </Card>
-        <Card dark={dark} elevated style={{ flex: 1, padding: Spacing.lg, gap: 4 }}>
-          <Text style={[styles.statNum, { color: Colors.accent }]}>{data?.applications?.length ?? 0}</Text>
-          <Text style={[styles.statLabel, { color: c.muted }]}>Job Applications</Text>
-        </Card>
       </View>
+
+      {chart('Roadmap Progress Timeline', 'Milestone completion % across your career journey with task counts',
+        milestones.length === 0
+          ? empty('Not enough data yet', 'Open the Career Roadmap and complete 3+ tasks to see your progress timeline.', { label: 'Open Roadmap', tab: 'roadmap' })
+          : milestones.map((ms) => bar(ms.name, ms.pct, Colors.primary, `${ms.pct}% · ${ms.completed}/${ms.total}`)))}
+
+      {chart('Interview Score Trend', 'Performance across your recent mock interview sessions',
+        trendData.length < 2
+          ? empty('Not enough data yet', 'Complete 2+ mock interviews to see your score trend over time.', { label: 'Start Interview', tab: 'mockInterview' })
+          : trendData.map((s) => bar(`${s.session} · ${s.category}`, s.score, '#6366f1')))}
+
+      {chart('Skill Match Breakdown', 'Matching vs. missing skills for your target career path',
+        skillRows.length === 0
+          ? empty('Not enough data yet', 'Add skills to your profile to see your match vs. missing skill breakdown.', { label: 'Edit Profile', tab: 'onboarding' })
+          : (
+            <>
+              {skillRows.map((s) => (
+                <View key={s.skill} style={styles.skillRow}>
+                  <Text numberOfLines={1} style={{ color: c.text, fontSize: FontSize.xs, flex: 1 }}>{s.skill}</Text>
+                  <View style={[styles.tag, { backgroundColor: s.have ? '#d1fae5' : '#fee2e2' }]}>
+                    <Text style={{ fontSize: 11, fontWeight: FontWeight.bold, color: s.have ? '#047857' : '#b91c1c' }}>{s.have ? 'You have' : 'Missing'}</Text>
+                  </View>
+                </View>
+              ))}
+            </>
+          ))}
+
+      {chart('Top 5 Career Match Scores', 'How strongly your profile aligns with each career path by demand',
+        matches.length === 0
+          ? empty('No career matches yet', 'Complete the RIASEC quiz and fill in your skills to generate match scores.', { label: 'Take RIASEC Quiz', tab: 'quiz' })
+          : matches.slice(0, 5).map((m) => bar(m.shortTitle, m.score, Colors.primary)))}
+
+      {chart('Activity Category Distribution', 'Breakdown of tasks, interviews, applications & skills completed',
+        categories.length === 0
+          ? empty('No activity recorded yet', 'Start using roadmap, interviews, or job applications to see your activity breakdown.')
+          : categories.map((cat) => bar(cat.name, categoryTotal ? Math.round((cat.value / categoryTotal) * 100) : 0, Colors.info, String(cat.value))))}
+
+      {chart('Academic Performance', 'Matric, FSc / Inter, and entry test scores as percentages',
+        marks.length === 0
+          ? empty('No marks recorded yet', 'Enter your Matric, FSc, and entry test scores in your profile to see your academic performance.', { label: 'Add Marks', tab: 'onboarding' })
+          : marks.map((m) => bar(m.subject, m.score, m.color)))}
+
+      <Card dark={dark} style={styles.card}>
+        <View style={styles.rowBetween}>
+          <Text style={[styles.cardTitle, { color: c.text }]}>Recent Activity</Text>
+          <Text style={{ color: c.muted, fontSize: 11, fontWeight: FontWeight.bold }}>{events.length} EVENTS</Text>
+        </View>
+        <Text style={{ color: c.muted, fontSize: FontSize.xs, marginBottom: Spacing.sm }}>Latest events across roadmaps, interviews, and job applications</Text>
+        {events.length === 0
+          ? empty('No recent activity', 'Your recent events (interviews, applications, task completions) will appear here.')
+          : events.map((ev, i) => (
+            <View key={`${ev.type}-${i}`} style={[styles.event, { borderColor: c.border }]}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ color: c.muted, fontSize: 11 }}>{ev.date === '—' ? ev.date : String(ev.date).slice(0, 10)} · {ev.type}</Text>
+                <Text style={{ color: c.text, fontSize: FontSize.xs }}>{ev.detail}</Text>
+              </View>
+              <Text style={{ color: ev.color, fontWeight: FontWeight.extrabold, fontSize: FontSize.xs }}>{ev.metric}</Text>
+            </View>
+          ))}
+      </Card>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  container: { flex: 1 },
-  content: { padding: Spacing['2xl'], paddingBottom: 60, gap: Spacing.lg },
-  header: { gap: Spacing.xs },
-  eyebrow: { color: Colors.primary, fontSize: FontSize.xs, letterSpacing: 1.2, fontWeight: FontWeight.extrabold },
-  title: { fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
-  subtitle: { fontSize: FontSize.sm, lineHeight: 20 },
-  card: { padding: Spacing.xl, borderRadius: Radius['2xl'], gap: Spacing.sm },
-  readinessHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardTitle: { fontSize: FontSize.base, fontWeight: FontWeight.bold },
-  cardSub: { fontSize: FontSize.xs, marginTop: 2 },
-  scoreBadge: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
-  scoreVal: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold },
-  riasecRow: { gap: 4, marginVertical: 2 },
-  riasecLabelRow: { flexDirection: 'row', justifyContent: 'space-between' },
-  riasecText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
-  riasecPct: { fontSize: FontSize.xs, fontWeight: FontWeight.extrabold },
-  barBg: { height: 6, borderRadius: Radius.full, overflow: 'hidden' },
-  barFill: { height: '100%', borderRadius: Radius.full },
-  grid2: { flexDirection: 'row', gap: Spacing.md },
-  statNum: { fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
-  statLabel: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
+  center:     { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  content:    { padding: Spacing.lg, paddingBottom: 100, gap: Spacing.md },
+  hero:       { backgroundColor: '#0f172a', borderRadius: Radius['2xl'], padding: Spacing.xl },
+  heroTitle:  { color: '#fff', fontSize: FontSize.xl, fontWeight: FontWeight.extrabold },
+  heroSub:    { color: '#cbd5e1', fontSize: FontSize.xs, lineHeight: 18, marginTop: 4 },
+  btn:        { backgroundColor: Colors.primary, paddingHorizontal: Spacing.lg, paddingVertical: 9, borderRadius: Radius.lg },
+  btnText:    { color: '#fff', fontWeight: FontWeight.bold, fontSize: FontSize.xs },
+  kpiGrid:    { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  kpi:        { width: '48.5%', borderWidth: 1, borderRadius: Radius.xl, padding: Spacing.md, gap: 2 },
+  overline:   { fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5, marginTop: 4 },
+  card:       { gap: 2 },
+  cardTitle:  { fontSize: FontSize.base, fontWeight: FontWeight.extrabold },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  bar:        { height: 8, borderRadius: Radius.full, overflow: 'hidden', marginTop: 3 },
+  barFill:    { height: 8, borderRadius: Radius.full },
+  skillRow:   { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5 },
+  tag:        { paddingHorizontal: 8, paddingVertical: 2, borderRadius: Radius.full },
+  event:      { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderTopWidth: 1 },
 });

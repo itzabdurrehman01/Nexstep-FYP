@@ -1,388 +1,329 @@
+/**
+ * Universities — same filters, wording and cards as the website's UniversitiesTab.jsx:
+ * city pre-set from the profile, sector / HEC tier / field dropdowns with counts, fee budget,
+ * programmes matched to the student's group, compare up to 3, bookmarks and the city map.
+ */
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, FlatList, ActivityIndicator, Linking } from 'react-native';
-import { matchesStream, profileStream } from '../../utils/streamMatch';
-import { normalizeProvince } from '../../config/access';
+import { ActivityIndicator, Linking, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
-import Animated, { FadeInDown } from 'react-native-reanimated';
-import { Building2, Search, X, Layers } from 'lucide-react-native';
-import { useTheme } from '../../context/ThemeContext';
-import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
-import { Card } from '../../components/Card';
+import { AlertTriangle, Bookmark, Building2, Check, DollarSign, ExternalLink, Globe, GraduationCap, Layers, MapPin, Minus, Plus, Search, X } from 'lucide-react-native';
 import { fetchProfile, fetchUniversities } from '../../api/careers';
 import { addBookmark, fetchBookmarks, removeBookmark } from '../../api/features';
+import { SampleDataNotice, SelectField } from '../../components/SelectField';
+import { useTheme } from '../../context/ThemeContext';
 import { buildCityMapHtml, groupUniversitiesByCity, sortCitiesNear } from '../../data/pakistanCities';
 import { FIELD_GROUPS, fieldsForPrograms } from '../../utils/fieldOfStudy';
+import { matchesStream, profileStream } from '../../utils/streamMatch';
+import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 
-const Building2Icon: any = Building2;
-const SearchIcon: any = Search;
-const XIcon: any = X;
-const LayersIcon: any = Layers;
+type Uni = {
+  id: string; name: string; shortName?: string; city: string; province: string; type: string; hecRankTier: string;
+  annualFeePkr: number; lastMeritCutoffPct: number; websiteUrl: string; programs: string[]; hasHostel: boolean;
+  fields: string[]; description?: string; sourceName?: string; isSample?: boolean; verifiedYear?: number;
+};
 
-interface University {
-  id: string;
-  name: string;
-  city: string;
-  province: string;
-  sector: 'Public' | 'Private';
-  ranking: string;
-  lastMerit: string;
-  annualFee: string;
-  annualFeePkr: number;
-  hecRankTier: string;
-  disciplines: string[];
-  verifiedYear?: number;
-  description: string;
-  websiteUrl: string;
-}
-
-const FALLBACK_UNIVERSITIES: University[] = [
-  { id: '1', name: 'NUST — National University of Sciences & Tech', city: 'Islamabad', province: 'Islamabad', sector: 'Public', ranking: 'HEC Recognized', lastMerit: 'Check prospectus', annualFee: 'Contact university', annualFeePkr: 0, hecRankTier: '', disciplines: ['Computer Science', 'Software Engineering', 'Electrical Engineering'], description: 'Shown only when the university list cannot be loaded.', websiteUrl: 'https://nust.edu.pk' },
-  { id: '2', name: 'University of the Punjab', city: 'Lahore', province: 'Punjab', sector: 'Public', ranking: 'HEC Recognized', lastMerit: 'Check prospectus', annualFee: 'Contact university', annualFeePkr: 0, hecRankTier: '', disciplines: ['Law', 'Computer Science', 'Commerce'], description: 'Shown only when the university list cannot be loaded.', websiteUrl: 'https://pu.edu.pk' },
-  { id: '3', name: 'University of Karachi', city: 'Karachi', province: 'Sindh', sector: 'Public', ranking: 'HEC Recognized', lastMerit: 'Check prospectus', annualFee: 'Contact university', annualFeePkr: 0, hecRankTier: '', disciplines: ['Pharmacy', 'Computer Science'], description: 'Shown only when the university list cannot be loaded.', websiteUrl: 'https://uok.edu.pk' },
-];
-
-function toUniversity(u: any, index: number): University {
+const toUniversity = (u: any, index: number): Uni => {
+  const programs = Array.isArray(u?.programs) ? u.programs : [];
   return {
-    id: String(u.id ?? index),
-    name: String(u.name ?? 'University'),
-    city: String(u.city ?? ''),
-    province: String(u.province ?? ''),
-    sector: /private/i.test(String(u.type ?? u.sector)) ? 'Private' : 'Public',
-    ranking: String(u.hecRankTier ?? u.ranking ?? (u.isHecRecognized ? 'HEC Recognized' : 'Ranking not listed')),
-    lastMerit: u.lastMeritCutoffPct ? `${u.lastMeritCutoffPct}%` : 'Check prospectus',
-    annualFee: Number(u.annualFeePkr) > 0 ? `PKR ${Number(u.annualFeePkr).toLocaleString()}` : 'Contact university',
-    annualFeePkr: Number(u.annualFeePkr) || 0,
-    hecRankTier: String(u.hecRankTier ?? ''),
-    disciplines: Array.isArray(u.programs) ? u.programs : [],
-    verifiedYear: Number(u.verifiedYear) || undefined,
-    description: String(u.description ?? ''),
-    websiteUrl: String(u.websiteUrl || u.officialWebsite || u.official_website || u.official_url || 'https://www.hec.gov.pk/english/universities/pages/recognised.aspx'),
+    ...u,
+    id: String(u?.id ?? `university-${index}`),
+    name: u?.name || 'University listing',
+    city: u?.city || 'Pakistan',
+    province: u?.province || '',
+    type: u?.type || 'Recognized',
+    hecRankTier: u?.hecRankTier || u?.tier || 'Recognized',
+    annualFeePkr: Number(u?.annualFeePkr) || 0,
+    lastMeritCutoffPct: Number(u?.lastMeritCutoffPct) || 0,
+    websiteUrl: u?.websiteUrl || u?.admissionsUrl || u?.officialWebsite || u?.official_website || u?.official_url || 'https://www.hec.gov.pk/english/universities/pages/recognised.aspx',
+    programs,
+    hasHostel: Boolean(u?.hasHostel),
+    fields: fieldsForPrograms(programs),
   };
-}
+};
+const plural = (n: number) => `${n} ${n === 1 ? 'university' : 'universities'}`;
 
 export function UniversitiesScreen() {
-  const { dark, colors: c } = useTheme();
-  const [search, setSearch] = useState('');
-  const [selectedProvince, setSelectedProvince] = useState('All');
-  const [selectedSector, setSelectedSector] = useState('All');
-  const [selectedUni, setSelectedUni] = useState<University | null>(null);
-  const [universities, setUniversities] = useState<University[]>([]);
+  const { colors: c } = useTheme();
+  const [profile, setProfile] = useState<any>(null);
+  const [allUnis, setAllUnis] = useState<Uni[]>([]);
   const [loading, setLoading] = useState(true);
-  const [usingFallback, setUsingFallback] = useState(false);
-  const [view, setView] = useState<'list' | 'map'>('list');
-  const [studentCity, setStudentCity] = useState('');
-  const [studentStream, setStudentStream] = useState('');
-  const [mapCity, setMapCity] = useState<string | null>(null);
-  const [compareList, setCompareList] = useState<University[]>([]);
-  const [showCompare, setShowCompare] = useState(false);
-  const [compareWarning, setCompareWarning] = useState('');
-  const [hecTier, setHecTier] = useState('All');
-  const [maxFee, setMaxFee] = useState(1500000);
+  const [fetchError, setFetchError] = useState('');
+  const [search, setSearch] = useState('');
+  const [city, setCity] = useState('All');
+  const [type, setType] = useState('All');
+  const [tier, setTier] = useState('All');
   const [field, setField] = useState('All');
-  const [saved, setSaved] = useState<Set<string>>(new Set());
+  const [maxFee, setMaxFee] = useState(1500000);
+  const [bookmarked, setBookmarked] = useState<string[]>([]);
+  const [compare, setCompare] = useState<Uni[]>([]);
+  const [showCompare, setShowCompare] = useState(false);
+  const [limitWarn, setLimitWarn] = useState(false);
+  const [view, setView] = useState<'grid' | 'map'>('grid');
+  const [mapCity, setMapCity] = useState<string | null>(null);
 
   useEffect(() => {
     fetchUniversities({ limit: '100' })
-      .then((rows) => setUniversities(rows.map(toUniversity)))
-      .catch(() => { setUniversities(FALLBACK_UNIVERSITIES); setUsingFallback(true); })
+      .then((rows) => setAllUnis(rows.map(toUniversity)))
+      .catch(() => setFetchError('Could not load universities right now. Please try again later.'))
       .finally(() => setLoading(false));
-    fetchBookmarks().then((marks) => setSaved(new Set(marks.filter((b: any) => /uni/i.test(String(b.type))).map((b: any) => String(b.id || b.itemId))))).catch(() => {});
-    fetchProfile().then((profile) => {
-      setStudentCity(String(profile?.city || ''));
-      setStudentStream(profileStream(profile));
-      if (profile?.province) setSelectedProvince(normalizeProvince(profile.province) || profile.province);
-    }).catch(() => {});
+    fetchBookmarks().then((rows) => setBookmarked(rows.map((b: any) => String(b.id)))).catch(() => {});
+    fetchProfile().then(setProfile).catch(() => {});
   }, []);
 
-  const filteredUnis = universities.filter((u) => {
-    const q = search.toLowerCase();
-    const matchesSearch = !q || u.name.toLowerCase().includes(q) || u.city.toLowerCase().includes(q) || u.disciplines.some((d) => d.toLowerCase().includes(q));
-    const matchesProvince = selectedProvince === 'All' || u.province === selectedProvince;
-    const matchesSector = selectedSector === 'All' || u.sector === selectedSector;
-    const matchesTier = hecTier === 'All' || u.hecRankTier === hecTier || u.ranking === hecTier;
-    const matchesFee = !u.annualFeePkr || u.annualFeePkr <= maxFee;
-    const matchesField = field === 'All' || fieldsForPrograms(u.disciplines).includes(field);
-    return matchesSearch && matchesProvince && matchesSector && matchesTier && matchesFee && matchesField;
-  });
-  const streamUnis = studentStream
-    ? filteredUnis.filter((u) => matchesStream(`${u.name} ${u.disciplines.join(' ')} ${u.description}`, studentStream))
-    : filteredUnis;
-  const shownUnis = streamUnis.length ? streamUnis : filteredUnis;
+  const countBy = (key: keyof Uni) => allUnis.reduce((m, u) => { const k = u[key] as string; if (k) m.set(k, (m.get(k) || 0) + 1); return m; }, new Map<string, number>());
+  const cityOptions = useMemo(() => [...countBy('city')].sort((a, b) => a[0].localeCompare(b[0])).map(([v, n]) => ({ value: v, label: v, hint: plural(n) })), [allUnis]); // eslint-disable-line react-hooks/exhaustive-deps
+  const typeOptions = useMemo(() => [...countBy('type')].map(([v, n]) => ({ value: v, label: v, hint: `${n}` })), [allUnis]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tierOptions = useMemo(() => [...countBy('hecRankTier')].map(([v, n]) => ({ value: v, label: v, hint: `${n}` })), [allUnis]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fieldOptions = useMemo(() => FIELD_GROUPS.map(([name]) => ({ value: name, label: name, hint: plural(allUnis.filter((u) => u.fields.includes(name)).length) }))
+    .filter((o) => !o.hint.startsWith('0 ')), [allUnis]);
+  const uniOptions = useMemo(() => allUnis.map((u) => ({ value: u.id, label: u.name, hint: [u.city, u.type, u.annualFeePkr ? `PKR ${(u.annualFeePkr / 1000).toFixed(0)}k/yr` : null].filter(Boolean).join(' · ') })), [allUnis]);
 
-  const cityGroups = useMemo(
-    () => sortCitiesNear(groupUniversitiesByCity(filteredUnis), studentCity),
-    [filteredUnis, studentCity],
-  );
-  const activeGroup = cityGroups.find((group) => group.city === mapCity) || cityGroups[0] || null;
-  const mapHtml = useMemo(
-    () => buildCityMapHtml(cityGroups.map((group) => ({ city: group.city, lat: group.lat, lng: group.lng, count: group.universities.length })), studentCity),
-    [cityGroups, studentCity],
-  );
+  // The student's city is chosen automatically, as on the website.
+  const profileCity = String(profile?.city || '').trim();
+  useEffect(() => {
+    if (!profileCity || !cityOptions.length) return;
+    const hit = cityOptions.find((o) => o.value.toLowerCase() === profileCity.toLowerCase());
+    if (hit) setCity(hit.value);
+  }, [cityOptions, profileCity]);
 
-  const toggleCompare = (uni: University) => {
-    if (compareList.some((item) => item.id === uni.id)) {
-      setCompareList(compareList.filter((item) => item.id !== uni.id));
-      setCompareWarning('');
-      return;
+  const studentStream = profileStream(profile);
+  const unis = useMemo(() => {
+    const base = allUnis.filter((u) => {
+      if (city !== 'All' && u.city.toLowerCase() !== city.toLowerCase()) return false;
+      if (type !== 'All' && u.type.toLowerCase() !== type.toLowerCase()) return false;
+      if (tier !== 'All' && u.hecRankTier.toLowerCase() !== tier.toLowerCase()) return false;
+      if (u.annualFeePkr && u.annualFeePkr > maxFee) return false;
+      if (field !== 'All' && !u.fields.includes(field)) return false;
+      if (search) {
+        const q = search.toLowerCase();
+        return u.name.toLowerCase().includes(q) || (u.shortName || '').toLowerCase().includes(q) || u.city.toLowerCase().includes(q) || u.programs.some((p) => p.toLowerCase().includes(q));
+      }
+      return true;
+    });
+    if (!studentStream) return base;
+    const matched = base.filter((u) => matchesStream(`${u.name} ${u.programs.join(' ')} ${u.description || ''}`, studentStream));
+    return matched.length ? matched : base;
+  }, [allUnis, search, city, type, tier, field, maxFee, studentStream]);
+
+  const recommended = useMemo(() => {
+    const marks = Number(profile?.marks?.fscPct || profile?.marks?.matricPct || 0);
+    const budget = Number(profile?.budgetAnnualPkr || 0);
+    const home = profileCity.toLowerCase();
+    return [...allUnis]
+      .filter((u) => !budget || !u.annualFeePkr || u.annualFeePkr <= budget)
+      .filter((u) => !marks || !u.lastMeritCutoffPct || marks + 8 >= u.lastMeritCutoffPct)
+      .sort((a, b) => (home && a.city.toLowerCase() === home ? -1 : 0) - (home && b.city.toLowerCase() === home ? -1 : 0))
+      .slice(0, 3);
+  }, [allUnis, profile, profileCity]);
+
+  const cityGroups = useMemo(() => sortCitiesNear(groupUniversitiesByCity(unis), profileCity), [unis, profileCity]);
+  const activeGroup = cityGroups.find((g) => g.city === mapCity) || cityGroups[0] || null;
+  const mapHtml = useMemo(() => buildCityMapHtml(cityGroups.map((g) => ({ city: g.city, lat: g.lat, lng: g.lng, count: g.universities.length })), profileCity), [cityGroups, profileCity]);
+
+  const toggleBookmark = (u: Uni) => {
+    if (bookmarked.includes(u.id)) {
+      setBookmarked((b) => b.filter((id) => id !== u.id));
+      removeBookmark(u.id).catch(() => {});
+    } else {
+      setBookmarked((b) => [...b, u.id]);
+      addBookmark({ id: u.id, type: 'university', title: u.name, officialUrl: u.websiteUrl }).catch(() => {});
     }
-    if (compareList.length >= 3) {
-      setCompareWarning('You can compare up to 3 universities.');
-      return;
-    }
-    setCompareWarning('');
-    setCompareList([...compareList, uni]);
   };
+  const toggleCompare = (u: Uni) => {
+    if (compare.some((x) => x.id === u.id)) { setCompare(compare.filter((x) => x.id !== u.id)); setLimitWarn(false); }
+    else if (compare.length < 3) { setCompare([...compare, u]); setLimitWarn(false); }
+    else { setLimitWarn(true); setTimeout(() => setLimitWarn(false), 4000); }
+  };
+  const resetFilters = () => { setSearch(''); setCity('All'); setType('All'); setTier('All'); setField('All'); setMaxFee(1500000); };
+  const card = [styles.card, { backgroundColor: c.surface, borderColor: c.border }];
 
   return (
-    <View style={[styles.container, { backgroundColor: c.bg }]}>
-      <FlatList
-        data={view === 'list' ? shownUnis : []}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.content}
-        ListEmptyComponent={view === 'list' && !loading ? <Text style={{ color: c.muted }}>No universities match these filters.</Text> : null}
-        ListHeaderComponent={
-          <Animated.View entering={FadeInDown.duration(350)} style={styles.header}>
-            <Text style={styles.eyebrow}>HIGHER EDUCATION DIRECTORY</Text>
-            <Text style={[styles.title, { color: c.text }]}>Pakistani Universities</Text>
-            <Text style={[styles.subtitle, { color: c.muted }]}>
-              Explore HEC-recognized universities, merit cutoffs, tuition fees, and programmes by city.
-            </Text>
-            {usingFallback && (
-              <View style={[styles.verifiedBanner, { backgroundColor: Colors.warning + '22', borderColor: Colors.warning }]}>
-                <Text style={[styles.verifiedText, { color: Colors.warning }]}>Could not load the live list. Showing a short fallback.</Text>
-              </View>
-            )}
-            {loading && <ActivityIndicator color={Colors.primary} />}
+    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <View style={card}>
+        <View style={styles.row}>
+          <View style={styles.heroIcon}><GraduationCap size={26} color="#020617" /></View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <View style={styles.pill}><Check size={13} color="#059669" /><Text style={styles.pillText}>HEC Recognized • {unis.length} Institutes</Text></View>
+            <Text style={[styles.title, { color: c.text }]}>Pakistani Universities Directory</Text>
+          </View>
+        </View>
+        {!!studentStream && <Text style={{ color: '#047857', fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Showing programmes related to {studentStream}</Text>}
+        <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>Filter Pakistani universities by HEC rank tier, annual fee budget, city, and offered programs</Text>
 
-            <View style={styles.switchRow}>
-              {(['list', 'map'] as const).map((mode) => (
-                <TouchableOpacity key={mode} onPress={() => setView(mode)} style={[styles.switchBtn, { backgroundColor: view === mode ? Colors.primary : c.surface2 }]}>
-                  <Text style={[styles.chipText, { color: view === mode ? '#06110d' : c.text }]}>{mode === 'list' ? 'List' : 'City map'}</Text>
-                </TouchableOpacity>
-              ))}
-              {compareList.length > 0 && (
-                <TouchableOpacity onPress={() => setShowCompare(true)} style={[styles.switchBtn, { backgroundColor: Colors.primary }]}>
-                  <Text style={[styles.chipText, { color: '#06110d' }]}>Compare ({compareList.length})</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-            {!!compareWarning && <Text style={{ color: Colors.warning, fontSize: FontSize.xs }}>{compareWarning}</Text>}
-
-            <View style={[styles.searchBox, { backgroundColor: c.surface2, borderColor: c.border }]}>
-              <SearchIcon size={18} color={c.muted} />
-              <TextInput value={search} onChangeText={setSearch} placeholder="Search university, city, or programme..." placeholderTextColor={c.muted} style={[styles.searchInput, { color: c.text }]} />
-            </View>
-
-            <Text style={[styles.filterLabel, { color: c.muted }]}>Province</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-              {['All', 'Punjab', 'Sindh', 'Islamabad', 'KPK', 'Balochistan'].map((p) => (
-                <TouchableOpacity key={p} onPress={() => setSelectedProvince(p)} style={[styles.chip, { backgroundColor: selectedProvince === p ? Colors.primary : c.surface2 }]}>
-                  <Text style={[styles.chipText, { color: selectedProvince === p ? '#06110d' : c.text }]}>{p}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-            <Text style={[styles.filterLabel, { color: c.muted, marginTop: 4 }]}>Sector</Text>
-            <View style={styles.filterRow}>
-              {['All', 'Public', 'Private'].map((sec) => (
-                <TouchableOpacity key={sec} onPress={() => setSelectedSector(sec)} style={[styles.chip, { backgroundColor: selectedSector === sec ? Colors.primary : c.surface2 }]}>
-                  <Text style={[styles.chipText, { color: selectedSector === sec ? '#06110d' : c.text }]}>{sec}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            <Text style={[styles.filterLabel, { color: c.muted, marginTop: 4 }]}>HEC tier</Text>
-            <View style={styles.filterRow}>
-              {['All', ...Array.from(new Set(universities.map((u) => u.hecRankTier).filter(Boolean)))].slice(0, 6).map((tier) => (
-                <TouchableOpacity key={tier} onPress={() => setHecTier(tier)} style={[styles.chip, { backgroundColor: hecTier === tier ? Colors.primary : c.surface2 }]}>
-                  <Text style={[styles.chipText, { color: hecTier === tier ? '#06110d' : c.text }]}>{tier}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            <Text style={[styles.filterLabel, { color: c.muted, marginTop: 4 }]}>Max annual fee: PKR {maxFee.toLocaleString()}</Text>
-            <View style={styles.filterRow}>
-              {[500000, 1000000, 1500000, 3000000].map((fee) => (
-                <TouchableOpacity key={fee} onPress={() => setMaxFee(fee)} style={[styles.chip, { backgroundColor: maxFee === fee ? Colors.primary : c.surface2 }]}>
-                  <Text style={[styles.chipText, { color: maxFee === fee ? '#06110d' : c.text }]}>{(fee / 100000).toFixed(0)} Lakh</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-            {/* Field of study, same groups as the website. */}
-            <Text style={[styles.filterLabel, { color: c.muted, marginTop: 4 }]}>Field of study</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-              {['All', ...FIELD_GROUPS.map(([name]) => name)].map((name) => (
-                <TouchableOpacity key={name} onPress={() => setField(name)} style={[styles.chip, { backgroundColor: field === name ? Colors.primary : c.surface2 }]}>
-                  <Text style={[styles.chipText, { color: field === name ? '#06110d' : c.text }]}>{name === 'All' ? 'All fields' : name}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            {view === 'map' && (
-              <View style={{ gap: Spacing.sm, marginTop: Spacing.sm }}>
-                {!!studentCity && <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>Near you: {studentCity}</Text>}
-                <View style={[styles.mapFrame, { borderColor: c.border }]}>
-                  <WebView
-                    originWhitelist={['*']}
-                    source={{ html: mapHtml }}
-                    onMessage={(event) => {
-                      try { setMapCity(JSON.parse(event.nativeEvent.data).city); } catch { /* ignore */ }
-                    }}
-                    style={styles.map}
-                  />
-                </View>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-                  {cityGroups.slice(0, 10).map((group) => (
-                    <TouchableOpacity key={group.city} onPress={() => setMapCity(group.city)} style={[styles.chip, { backgroundColor: activeGroup?.city === group.city ? Colors.primary : c.surface2 }]}>
-                      <Text style={[styles.chipText, { color: activeGroup?.city === group.city ? '#06110d' : c.text }]}>{group.city} · {group.universities.length}</Text>
-                    </TouchableOpacity>
-                  ))}
-                </ScrollView>
-                {activeGroup && (
-                  <View style={{ gap: Spacing.sm }}>
-                    <Text style={[styles.sectionTitle, { color: c.text }]}>{activeGroup.city}{activeGroup.province ? `, ${activeGroup.province}` : ''}</Text>
-                    {activeGroup.universities.map((uni) => (
-                      <TouchableOpacity key={uni.id} onPress={() => setSelectedUni(uni)}>
-                        <Card dark={dark} style={styles.card}>
-                          <Text style={[styles.uniTitle, { color: c.text }]}>{uni.name}</Text>
-                          <Text style={[styles.uniCity, { color: c.muted }]}>{uni.sector} · {uni.lastMerit}</Text>
-                          <Text style={[styles.uniCity, { color: c.text }]}>{uni.disciplines.slice(0, 4).join(' · ') || 'See the official site for programmes'}</Text>
-                        </Card>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-                )}
-              </View>
-            )}
-          </Animated.View>
-        }
-        renderItem={({ item }) => {
-          const selected = compareList.some((uni) => uni.id === item.id);
-          return (
-            <TouchableOpacity onPress={() => setSelectedUni(item)}>
-              <Card dark={dark} elevated style={styles.card}>
-                <View style={styles.cardTop}>
-                  <View style={[styles.iconBox, { backgroundColor: Colors.primary + '20' }]}>
-                    <Building2Icon size={22} color={Colors.primary} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.uniTitle, { color: c.text }]}>{item.name}</Text>
-                    <Text style={[styles.uniCity, { color: c.muted }]}>{item.city}, {item.province} · <Text style={{ color: Colors.primary, fontWeight: FontWeight.bold }}>{item.sector}</Text></Text>
-                  </View>
-                </View>
-                <View style={styles.badgeRow}>
-                  <Text style={styles.rankBadge}>{item.ranking}</Text>
-                  <Text style={[styles.feeBadge, { color: c.text }]}>Fee: {item.annualFee}/yr</Text>
-                  <Text style={styles.meritBadge}>Cutoff: {item.lastMerit}</Text>
-                </View>
-                <TouchableOpacity onPress={() => toggleCompare(item)} style={[styles.compareBtn, { borderColor: selected ? Colors.primary : c.border, backgroundColor: selected ? Colors.primary + '22' : 'transparent' }]}>
-                  <LayersIcon size={14} color={Colors.primary} />
-                  <Text style={{ color: Colors.primary, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{selected ? 'Selected' : 'Compare'}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={async () => {
-                  try {
-                    if (saved.has(item.id)) { await removeBookmark(item.id); setSaved((s) => { const n = new Set(s); n.delete(item.id); return n; }); }
-                    else { await addBookmark({ id: item.id, type: 'university', title: item.name, officialUrl: item.websiteUrl }); setSaved((s) => new Set([...s, item.id])); }
-                  } catch { /* ignore */ }
-                }}>
-                  <Text style={{ color: Colors.primary, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{saved.has(item.id) ? 'Saved' : 'Save'}</Text>
-                </TouchableOpacity>
-              </Card>
+        <View style={[styles.row, { flexWrap: 'wrap' }]}>
+          <View style={[styles.seg, { backgroundColor: c.surface2, borderColor: c.border }]} accessibilityRole="tablist">
+            {(['grid', 'map'] as const).map((m) => (
+              <TouchableOpacity key={m} onPress={() => setView(m)} accessibilityRole="tab" accessibilityState={{ selected: view === m }} style={[styles.segBtn, view === m && { backgroundColor: c.surface }]}>
+                {m === 'map' && <MapPin size={13} color={view === m ? '#047857' : c.muted} />}
+                <Text style={{ color: view === m ? '#047857' : c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{m === 'grid' ? 'Grid View' : 'City Map'}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+          {compare.length > 0 && (
+            <TouchableOpacity onPress={() => setShowCompare(true)} style={styles.primaryBtn} accessibilityLabel={`Compare ${compare.length} selected universities`}>
+              <Layers size={15} color="#fff" /><Text style={styles.primaryText}>Compare Selected (Max 3) ({compare.length})</Text>
             </TouchableOpacity>
-          );
-        }}
-      />
-
-      <Modal visible={!!selectedUni} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: c.surface }]}>
-            {selectedUni && (
-              <>
-                <View style={styles.modalHeader}>
-                  <Text style={[styles.modalTitle, { color: c.text }]}>{selectedUni.name}</Text>
-                  <TouchableOpacity onPress={() => setSelectedUni(null)} style={styles.closeBtn}><XIcon size={20} color={c.text} /></TouchableOpacity>
-                </View>
-                <ScrollView>
-                  <Text style={[styles.modalDesc, { color: c.muted }]}>{selectedUni.description}</Text>
-                  <Text style={[styles.infoItem, { color: c.text }]}>Location: {selectedUni.city}, {selectedUni.province}</Text>
-                  <Text style={[styles.infoItem, { color: c.text }]}>Sector: {selectedUni.sector}</Text>
-                  <Text style={[styles.infoItem, { color: c.text }]}>Fee: {selectedUni.annualFee} per year</Text>
-                  <Text style={[styles.infoItem, { color: c.text }]}>Merit cutoff: {selectedUni.lastMerit}</Text>
-                  {!!selectedUni.verifiedYear && <Text style={[styles.infoItem, { color: c.muted }]}>Details checked {selectedUni.verifiedYear}</Text>}
-                  <TouchableOpacity onPress={() => Linking.openURL(selectedUni.websiteUrl)} style={[styles.compareBtn, { borderColor: Colors.primary, marginBottom: Spacing.md }]}>
-                    <Text style={{ color: Colors.primary, fontSize: FontSize.sm, fontWeight: FontWeight.bold }}>Open official website</Text>
-                  </TouchableOpacity>
-                  <Text style={[styles.sectionTitle, { color: c.text, marginTop: Spacing.md }]}>Programmes</Text>
-                  <View style={styles.chipRow}>
-                    {selectedUni.disciplines.map((d) => (
-                      <View key={d} style={[styles.chip, { backgroundColor: c.surface2 }]}><Text style={[styles.chipText, { color: c.text }]}>{d}</Text></View>
-                    ))}
-                  </View>
-                </ScrollView>
-              </>
-            )}
-          </View>
+          )}
         </View>
-      </Modal>
+        {limitWarn && (
+          <View style={[styles.row, styles.warn]}><Layers size={16} color="#92400e" /><Text style={{ color: '#92400e', fontSize: FontSize.sm, fontWeight: FontWeight.semibold, flex: 1 }}>You can compare up to 3 universities at a time. Remove one from your selection to add another.</Text></View>
+        )}
 
-      <Modal visible={showCompare} animationType="slide" transparent>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: c.surface }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: c.text }]}>Compare universities</Text>
-              <TouchableOpacity onPress={() => setShowCompare(false)} style={styles.closeBtn}><XIcon size={20} color={c.text} /></TouchableOpacity>
+        <View style={[styles.searchBox, { borderColor: c.border, backgroundColor: c.surface }]}>
+          <Search size={16} color={c.muted} />
+          <TextInput value={search} onChangeText={setSearch} placeholder="Search by university name, program or city..." placeholderTextColor={c.muted}
+            accessibilityLabel="Search universities by name, short code, city or program" style={{ flex: 1, color: c.text, paddingVertical: 10 }} />
+        </View>
+        <SelectField value={city} onChange={setCity} options={cityOptions} allLabel="All Cities" searchPlaceholder="Search city…" label="City" />
+        <SelectField value={type} onChange={setType} options={typeOptions} allLabel="All Sectors" searchPlaceholder="Search sector…" label="Sector" />
+        <SelectField value={tier} onChange={setTier} options={tierOptions} allLabel="All Tiers" searchPlaceholder="Search tier…" label="HEC tier" />
+        <SelectField value={field} onChange={setField} options={fieldOptions} allLabel="All fields of study" searchPlaceholder="Search field…" label="Field of study" />
+        <SelectField label="Compare universities (up to 3)" value="" options={uniOptions.filter((o) => !compare.some((x) => x.id === o.value))}
+          onChange={(id) => { const u = allUnis.find((x) => x.id === id); if (u) toggleCompare(u); }}
+          placeholder={compare.length ? `${compare.length} selected — add another…` : 'Pick a university to compare…'} searchPlaceholder="Search by name, city…" />
+        <SelectField label="Find a university" value="" options={uniOptions}
+          onChange={(id) => { const u = allUnis.find((x) => x.id === id); if (u) { setCity('All'); setType('All'); setTier('All'); setMaxFee(2000000); setSearch(u.name); } }}
+          placeholder={`Search all ${allUnis.length} universities…`} searchPlaceholder="Type a university name…" />
+        <SampleDataNotice show={allUnis.some((u) => u.isSample)} />
+
+        <View style={styles.row}><DollarSign size={15} color="#10b981" /><Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>Max Annual Fee (PKR): <Text style={{ color: '#047857', fontWeight: FontWeight.extrabold }}>PKR {maxFee.toLocaleString()}</Text></Text></View>
+        <View style={styles.row} accessibilityLabel="Maximum annual fee budget">
+          <TouchableOpacity onPress={() => setMaxFee((f) => Math.max(40000, f - 50000))} style={[styles.step, { borderColor: c.border }]} accessibilityLabel="Lower budget"><Minus size={16} color={c.text} /></TouchableOpacity>
+          <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: c.surface2, overflow: 'hidden' }}><View style={{ height: '100%', width: `${((maxFee - 40000) / (2000000 - 40000)) * 100}%`, backgroundColor: '#059669' }} /></View>
+          <TouchableOpacity onPress={() => setMaxFee((f) => Math.min(2000000, f + 50000))} style={[styles.step, { borderColor: c.border }]} accessibilityLabel="Raise budget"><Plus size={16} color={c.text} /></TouchableOpacity>
+        </View>
+      </View>
+
+      {!!fetchError && <View style={[styles.row, styles.info]}><AlertTriangle size={16} color="#1d4ed8" /><Text style={{ color: '#1d4ed8', fontSize: FontSize.sm, fontWeight: FontWeight.semibold, flex: 1 }}>{fetchError}</Text></View>}
+
+      {view === 'map' ? (
+        <View style={{ gap: Spacing.sm }}>
+          <View style={[styles.map, { borderColor: c.border }]}>
+            <WebView originWhitelist={['*']} source={{ html: mapHtml }} onMessage={(e) => { try { setMapCity(JSON.parse(e.nativeEvent.data).city); } catch { /* ignore */ } }} style={{ flex: 1, backgroundColor: 'transparent' }} />
+          </View>
+          {activeGroup && (
+            <View style={card}>
+              <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>{activeGroup.city}{activeGroup.province ? `, ${activeGroup.province}` : ''} · {plural(activeGroup.universities.length)}</Text>
+              {activeGroup.universities.map((u: Uni) => <Text key={u.id} style={{ color: c.text, fontSize: FontSize.sm }}>• {u.name}</Text>)}
             </View>
-            <ScrollView>
-              {compareList.map((uni) => (
-                <Card key={uni.id} dark={dark} style={styles.card}>
-                  <Text style={[styles.uniTitle, { color: c.text }]}>{uni.name}</Text>
-                  <Text style={[styles.infoItem, { color: c.text }]}>{uni.city} · {uni.sector}</Text>
-                  <Text style={[styles.infoItem, { color: c.text }]}>Fee: {uni.annualFee}</Text>
-                  <Text style={[styles.infoItem, { color: c.text }]}>Merit: {uni.lastMerit}</Text>
-                  <Text style={[styles.infoItem, { color: c.muted }]}>{uni.disciplines.slice(0, 6).join(', ') || 'Programmes on the official site'}</Text>
-                </Card>
+          )}
+        </View>
+      ) : loading && allUnis.length === 0 ? (
+        <View style={{ paddingVertical: 60, alignItems: 'center', gap: 8 }}><ActivityIndicator color={c.muted} /><Text style={{ color: c.muted, fontSize: FontSize.sm }}>Loading universities…</Text></View>
+      ) : unis.length === 0 ? (
+        <View style={[styles.empty, { borderColor: c.border }]}>
+          <Building2 size={34} color={c.muted} />
+          <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>No universities match your filters</Text>
+          <Text style={{ color: c.muted, fontSize: FontSize.sm, textAlign: 'center' }}>Try expanding your budget slider, selecting a different city, or clearing the search box.</Text>
+          <TouchableOpacity onPress={resetFilters} style={[styles.ghostBtn, { borderColor: c.border }]}><Text style={{ color: c.text, fontWeight: FontWeight.semibold }}>Reset All Filters</Text></TouchableOpacity>
+        </View>
+      ) : (
+        <>
+          {recommended.length > 0 && (
+            <View style={[styles.card, { backgroundColor: '#ecfdf5', borderColor: '#a7f3d0' }]}>
+              <Text style={{ color: '#0f172a', fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>Matched to your marks, budget, and city</Text>
+              <Text style={{ color: '#475569', fontSize: FontSize.xs, lineHeight: 18 }}>{recommended.map((u) => `${u.name} (${u.city})`).join(' · ')}</Text>
+            </View>
+          )}
+          {unis.map((u) => {
+            const sel = compare.some((x) => x.id === u.id);
+            const saved = bookmarked.includes(u.id);
+            return (
+              <View key={u.id} style={card}>
+                <View style={[styles.row, { alignItems: 'flex-start' }]}>
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.base }}>{u.name}</Text>
+                    <View style={styles.row}><MapPin size={13} color="#059669" /><Text style={{ color: c.muted, fontSize: FontSize.xs }}>{u.city}{u.province ? `, ${u.province}` : ''}</Text></View>
+                    <View style={[styles.row, styles.badge, { backgroundColor: '#ecfdf5' }]}><Check size={11} color="#047857" /><Text style={{ color: '#047857', fontSize: 10, fontWeight: FontWeight.bold, flexShrink: 1 }}>{u.sourceName || 'HEC Pakistan Recognized'} • {u.isSample ? 'SAMPLE' : 'VERIFIED'}{u.verifiedYear ? ` • checked ${u.verifiedYear}` : ''}</Text></View>
+                  </View>
+                  <TouchableOpacity onPress={() => toggleBookmark(u)} accessibilityLabel={saved ? 'Remove from saved bookmarks' : 'Save bookmark'} accessibilityState={{ selected: saved }}
+                    style={[styles.bookmark, { borderColor: saved ? '#fde68a' : c.border, backgroundColor: saved ? '#fffbeb' : c.surface2 }]}>
+                    <Bookmark size={16} color={saved ? '#d97706' : c.muted} fill={saved ? '#d97706' : 'transparent'} />
+                  </TouchableOpacity>
+                  <Text style={[styles.badge, { backgroundColor: u.type === 'Public' ? '#eff6ff' : '#f5f3ff', color: u.type === 'Public' ? '#1d4ed8' : '#6d28d9', fontSize: 11, fontWeight: FontWeight.bold }]}>{u.type}</Text>
+                </View>
+                <View style={[styles.stats, { backgroundColor: c.surface2, borderColor: c.border }]}>
+                  {([['LAST MERIT CUTOFF', `${u.lastMeritCutoffPct}%`, '#047857'], ['ANNUAL FEE', `PKR ${(u.annualFeePkr / 1000).toFixed(0)}k/yr`, c.text], ['HEC RANKING', u.hecRankTier, c.text], ['HOSTEL', u.hasHostel ? 'Available' : 'Not listed', c.text]] as [string, string, string][]).map(([l, v, col]) => (
+                    <View key={l} style={{ width: '50%', paddingVertical: 4 }}>
+                      <Text style={{ color: c.muted, fontSize: 10, fontWeight: FontWeight.extrabold }}>{l}</Text>
+                      <Text style={{ color: col, fontWeight: FontWeight.bold }}>{v}</Text>
+                    </View>
+                  ))}
+                </View>
+                <Text style={{ color: c.muted, fontSize: 10, fontWeight: FontWeight.extrabold }}>POPULAR PROGRAMS</Text>
+                <View style={[styles.row, { flexWrap: 'wrap', gap: 6 }]}>
+                  {u.programs.slice(0, 4).map((p, i) => <Text key={`${i}-${p}`} style={[styles.chip, { backgroundColor: c.surface2, color: c.text }]}>{p}</Text>)}
+                  {u.programs.length > 4 && <Text style={[styles.chip, { backgroundColor: c.surface2, color: c.text }]}>+{u.programs.length - 4}</Text>}
+                  {u.programs.length === 0 && <Text style={[styles.chip, { backgroundColor: c.surface2, color: c.text }]}>See official portal for programs</Text>}
+                </View>
+                <View style={[styles.row, { justifyContent: 'space-between', borderTopWidth: 1, borderColor: c.border, paddingTop: Spacing.sm }]}>
+                  <TouchableOpacity onPress={() => toggleCompare(u)} accessibilityState={{ selected: sel }} accessibilityLabel={sel ? `Remove ${u.name} from compare list` : `Add ${u.name} to compare list`}
+                    style={[styles.smallBtn, sel ? { backgroundColor: Colors.primaryHover, borderColor: Colors.primaryHover } : { borderColor: c.border }]}>
+                    <Layers size={14} color={sel ? '#fff' : c.text} /><Text style={{ color: sel ? '#fff' : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>{sel ? 'Selected' : 'Compare'}</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => Linking.openURL(u.websiteUrl)} accessibilityLabel={`Visit ${u.name} official admissions portal`} style={[styles.smallBtn, { borderColor: 'transparent' }]}>
+                    <Globe size={14} color={c.text} /><Text style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Official Portal</Text><ExternalLink size={13} color={c.text} />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            );
+          })}
+        </>
+      )}
+
+      <Modal visible={showCompare} transparent animationType="fade" onRequestClose={() => setShowCompare(false)}>
+        <View style={styles.backdrop}>
+          <View style={[styles.modal, { backgroundColor: c.surface }]}>
+            <View style={[styles.row, { alignItems: 'flex-start' }]}>
+              <View style={{ flex: 1, gap: 4 }}>
+                <View style={styles.pill}><Layers size={13} color="#059669" /><Text style={styles.pillText}>Side-by-Side Comparison</Text></View>
+                <Text style={{ color: c.text, fontSize: FontSize.xl, fontWeight: FontWeight.extrabold }}>University Comparison</Text>
+              </View>
+              <TouchableOpacity onPress={() => setShowCompare(false)} accessibilityLabel="Close comparison modal" style={{ padding: 6 }}><X size={20} color={c.muted} /></TouchableOpacity>
+            </View>
+            <ScrollView contentContainerStyle={{ gap: Spacing.md }}>
+              {compare.map((u) => (
+                <View key={u.id} style={card}>
+                  <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>{u.name}</Text>
+                  {([['City:', u.city], ['Sector:', u.type], ['HEC Rank:', u.hecRankTier], ['Annual Fee:', `PKR ${u.annualFeePkr.toLocaleString()}`], ['Merit Cutoff:', `${u.lastMeritCutoffPct}%`], ['Hostel:', u.hasHostel ? 'Available' : 'No']] as [string, string][]).map(([l, v]) => (
+                    <View key={l} style={[styles.row, { justifyContent: 'space-between' }]}><Text style={{ color: c.muted, fontSize: FontSize.sm }}>{l}</Text><Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>{v}</Text></View>
+                  ))}
+                  <Text style={{ color: c.muted, fontSize: 10, fontWeight: FontWeight.extrabold }}>PROGRAMS OFFERED</Text>
+                  {u.programs.map((p, i) => <Text key={`${i}-${p}`} style={{ color: c.muted, fontSize: FontSize.sm }}>• {p}</Text>)}
+                </View>
               ))}
             </ScrollView>
           </View>
         </View>
       </Modal>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: Spacing['2xl'], paddingBottom: 60, gap: Spacing.md },
-  header: { gap: Spacing.xs, marginBottom: Spacing.sm },
-  eyebrow: { color: Colors.primary, fontSize: FontSize.xs, letterSpacing: 1.2, fontWeight: FontWeight.extrabold },
-  title: { fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
-  subtitle: { fontSize: FontSize.sm, lineHeight: 20 },
-  verifiedBanner: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.xs, borderRadius: Radius.md, borderWidth: 1, marginTop: 4 },
-  verifiedText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
-  switchRow: { flexDirection: 'row', gap: Spacing.xs, flexWrap: 'wrap', marginTop: Spacing.sm },
-  switchBtn: { paddingHorizontal: Spacing.md, paddingVertical: 8, borderRadius: Radius.lg },
-  searchBox: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: Radius.xl, paddingHorizontal: Spacing.md, gap: Spacing.sm, marginVertical: Spacing.xs },
-  searchInput: { flex: 1, paddingVertical: Spacing.sm, fontSize: FontSize.sm },
-  filterLabel: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
-  filterRow: { flexDirection: 'row', gap: Spacing.xs },
-  chip: { paddingHorizontal: Spacing.md, paddingVertical: 6, borderRadius: Radius.md },
-  chipText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
-  mapFrame: { height: 320, borderWidth: 1, borderRadius: Radius.xl, overflow: 'hidden' },
-  map: { flex: 1, backgroundColor: 'transparent' },
-  card: { padding: Spacing.lg, borderRadius: Radius['2xl'], gap: Spacing.sm, marginBottom: Spacing.sm },
-  cardTop: { flexDirection: 'row', gap: Spacing.md, alignItems: 'center' },
-  iconBox: { width: 44, height: 44, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
-  uniTitle: { fontSize: FontSize.base, fontWeight: FontWeight.bold },
-  uniCity: { fontSize: FontSize.xs, marginTop: 2 },
-  badgeRow: { flexDirection: 'row', gap: Spacing.xs, flexWrap: 'wrap', marginTop: Spacing.xs },
-  rankBadge: { backgroundColor: Colors.primary + '20', color: Colors.primary, fontSize: FontSize.xs, fontWeight: FontWeight.extrabold, paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: Radius.md },
-  feeBadge: { backgroundColor: Colors.accent + '20', fontSize: FontSize.xs, fontWeight: FontWeight.bold, paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: Radius.md },
-  meritBadge: { backgroundColor: Colors.gold + '25', color: Colors.gold, fontSize: FontSize.xs, fontWeight: FontWeight.bold, paddingHorizontal: Spacing.sm, paddingVertical: 2, borderRadius: Radius.md },
-  compareBtn: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.sm, paddingVertical: 6 },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
-  modalContent: { borderTopLeftRadius: Radius['2xl'], borderTopRightRadius: Radius['2xl'], padding: Spacing['2xl'], maxHeight: '85%', gap: Spacing.md },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  modalTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.extrabold, flex: 1 },
-  closeBtn: { padding: Spacing.xs },
-  modalDesc: { fontSize: FontSize.sm, lineHeight: 22, marginBottom: Spacing.sm },
-  sectionTitle: { fontSize: FontSize.sm, fontWeight: FontWeight.bold, marginBottom: Spacing.xs },
-  infoItem: { fontSize: FontSize.sm, marginVertical: 2 },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
+  content:   { padding: Spacing.lg, paddingBottom: 100, gap: Spacing.md },
+  card:      { borderWidth: 1, borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.md },
+  row:       { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  heroIcon:  { width: 54, height: 54, borderRadius: 16, backgroundColor: '#34d399', alignItems: 'center', justifyContent: 'center' },
+  pill:      { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, backgroundColor: 'rgba(16,185,129,0.1)', borderWidth: 1, borderColor: 'rgba(16,185,129,0.2)' },
+  pillText:  { color: '#059669', fontSize: 11, fontWeight: FontWeight.bold },
+  title:     { fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
+  seg:       { flexDirection: 'row', gap: 4, padding: 4, borderRadius: Radius.lg, borderWidth: 1 },
+  segBtn:    { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: Radius.md },
+  primaryBtn:{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 12, borderRadius: Radius.lg, backgroundColor: Colors.primaryHover },
+  primaryText:{ color: '#fff', fontSize: FontSize.xs, fontWeight: FontWeight.semibold },
+  warn:      { padding: Spacing.md, borderRadius: Radius.lg, backgroundColor: '#fffbeb' },
+  info:      { padding: Spacing.md, borderRadius: Radius.lg, backgroundColor: '#eff6ff' },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md },
+  step:      { width: 36, height: 36, borderRadius: Radius.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  map:       { height: 340, borderWidth: 1, borderRadius: Radius.xl, overflow: 'hidden' },
+  empty:     { borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius['2xl'], padding: Spacing['2xl'], alignItems: 'center', gap: 8 },
+  ghostBtn:  { height: 38, paddingHorizontal: 14, borderRadius: Radius.lg, borderWidth: 1, justifyContent: 'center' },
+  badge:     { paddingHorizontal: 8, paddingVertical: 3, borderRadius: Radius.md, overflow: 'hidden', alignSelf: 'flex-start', gap: 4 },
+  bookmark:  { padding: 6, borderRadius: Radius.md, borderWidth: 1 },
+  stats:     { flexDirection: 'row', flexWrap: 'wrap', padding: Spacing.md, borderRadius: Radius.lg, borderWidth: 1 },
+  chip:      { paddingHorizontal: 8, paddingVertical: 4, borderRadius: Radius.md, fontSize: FontSize.xs, overflow: 'hidden' },
+  smallBtn:  { flexDirection: 'row', alignItems: 'center', gap: 5, height: 34, paddingHorizontal: 10, borderRadius: Radius.lg, borderWidth: 1 },
+  backdrop:  { flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'center', padding: Spacing.lg },
+  modal:     { borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.md, maxHeight: '90%' },
 });

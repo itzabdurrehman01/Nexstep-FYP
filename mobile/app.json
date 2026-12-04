@@ -46,7 +46,16 @@
       ],
       "@clerk/expo",
       "expo-web-browser",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-audio",
+      "@react-native-community/datetimepicker",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "NexStep needs access to your photos so you can attach a payment receipt screenshot.",
+          "cameraPermission": false
+        }
+      ]
     ],
     "scheme": "nexstep",
     "experiments": {

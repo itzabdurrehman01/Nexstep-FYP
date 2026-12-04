@@ -32,3 +32,10 @@ apiClient.interceptors.response.use((response) => {
   if (isDataChangingRequest(response.config?.method, response.config?.url)) notifyDataChanged();
   return response;
 });
+
+/** Base URL and auth header for requests axios can't make well (raw audio upload / playback). */
+export const API_BASE_URL = BASE_URL;
+export async function authHeader(): Promise<Record<string, string>> {
+  const token = tokenGetter ? await tokenGetter({ skipCache: true }).catch(() => null) : null;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}

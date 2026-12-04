@@ -1,231 +1,347 @@
-import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Alert } from 'react-native';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+/**
+ * Profile — the mobile version of the website's tabs/OnboardingTab.jsx: photo, basic information,
+ * education background (marks, income, budget) and career goals, saved with the same checks,
+ * then on to the next setup page (class → interest quiz → dashboard).
+ */
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Image, Modal } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { useUser } from '@clerk/expo';
+import {
+  User, Mail, Briefcase, GraduationCap, Target, MapPin, Calendar, Upload, CheckCircle2, Trash2, Sparkles, Save, Compass, BookOpen, AlertCircle, Smartphone,
+} from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
-import { Button } from '../../components/Button';
-import { Card } from '../../components/Card';
-import { EducationLevelForm } from '../../components/EducationLevelForm';
+import { useAuth } from '../../context/AuthContext';
+import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { fetchProfile, updateProfile } from '../../api/careers';
-import { normalizeStream, normalizeProvince } from '../../config/access';
-import { amountProblem, phoneProblem } from '../../auth/accountRules';
+import { SelectField } from '../../components/SelectField';
+import { InstitutionField } from '../../components/InstitutionField';
+import { Field, SectionHeader, TagInput } from '../../components/ProfileFormParts';
+import { normalizeStream, normalizeProvince, streamsForLevel } from '../../config/access';
+import { careerSuggestionsForLevel, skillSuggestionsForLevel } from '../../config/classSuggestions';
+import { amountProblem, cleanPersonName, nameProblem, percentProblem, phoneProblem } from '../../auth/accountRules';
 
-interface Props {
-  onDone?: () => void;
+const GREEN = '#059669';
+const PROVINCE_OPTIONS = [
+  { value: 'Punjab', label: 'Punjab' },
+  { value: 'Sindh', label: 'Sindh' },
+  { value: 'KPK', label: 'Khyber Pakhtunkhwa' },
+  { value: 'Balochistan', label: 'Balochistan' },
+  { value: 'Islamabad', label: 'Islamabad Capital' },
+  { value: 'AJK/GB', label: 'Azad Jammu & Kashmir / Gilgit Baltistan' },
+];
+const LANGUAGE_SUGGESTIONS = ['English', 'Urdu', 'Punjabi', 'Sindhi', 'Pashto', 'Balochi', 'Saraiki', 'Arabic', 'Spanish', 'French', 'Mandarin', 'German'];
+const INTEREST_SUGGESTIONS = ['Reading', 'Coding', 'Gaming', 'Photography', 'Volunteering', 'Sports', 'Music', 'Art', 'Robotics', 'Debates', 'Community Work', 'Tutoring'];
+
+const skillNames = (list: any): string[] => (Array.isArray(list) ? list.map((s: any) => (typeof s === 'string' ? s : s?.name)).filter(Boolean) : []);
+const profileStream = (p: any) => normalizeStream(p?.education?.stream || p?.preferredStream || '') || p?.education?.stream || p?.preferredStream || '';
+const profileInstitution = (p: any) => p?.education?.institution || p?.institution || '';
+const str = (v: unknown) => (v == null || v === '' || v === 0 ? '' : String(v));
+const errMsg = (e: any, fb: string) => e?.response?.data?.error || e?.errors?.[0]?.message || e?.message || fb;
+
+/** Same rule as the website's nextSetupPage, with mobile page ids. */
+function nextSetupPage(p: any) {
+  if (!p?.education?.level && !p?.educationLevel) return 'pathway';
+  if (!p?.topRiasecCluster) return 'quiz';
+  return 'home';
 }
 
-export function OnboardingScreen({ onDone }: Props) {
-  const { dark, colors: c } = useTheme();
+function toForm(p: any, auth: any) {
+  return {
+    firstName: p?.firstName || auth?.firstName || '',
+    lastName: p?.lastName || auth?.lastName || '',
+    email: p?.email || auth?.email || '',
+    phone: p?.phone ?? '',
+    city: p?.city ?? '',
+    province: normalizeProvince(p?.province) || '',
+    stream: profileStream(p),
+    institution: profileInstitution(p),
+    graduationYear: str(p?.graduationYear),
+    targetCareer: p?.targetCareer ?? '',
+    languages: Array.isArray(p?.languages) && p.languages.length ? p.languages as string[] : ['English', 'Urdu'],
+    skills: skillNames(p?.skills),
+    interests: Array.isArray(p?.interests) ? p.interests as string[] : [],
+    bio: p?.bio ?? '',
+    matricPct: str(p?.marks?.matricPct),
+    fscPct: str(p?.marks?.fscPct),
+    budgetAnnualPkr: str(p?.budgetAnnualPkr),
+    monthlyIncome: str(p?.familyMonthlyIncomePkr),
+  };
+}
+type Form = ReturnType<typeof toForm>;
+type Notice = { tone: 'success' | 'error'; title: string; message: string; next?: string };
 
-  const [step, setStep] = useState(1);
-  const [preferredStream, setPreferredStream] = useState('');
-  const [institution, setInstitution] = useState('');
-  const [city, setCity] = useState('');
-  const [province, setProvince] = useState('');
-  const [monthlyIncome, setMonthlyIncome] = useState('');
-  const [annualBudget, setAnnualBudget] = useState('');
-  const [targetCareer, setTargetCareer] = useState('');
-  const [skills, setSkills] = useState('');
-  const [phone, setPhone] = useState('');
-  const [saving, setSaving] = useState(false);
+export function OnboardingScreen({ onNavigate }: { onNavigate?: (route: string) => void }) {
+  const { colors: c } = useTheme();
+  const { user, refreshUser } = useAuth();
+  const { user: clerkUser } = useUser();
+  const [saved, setSaved] = useState<any>(null);
+  const [form, setForm] = useState<Form>(() => toForm({}, user));
+  const [avatarUrl, setAvatarUrl] = useState<string>(user?.avatarUrl || '');
+  const [loading, setLoading] = useState(true);
+  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+
+  const apply = (p: any) => { setSaved(p); setForm(toForm(p, user)); setAvatarUrl(p?.avatarUrl || user?.avatarUrl || ''); };
 
   useEffect(() => {
-    fetchProfile().then((p) => {
-      if (!p) return;
-      setPreferredStream(normalizeStream(p.preferredStream || p.education?.stream || ''));
-      setInstitution(p.institution || p.education?.institution || '');
-      setCity(p.city || '');
-      setProvince(normalizeProvince(p.province) || p.province || '');
-      setMonthlyIncome(p.familyMonthlyIncomePkr ? String(p.familyMonthlyIncomePkr) : '');
-      setAnnualBudget(p.budgetAnnualPkr ? String(p.budgetAnnualPkr) : '');
-      setTargetCareer(p.targetCareer || '');
-      setPhone(p.phone || '');
-      setSkills(Array.isArray(p.skills) ? p.skills.map((s: any) => (typeof s === 'string' ? s : s?.name)).filter(Boolean).join(', ') : '');
-    }).catch(() => {});
-  }, []);
+    let alive = true;
+    fetchProfile().then((p) => { if (alive && p) apply(p); }).catch(() => {}).finally(() => alive && setLoading(false));
+    return () => { alive = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleNext = async () => {
-    // Phone and money fields are on step 2; check them before moving on or saving.
-    if (step >= 2) {
-      const problem = phoneProblem(phone)
-        || amountProblem(monthlyIncome, 'Family monthly income', 10_000_000)
-        || amountProblem(annualBudget, 'Annual budget');
-      if (problem) { Alert.alert('Check your details', problem); return; }
-    }
-    if (step < 3) {
-      setStep(step + 1);
+  const goNext = (next?: string) => { if (next) onNavigate?.(next); };
+  useEffect(() => {
+    if (notice?.tone !== 'success' || !notice.next) return undefined;
+    const timer = setTimeout(() => { const n = notice.next; setNotice(null); setSaveState('idle'); goNext(n); }, 1200);
+    return () => clearTimeout(timer);
+  }, [notice]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const isDirty = useMemo(() => !loading && JSON.stringify(form) !== JSON.stringify(toForm(saved || {}, user)), [form, saved, user, loading]);
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
+  const level = saved?.education?.level || saved?.educationLevel || '';
+  const levelLabel = saved?.education?.levelLabel;
+  const streamOptions = useMemo(() => {
+    const listed = streamsForLevel(level);
+    const opts = listed.map((s) => ({ value: s, label: s }));
+    return form.stream && !listed.includes(form.stream) ? [{ value: form.stream, label: form.stream }, ...opts] : opts;
+  }, [level, form.stream]);
+  const provinceOptions = form.province && !PROVINCE_OPTIONS.some((o) => o.value === form.province) ? [{ value: form.province, label: form.province }, ...PROVINCE_OPTIONS] : PROVINCE_OPTIONS;
+
+  const handleSave = async () => {
+    const first = cleanPersonName(form.firstName);
+    const last = cleanPersonName(form.lastName);
+    const next: Record<string, string> = {};
+    const firstErr = nameProblem(first, 'First name');
+    if (firstErr) next.firstName = firstErr;
+    if (last) { const lastErr = nameProblem(last, 'Last name'); if (lastErr) next.lastName = lastErr; }
+    setErrors(next);
+    if (Object.keys(next).length) {
+      setSaveState('idle');
+      setNotice({ tone: 'error', title: 'Check your details', message: 'Fix the highlighted name fields, then save again.' });
       return;
     }
-    setSaving(true);
+    const problem = phoneProblem(form.phone)
+      || percentProblem(form.matricPct, 'Matric percentage')
+      || percentProblem(form.fscPct, 'FSc percentage')
+      || amountProblem(form.monthlyIncome, 'Family monthly income', 10_000_000)
+      || amountProblem(form.budgetAnnualPkr, 'Annual budget');
+    if (problem) { setSaveState('idle'); setNotice({ tone: 'error', title: 'Check your details', message: problem }); return; }
+
+    setSaveState('saving'); setNotice(null);
     try {
-      await updateProfile({
-        city,
-        province: normalizeProvince(province) || province,
-        phone,
-        preferredStream: preferredStream || undefined,
-        institution: institution || undefined,
-        targetCareer,
-        skills: skills.split(',').map((item) => item.trim()).filter(Boolean),
-        budgetAnnualPkr: Number(annualBudget) || 0,
-        familyMonthlyIncomePkr: Number(monthlyIncome) || 0,
-      });
-      Alert.alert('Profile Setup Complete!', 'Your profile preferences have been updated.', [
-        { text: 'Go to Dashboard', onPress: () => onDone?.() },
-      ]);
-    } catch (error: any) {
-      Alert.alert('Could not save', error?.response?.data?.error || 'Check your connection and try again.');
-    } finally {
-      setSaving(false);
+      const payload: Record<string, any> = {
+        phone: form.phone,
+        city: form.city,
+        province: normalizeProvince(form.province),
+        preferredStream: normalizeStream(form.stream) || form.stream,
+        institution: form.institution,
+        graduationYear: form.graduationYear ? parseInt(form.graduationYear, 10) : null,
+        targetCareer: form.targetCareer,
+        avatarUrl,
+        languages: form.languages,
+        skills: form.skills,
+        interests: form.interests,
+        bio: form.bio,
+        marks: { matricPct: form.matricPct === '' ? null : Number(form.matricPct), fscPct: form.fscPct === '' ? null : Number(form.fscPct) },
+        budgetAnnualPkr: form.budgetAnnualPkr === '' ? null : Number(form.budgetAnnualPkr),
+        familyMonthlyIncomePkr: form.monthlyIncome === '' ? null : Number(form.monthlyIncome),
+      };
+      if (first) payload.firstName = first;
+      if (last) payload.lastName = last;
+      await updateProfile(payload);
+      const fresh = await fetchProfile();
+      if (fresh) apply(fresh);
+      void refreshUser();
+      setSaveState('saved');
+      setNotice({ tone: 'success', title: 'Data updated and saved', message: 'Your profile details have been saved. Continuing to the next page.', next: nextSetupPage(fresh) });
+    } catch (e) {
+      setSaveState('error');
+      setNotice({ tone: 'error', title: 'Could not save', message: errMsg(e, 'Something went wrong while saving. Check your connection and try again.') });
     }
   };
 
+  const savePhoto = async (url: string) => { await updateProfile({ avatarUrl: url }); setAvatarUrl(url); setSaved((s: any) => ({ ...(s || {}), avatarUrl: url })); };
+  const pickPhoto = async () => {
+    setPhotoError('');
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, allowsEditing: true, aspect: [1, 1], base64: true });
+    if (res.canceled || !res.assets?.[0]) return;
+    const a = res.assets[0];
+    if (a.fileSize && a.fileSize > 5 * 1024 * 1024) { setPhotoError('Image must be under 5 MB.'); return; }
+    if (!clerkUser || !a.base64) { setPhotoError('Upload failed.'); return; }
+    setPhotoBusy(true);
+    try {
+      const img: any = await clerkUser.setProfileImage({ file: `data:${a.mimeType || 'image/jpeg'};base64,${a.base64}` });
+      await savePhoto(img?.publicUrl || clerkUser.imageUrl);
+    } catch (e) { setPhotoError(errMsg(e, 'Upload failed.')); } finally { setPhotoBusy(false); }
+  };
+  const removePhoto = async () => {
+    setPhotoError(''); setPhotoBusy(true);
+    try { await savePhoto(''); } catch (e) { setPhotoError(errMsg(e, 'Could not remove the photo.')); } finally { setPhotoBusy(false); }
+  };
+
+  const card = [styles.card, { backgroundColor: c.surface, borderColor: c.border }];
+  const initials = [form.firstName, form.lastName].filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
+  const numInput = (label: string, key: 'matricPct' | 'fscPct' | 'monthlyIncome' | 'budgetAnnualPkr', placeholder: string) => (
+    <Field label={label} value={form[key]} onChange={(v) => set(key, v)} placeholder={placeholder} keyboard="numeric" />
+  );
+
+  if (loading) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg }}><ActivityIndicator color={GREEN} /></View>;
+
   return (
-    <ScrollView style={[styles.container, { backgroundColor: c.bg }]} contentContainerStyle={styles.content}>
-      <Animated.View entering={FadeInDown.duration(350)} style={styles.header}>
-        <Text style={styles.eyebrow}>STEP {step} OF 3</Text>
-        <Text style={[styles.title, { color: c.text }]}>
-          {step === 1 ? 'Academic Background' : step === 2 ? 'Location & Budget' : 'Career Goals & Skills'}
-        </Text>
-        <Text style={[styles.subtitle, { color: c.muted }]}>
-          Help NexStep personalize your learning pathways, university cutoffs, and AI guidance.
-        </Text>
-      </Animated.View>
-
-      <View style={styles.stepIndicator}>
-        {[1, 2, 3].map((s) => (
-          <View
-            key={s}
-            style={[
-              styles.stepDot,
-              { backgroundColor: s <= step ? Colors.primary : c.border }
-            ]}
-          />
-        ))}
+    <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <View style={styles.hero}>
+        <View style={{ flexDirection: 'row', gap: Spacing.md, alignItems: 'flex-start' }}>
+          <View style={styles.heroIcon}><Sparkles size={26} color="#fff" /></View>
+          <View style={{ flex: 1, gap: 6 }}>
+            <View style={styles.heroPill}><Compass size={12} color="#6ee7b7" /><Text style={{ color: '#6ee7b7', fontSize: 11, fontWeight: FontWeight.bold }}>Setup Wizard · Profile</Text></View>
+            <Text style={{ color: '#fff', fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold }}>Tell us about yourself</Text>
+          </View>
+        </View>
+        <Text style={{ color: '#cbd5e1', fontSize: FontSize.sm, lineHeight: 20 }}>Fill in a few details to build your personalized career roadmap. We'll use this to match you with careers, skills, and opportunities across Pakistan.</Text>
+        <SaveStateBadge state={saveState} dirty={isDirty} />
       </View>
 
-      {step === 1 && (
-        <EducationLevelForm
-          submitLabel="Continue"
-          initialStream={preferredStream}
-          initialInstitution={institution}
-          onSaved={(_level, extras) => {
-            if (extras?.stream) setPreferredStream(extras.stream);
-            if (extras?.institution) setInstitution(extras.institution);
-            setStep(2);
-          }}
-        />
-      )}
+      <View style={card}>
+        <SectionHeader Icon={User} title="Basic Information" subtitle="Your identity and contact details" />
+        <Text style={{ color: c.muted, fontSize: 11, fontWeight: FontWeight.bold, textTransform: 'uppercase' }}>Profile Photo</Text>
+        <View style={{ flexDirection: 'row', gap: Spacing.md, alignItems: 'center' }}>
+          <View>
+            <View style={[styles.avatar, { backgroundColor: 'rgba(16,185,129,0.15)' }]}>
+              {avatarUrl ? <Image source={{ uri: avatarUrl }} style={styles.avatar} accessibilityLabel="Profile photo" /> : <Text style={{ color: GREEN, fontSize: 28, fontWeight: FontWeight.extrabold }}>{initials}</Text>}
+            </View>
+            {!!avatarUrl && !photoBusy && (
+              <TouchableOpacity onPress={removePhoto} accessibilityLabel="Remove profile photo" style={styles.removeBtn}><Trash2 size={13} color="#fff" /></TouchableOpacity>
+            )}
+          </View>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>Upload a photo</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>JPG, PNG or WebP under 5 MB. Saved straight away. Helps mentors and recruiters recognize you.</Text>
+            <TouchableOpacity onPress={pickPhoto} disabled={photoBusy} style={[styles.ghostBtn, { borderColor: c.border }]}>
+              {photoBusy ? <ActivityIndicator size="small" color={c.text} /> : <Upload size={14} color={c.text} />}
+              <Text style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{photoBusy ? 'Saving…' : avatarUrl ? 'Change photo' : 'Choose file'}</Text>
+            </TouchableOpacity>
+            {!!photoError && <Text style={{ color: '#dc2626', fontSize: FontSize.xs }} accessibilityRole="alert">{photoError}</Text>}
+          </View>
+        </View>
+        <Field label="First Name" value={form.firstName} onChange={(v) => set('firstName', v)} error={errors.firstName} Icon={User} placeholder="e.g. Muhammad" />
+        <Field label="Last Name" value={form.lastName} onChange={(v) => set('lastName', v)} error={errors.lastName} Icon={User} placeholder="e.g. Ali" />
+        <Field label="Email Address" value={form.email} Icon={Mail} editable={false} help="Your sign-in email. Change it in Settings → Account." keyboard="email-address" />
+        <Field label="Phone (Optional)" value={form.phone} onChange={(v) => set('phone', v)} Icon={Smartphone} placeholder="e.g. 0300 1234567" keyboard="phone-pad" />
+        <Field label="City" value={form.city} onChange={(v) => set('city', v)} Icon={MapPin} placeholder="e.g. Lahore" />
+        <SelectField label="Province / Region" value={form.province} onChange={(v) => set('province', normalizeProvince(v) || v)} options={provinceOptions} placeholder="Select a province" />
+      </View>
 
-      {step === 2 && (
-        <Card dark={dark} elevated style={styles.card}>
-          <Text style={[styles.label, { color: c.text }]}>City</Text>
-          <TextInput
-            value={city}
-            onChangeText={setCity}
-            placeholder="e.g. Lahore, Karachi, Islamabad"
-            placeholderTextColor={c.muted}
-            style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]}
-          />
-
-          <Text style={[styles.label, { color: c.text, marginTop: Spacing.md }]}>Province / Region</Text>
-          <TextInput
-            value={province}
-            onChangeText={setProvince}
-            placeholder="e.g. Punjab, Sindh, KPK"
-            placeholderTextColor={c.muted}
-            style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]}
-          />
-
-          <Text style={[styles.label, { color: c.text, marginTop: Spacing.md }]}>Phone</Text>
-          <TextInput
-            value={phone}
-            onChangeText={setPhone}
-            keyboardType="phone-pad"
-            placeholder="e.g. 0300 1234567"
-            placeholderTextColor={c.muted}
-            style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]}
-          />
-
-          <Text style={[styles.label, { color: c.text, marginTop: Spacing.md }]}>Family Monthly Income (PKR)</Text>
-          <TextInput
-            value={monthlyIncome}
-            onChangeText={setMonthlyIncome}
-            keyboardType="numeric"
-            placeholder="e.g. 75000"
-            placeholderTextColor={c.muted}
-            style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]}
-          />
-
-          <Text style={[styles.label, { color: c.text, marginTop: Spacing.md }]}>Annual Education Budget (PKR)</Text>
-          <TextInput
-            value={annualBudget}
-            onChangeText={setAnnualBudget}
-            keyboardType="numeric"
-            placeholder="e.g. 200000"
-            placeholderTextColor={c.muted}
-            style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]}
-          />
-        </Card>
-      )}
-
-      {step === 3 && (
-        <Card dark={dark} elevated style={styles.card}>
-          <Text style={[styles.label, { color: c.text }]}>Target Career Aspirations</Text>
-          <TextInput
-            value={targetCareer}
-            onChangeText={setTargetCareer}
-            placeholder="e.g. Data Scientist, MBBS Doctor, Chartered Accountant"
-            placeholderTextColor={c.muted}
-            style={[styles.input, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]}
-          />
-
-          <Text style={[styles.label, { color: c.text, marginTop: Spacing.md }]}>Key Skills & Strengths (comma-separated)</Text>
-          <TextInput
-            value={skills}
-            onChangeText={setSkills}
-            placeholder="e.g. Mathematics, Coding, Public Speaking"
-            placeholderTextColor={c.muted}
-            multiline
-            numberOfLines={3}
-            style={[styles.input, styles.textarea, { backgroundColor: c.surface2, color: c.text, borderColor: c.border }]}
-          />
-        </Card>
-      )}
-
-      <View style={styles.footerRow}>
-        {step > 1 && (
-          <TouchableOpacity onPress={() => setStep(step - 1)} style={[styles.backBtn, { borderColor: c.border }]}>
-            <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>Back</Text>
+      <View style={card}>
+        <SectionHeader Icon={GraduationCap} title="Education Background" subtitle="Your current academic standing" color="#2563eb" />
+        {(levelLabel || form.stream || form.institution) ? (
+          <View style={[styles.eduSummary, { backgroundColor: 'rgba(37,99,235,0.06)', borderColor: 'rgba(37,99,235,0.2)' }]}>
+            <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>{levelLabel || 'Class not set'}{form.stream ? ` · ${form.stream}` : ''}</Text>
+            {!!form.institution && <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{form.institution}</Text>}
+          </View>
+        ) : null}
+        <View style={{ gap: 4 }}>
+          <Text style={[styles.label, { color: c.muted }]}>Current class / level</Text>
+          <TouchableOpacity onPress={() => onNavigate?.('pathway')} style={[styles.readonly, { borderColor: c.border, backgroundColor: c.surface2 }]} accessibilityRole="button">
+            <BookOpen size={15} color={c.muted} /><Text style={{ color: c.text, flex: 1, fontSize: FontSize.sm }}>{levelLabel || 'Not set'}</Text>
+            <Text style={{ color: GREEN, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Change</Text>
           </TouchableOpacity>
-        )}
-        {step > 1 && (
-          <Button
-            title={step === 3 ? (saving ? 'Saving…' : 'Finish Setup') : 'Continue'}
-            onPress={handleNext}
-            style={{ flex: 1 }}
-          />
-        )}
+        </View>
+        <SelectField label="Academic Stream / Major" value={normalizeStream(form.stream) || form.stream} onChange={(v) => set('stream', normalizeStream(v) || v)} options={streamOptions} placeholder="Select stream" />
+        <View style={{ gap: 4 }}>
+          <Text style={[styles.label, { color: c.muted }]}>School / College / University</Text>
+          <InstitutionField level={level} value={form.institution} onChange={(v) => set('institution', v || '')} />
+        </View>
+        {numInput('Matric / current marks %', 'matricPct', 'e.g. 82')}
+        {numInput('FSc / Inter marks %', 'fscPct', 'Leave blank if not in Inter yet')}
+        {numInput('Monthly family income (PKR)', 'monthlyIncome', 'e.g. 60000 — used to match need-based scholarships')}
+        {numInput('Annual education budget (PKR)', 'budgetAnnualPkr', 'e.g. 250000')}
+        <Field label="Expected Graduation Year" value={form.graduationYear} onChange={(v) => set('graduationYear', v)} Icon={Calendar} placeholder="e.g. 2028" keyboard="numeric" />
       </View>
+
+      <View style={card}>
+        <SectionHeader Icon={Target} title="Career Goals & Profile" subtitle="Shape your personalized NexStep roadmap" color="#d97706" />
+        <Field label="Target Career (Where do you want to be in 5 years?)" value={form.targetCareer} onChange={(v) => set('targetCareer', v)} Icon={Briefcase} placeholder="e.g. Software Engineer, Doctor, Architect…" />
+        {!form.targetCareer.trim() && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: -4 }}>
+            {careerSuggestionsForLevel(level).map((s) => (
+              <TouchableOpacity key={s} onPress={() => set('targetCareer', s)} style={[styles.suggest, { borderColor: c.border }]}><Text style={{ color: c.text, fontSize: 11 }}>{s}</Text></TouchableOpacity>
+            ))}
+          </View>
+        )}
+        <Text style={[styles.label, { color: c.muted }]}>Short Bio ({form.bio.length}/280)</Text>
+        <TextInput value={form.bio} onChangeText={(v) => set('bio', v)} multiline maxLength={280} accessibilityLabel="Short Bio"
+          placeholder="e.g. Class 11 ICS student from Multan, interested in software engineering and preparing for NUST NET." placeholderTextColor={c.muted}
+          style={[styles.textarea, { color: c.text, borderColor: c.border, backgroundColor: c.surface2 }]} />
+        <TagInput label="Languages" value={form.languages} onChange={(v) => set('languages', v)} suggestions={LANGUAGE_SUGGESTIONS} maxTags={8} placeholder="Type and press Enter to add languages" />
+        <TagInput label="Current Skills" value={form.skills} onChange={(v) => set('skills', v)} suggestions={skillSuggestionsForLevel(level)} maxTags={15} placeholder="Add skills like Python, React, Data Analysis…" />
+        <TagInput label="Interests & Hobbies" value={form.interests} onChange={(v) => set('interests', v)} suggestions={INTEREST_SUGGESTIONS} maxTags={12} placeholder="Add interests and areas of curiosity" />
+      </View>
+
+      <View style={[card, { gap: Spacing.sm }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+          <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>Profile Progress</Text>
+          {isDirty && <View style={styles.unsaved}><Text style={{ color: '#b45309', fontSize: 10, fontWeight: FontWeight.bold }}>Unsaved changes</Text></View>}
+        </View>
+        <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Save your info and we'll generate a personalized career roadmap for you.</Text>
+        <TouchableOpacity onPress={handleSave} disabled={saveState === 'saving'} style={[styles.primaryBtn, saveState === 'saving' && { opacity: 0.6 }]} accessibilityRole="button">
+          {saveState === 'saving' ? <ActivityIndicator size="small" color="#fff" /> : saveState === 'saved' ? <CheckCircle2 size={16} color="#fff" /> : <Save size={16} color="#fff" />}
+          <Text style={{ color: '#fff', fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>{saveState === 'saving' ? 'Saving…' : saveState === 'saved' ? 'Saved!' : 'Save & Continue'}</Text>
+        </TouchableOpacity>
+      </View>
+
+      <Modal visible={Boolean(notice)} transparent animationType="fade" onRequestClose={() => setNotice(null)}>
+        <View style={styles.overlay}>
+          <View style={[styles.noticeBox, { backgroundColor: c.surface }]} accessibilityRole={notice?.tone === 'error' ? 'alert' : undefined}>
+            {notice?.tone === 'success' ? <CheckCircle2 size={34} color={GREEN} /> : <AlertCircle size={34} color="#dc2626" />}
+            <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.lg, textAlign: 'center' }}>{notice?.title}</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.sm, textAlign: 'center' }}>{notice?.message}</Text>
+            <TouchableOpacity onPress={() => { const n = notice?.tone === 'success' ? notice.next : ''; setNotice(null); setSaveState('idle'); goNext(n); }}
+              style={[styles.primaryBtn, { alignSelf: 'stretch' }, notice?.tone === 'error' && { backgroundColor: '#dc2626' }]}>
+              <Text style={{ color: '#fff', fontWeight: FontWeight.bold }}>{notice?.tone === 'success' ? 'Continue' : 'OK'}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
 
+function SaveStateBadge({ state, dirty }: { state: string; dirty: boolean }) {
+  const [bg, fg, Icon, text] = state === 'saved' ? ['rgba(16,185,129,0.2)', '#6ee7b7', CheckCircle2, 'All changes saved']
+    : state === 'saving' ? ['rgba(148,163,184,0.2)', '#cbd5e1', null, 'Saving…']
+      : state === 'error' ? ['rgba(239,68,68,0.2)', '#fca5a5', AlertCircle, "Couldn't save"]
+        : dirty ? ['rgba(245,158,11,0.2)', '#fcd34d', Sparkles, 'Unsaved changes']
+          : ['rgba(148,163,184,0.2)', '#cbd5e1', CheckCircle2, 'Up to date'];
+  const I = Icon as any;
+  return (
+    <View style={[styles.badge, { backgroundColor: bg as string }]}>
+      {I ? <I size={13} color={fg as string} /> : <ActivityIndicator size="small" color={fg as string} />}
+      <Text style={{ color: fg as string, fontSize: 11, fontWeight: FontWeight.bold }}>{text as string}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: Spacing['2xl'], paddingBottom: 60, gap: Spacing.lg },
-  header: { gap: Spacing.xs },
-  eyebrow: { color: Colors.primary, fontSize: FontSize.xs, letterSpacing: 1.2, fontWeight: FontWeight.extrabold },
-  title: { fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
-  subtitle: { fontSize: FontSize.sm, lineHeight: 20 },
-  stepIndicator: { flexDirection: 'row', gap: Spacing.sm },
-  stepDot: { flex: 1, height: 4, borderRadius: Radius.full },
-  card: { padding: Spacing.xl, borderRadius: Radius['2xl'], gap: Spacing.xs },
-  label: { fontSize: FontSize.sm, fontWeight: FontWeight.bold },
-  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs, marginTop: Spacing.xs },
-  chip: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, borderRadius: Radius.md },
-  chipText: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
-  input: { borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm, fontSize: FontSize.sm },
-  textarea: { minHeight: 80, textAlignVertical: 'top' },
-  footerRow: { flexDirection: 'row', gap: Spacing.md, alignItems: 'center' },
-  backBtn: { paddingHorizontal: Spacing.xl, paddingVertical: Spacing.md, borderWidth: 1, borderRadius: Radius.xl },
+  content: { padding: Spacing.lg, paddingBottom: 80, gap: Spacing.lg },
+  hero: { backgroundColor: '#0f172a', borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.md },
+  heroIcon: { width: 52, height: 52, borderRadius: Radius['2xl'], backgroundColor: '#10b981', alignItems: 'center', justifyContent: 'center' },
+  heroPill: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(16,185,129,0.15)', borderWidth: 1, borderColor: 'rgba(16,185,129,0.3)' },
+  card: { borderRadius: Radius['2xl'], borderWidth: 1, padding: Spacing.lg, gap: Spacing.md },
+  label: { fontSize: 12, fontWeight: FontWeight.semibold },
+  avatar: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  removeBtn: { position: 'absolute', right: -2, top: -2, width: 26, height: 26, borderRadius: 13, backgroundColor: '#dc2626', alignItems: 'center', justifyContent: 'center' },
+  ghostBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: 12, paddingVertical: 7 },
+  readonly: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: Radius.xl, paddingHorizontal: Spacing.md, minHeight: 44 },
+  eduSummary: { borderWidth: 1, borderRadius: Radius.xl, padding: Spacing.md, gap: 2 },
+  suggest: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  textarea: { minHeight: 88, borderWidth: 1, borderRadius: Radius.xl, padding: Spacing.md, textAlignVertical: 'top', fontSize: FontSize.sm },
+  unsaved: { backgroundColor: 'rgba(245,158,11,0.15)', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 999 },
+  primaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 46, borderRadius: Radius.xl, backgroundColor: GREEN, paddingHorizontal: Spacing.lg },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', alignItems: 'center', justifyContent: 'center', padding: Spacing.xl },
+  noticeBox: { width: '100%', maxWidth: 380, borderRadius: Radius['2xl'], padding: Spacing.xl, gap: Spacing.md, alignItems: 'center' },
 });

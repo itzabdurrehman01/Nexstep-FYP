@@ -189,10 +189,24 @@ export function EntryTestPrepScreen() {
           </Card>
         </TouchableOpacity>
       ))}
-      {history.length > 0 && <Text style={[styles.label, { color: c.text }]}>Recent sessions</Text>}
-      {history.slice(0, 5).map((sessionRow) => (
-        <Text key={sessionRow.id} style={{ color: c.muted }}>{prettyTestType(sessionRow.test_type)} · {Math.round(Number(sessionRow.score_pct))}% · {sessionRow.total_questions} questions</Text>
-      ))}
+      {history.length > 0 && <Text style={[styles.label, { color: c.text }]}>Recent Sessions</Text>}
+      {history.slice(0, 5).map((sessionRow, i) => {
+        const pct = Math.round(Number(sessionRow.score_pct) || 0);
+        return (
+          <View key={sessionRow.id || i} style={[styles.sessionRow, { backgroundColor: c.surface, borderColor: c.border }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: c.text, fontWeight: FontWeight.semibold }}>
+                {prettyTestType(sessionRow.test_type)}
+                {sessionRow.subject_filter ? <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{`  · ${sessionRow.subject_filter}`}</Text> : null}
+              </Text>
+              <Text style={{ color: c.muted, fontSize: FontSize.xs }}>
+                {sessionRow.total_questions} questions{sessionRow.started_at ? ` · ${new Date(sessionRow.started_at).toLocaleDateString('en-PK')}` : ''}
+              </Text>
+            </View>
+            <Text style={{ fontSize: FontSize.xl, fontWeight: FontWeight.extrabold, color: pct >= 70 ? Colors.primary : pct >= 50 ? Colors.warning : Colors.danger }}>{pct}%</Text>
+          </View>
+        );
+      })}
     </ScrollView>
   );
 }
@@ -202,6 +216,7 @@ const styles = StyleSheet.create({
   eyebrow: { color: Colors.primary, fontSize: FontSize.xs, letterSpacing: 1.2, fontWeight: FontWeight.extrabold },
   title: { fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
   label: { marginTop: Spacing.sm, fontWeight: FontWeight.bold },
+  sessionRow: { flexDirection: 'row', alignItems: 'center', padding: Spacing.md, borderRadius: Radius.lg, borderWidth: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
   chip: { paddingHorizontal: Spacing.md, paddingVertical: 8, borderRadius: Radius.lg },
   button: { marginTop: Spacing.md, borderRadius: Radius.xl, padding: Spacing.md, alignItems: 'center' },

@@ -1,185 +1,199 @@
+/**
+ * My Pathway — same layout and content as the website's PathwayTab.jsx:
+ * the saved class with a Change button (full class form), the class guide
+ * (focus, exams, options, tips, official sources), tools and class history.
+ */
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { CalendarClock, ExternalLink, Pencil, X } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { Card } from '../../components/Card';
 import { ClassHistory } from '../../components/ClassHistory';
-import { apiClient } from '../../api/client';
+import { EducationLevelForm } from '../../components/EducationLevelForm';
 import { fetchProfile } from '../../api/careers';
-import { LEVELS } from '../../config/access';
+import { LEVEL_BY_ID, normalizeStream } from '../../config/access';
+import { LEVEL_GUIDES } from '../../config/levelGuides';
 import { labelOf, toolsForLevel } from '../../config/navigation';
 import { useLanguage } from '../../context/LanguageContext';
 import { useLiveRefresh } from '../../utils/liveData';
 
-const GUIDES: Record<string, { title: string; summary: string; focus: string[]; options: { title: string; leadsTo: string }[] }> = {
-  class8: {
-    title: 'Class 8 — choosing your Matric group',
-    summary: 'Next year you start Matric. The group you choose decides which Intermediate groups, and later which degrees, stay open.',
-    focus: ['Build strong basics in Mathematics, English and Science.', 'Take the interest quiz before you choose a group.', 'Ask which Matric groups your school actually offers.'],
-    options: [
-      { title: 'Science (Biology)', leadsTo: 'Keeps medical and engineering open after Matric.' },
-      { title: 'Science (Computer Science)', leadsTo: 'Pre-Engineering or ICS, then computing and engineering degrees.' },
-      { title: 'Humanities / Arts', leadsTo: 'FA or ICom, then social sciences, business, law and media.' },
-    ],
-  },
-  class9: {
-    title: 'Class 9 — Matric Part I',
-    summary: 'Your Class 9 board result counts towards the final Matric result, and many universities use Matric marks in admission merit.',
-    focus: ['Treat the Part I board exam seriously.', 'Start comparing Intermediate groups with your interests and marks.', 'Practise with past papers from your own board.'],
-    options: [
-      { title: 'FSc Pre-Medical', leadsTo: 'MBBS, BDS, Pharm-D, nursing and biological sciences.' },
-      { title: 'FSc Pre-Engineering / ICS', leadsTo: 'Engineering and computer science degrees.' },
-      { title: 'ICom or FA', leadsTo: 'Business, accounting, social sciences, media and law.' },
-    ],
-  },
-  class10: {
-    title: 'Class 10 — Matric Part II',
-    summary: 'After the result you apply to a college, a polytechnic for DAE, or continue to A-Levels.',
-    focus: ['Decide your Intermediate group before results, so college applications are ready.', 'Government colleges usually admit on Matric merit.', 'Medical later requires Pre-Medical; engineering normally requires Pre-Engineering.'],
-    options: [
-      { title: 'Intermediate', leadsTo: 'FSc, ICS, ICom or FA at a college.' },
-      { title: 'DAE', leadsTo: 'A 3-year technical diploma, then work or a technology degree.' },
-      { title: 'A-Levels', leadsTo: 'The same local options after IBCC equivalence, plus study abroad.' },
-    ],
-  },
-  class11: {
-    title: 'Class 11 — Intermediate Part I',
-    summary: 'Intermediate is two years. Its result, with Matric and an entry test, decides most university admissions.',
-    focus: ['Keep the 1st-year result strong — it is part of the Intermediate total.', 'Shortlist degrees and the entry tests they need.', 'Look at scholarships that open during Intermediate.'],
-    options: [
-      { title: 'Medical and dental', leadsTo: 'MBBS and BDS through MDCAT. Needs Pre-Medical.' },
-      { title: 'Engineering', leadsTo: 'ECAT, NUST NET and university tests. Needs Pre-Engineering.' },
-      { title: 'Computing', leadsTo: 'BS Computer Science and related degrees from ICS or Pre-Engineering.' },
-    ],
-  },
-  class12: {
-    title: 'Class 12 — Intermediate Part II',
-    summary: 'Board exams, entry tests and university applications overlap. Plan the year before registration closes.',
-    focus: ['Register for entry tests on time.', 'Keep a shortlist of ambitious, realistic and safe universities.', 'Apply for need-based scholarships with your admission forms.'],
-    options: [
-      { title: 'University admission', leadsTo: 'Merit usually mixes Matric, Intermediate and an entry test.' },
-      { title: 'Skills route', leadsTo: 'Short IT and trade courses alongside or instead of a degree.' },
-      { title: 'Study abroad', leadsTo: 'Most countries also ask for an English test such as IELTS.' },
-    ],
-  },
-  dae: {
-    title: 'DAE — Diploma of Associate Engineer',
-    summary: 'A 3-year technical diploma after Matric, examined by a provincial board of technical education.',
-    focus: ['Keep a record of practical work.', 'Look for an apprenticeship in the final year.', 'Check whether a later degree is NTC- or PEC-accredited.'],
-    options: [
-      { title: 'Associate engineer jobs', leadsTo: 'Technician and sub-engineer roles in industry and construction.' },
-      { title: 'B.Tech / BSc technology', leadsTo: 'A 4-year technology degree after DAE.' },
-      { title: 'Engineering seats', leadsTo: 'Some universities reserve degree seats for DAE holders.' },
-    ],
-  },
-  university: {
-    title: 'University — undergraduate degree',
-    summary: 'These years are for skills, an internship and a first job or further study.',
-    focus: ['Confirm the programme is HEC-recognised.', 'Complete at least one internship and keep a portfolio.', 'Prepare a resume and practise interviews before the final semester.'],
-    options: [
-      { title: 'Jobs', leadsTo: 'Graduate roles in the private sector, or government exams such as CSS.' },
-      { title: 'MS / MPhil', leadsTo: 'A 16-year degree plus the university’s graduate test.' },
-      { title: 'Skills', leadsTo: 'Free programmes such as DigiSkills.pk alongside the degree.' },
-    ],
-  },
-};
+const nice = (iso?: string | null) => (iso
+  ? new Date(`${String(iso).slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
+  : '');
 
 export function PathwayScreen({ onNavigate }: { onNavigate?: (route: string) => void }) {
   const { dark, colors: c } = useTheme();
   const { language } = useLanguage();
-  const [education, setEducation] = useState<any>(null);
+  const ur = language === 'ur';
+  const [profile, setProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [editing, setEditing] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const profile = await fetchProfile();
-      setEducation(profile?.education ?? null);
-    } catch { setEducation(null); }
+      const p = await fetchProfile();
+      setProfile(p);
+      if (!p?.education?.level) setEditing(true);
+    } catch { setProfile(null); }
     finally { setLoading(false); }
   }, []);
 
   useEffect(() => { load(); }, [load]);
   useLiveRefresh(load);
 
-  const saveLevel = async (level: string) => {
-    setSaving(true);
-    setError('');
-    try {
-      const { data } = await apiClient.put('/api/education', { level, startedAt: new Date().toISOString().slice(0, 10) });
-      setEducation(data?.data ?? { level });
-    } catch (err: any) {
-      setError(err?.response?.data?.error || 'Could not save your class.');
-    } finally { setSaving(false); }
+  const edu = profile?.education ?? null;
+  const level: string | null = edu?.level || null;
+  const guide = level ? LEVEL_GUIDES[level] : null;
+  const tools = toolsForLevel(level);
+  const levelName = (id?: string | null) => {
+    const l = id ? LEVEL_BY_ID[id] : null;
+    return l ? (ur ? l.labelUr : l.label) : '';
   };
-
-  const guide = education?.level ? GUIDES[education.level] : null;
-  const tools = toolsForLevel(education?.level);
+  const stream = edu?.stream || profile?.preferredStream;
+  const institution = edu?.institution || profile?.institution;
 
   if (loading) return <View style={[styles.center, { backgroundColor: c.bg }]}><ActivityIndicator color={Colors.primary} /></View>;
 
-  return (
-    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={styles.content}>
-      <Text style={styles.eyebrow}>YOUR CLASS</Text>
-      <Text style={[styles.title, { color: c.text }]}>My Pathway</Text>
-      <Text style={[styles.summary, { color: c.muted }]}>Guidance matched to your class in the Pakistani education system.</Text>
+  const bullets = (items: string[], dot: string = Colors.primary) => items.map((item) => (
+    <View key={item} style={styles.bulletRow}>
+      <View style={[styles.dot, { backgroundColor: dot }]} />
+      <Text style={{ color: c.text, fontSize: FontSize.sm, lineHeight: 20, flex: 1 }}>{item}</Text>
+    </View>
+  ));
 
-      <Text style={[styles.label, { color: c.text }]}>Which class are you in?</Text>
-      <View style={styles.chips}>
-        {LEVELS.map((level) => {
-          const on = education?.level === level.id;
-          return (
-            <TouchableOpacity key={level.id} disabled={saving} onPress={() => saveLevel(level.id)} style={[styles.chip, { backgroundColor: on ? Colors.primary : c.surface2 }]}>
-              <Text style={{ color: on ? '#06110d' : c.text, fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>{level.label}</Text>
+  return (
+    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Text style={[styles.title, { color: c.text }]}>{ur ? 'میرا راستہ' : 'My Pathway'}</Text>
+      <Text style={[styles.summary, { color: c.muted }]}>
+        {ur ? 'آپ کی جماعت کے مطابق رہنمائی اور ٹولز۔' : 'Guidance and tools matched to your class in the Pakistani education system.'}
+      </Text>
+
+      <Card dark={dark} elevated style={styles.card}>
+        {editing ? (
+          <View style={{ gap: Spacing.md }}>
+            <View style={styles.rowBetween}>
+              <Text style={[styles.cardTitle, { color: c.text, flex: 1 }]}>{level ? 'Change your class / level' : 'Tell us your class to personalise NexStep'}</Text>
+              {!!level && (
+                <TouchableOpacity onPress={() => setEditing(false)} accessibilityLabel="Cancel" style={{ padding: 4 }}>
+                  <X size={18} color={c.muted} />
+                </TouchableOpacity>
+              )}
+            </View>
+            <EducationLevelForm
+              initialLevel={level}
+              initialStream={normalizeStream(stream)}
+              initialInstitution={institution}
+              onSaved={() => { setEditing(false); load(); }}
+            />
+          </View>
+        ) : (
+          <View style={{ gap: 4 }}>
+            <Text style={{ color: c.text, fontSize: FontSize.lg, fontWeight: FontWeight.bold }}>
+              {levelName(level)}{stream ? <Text style={{ color: c.muted, fontWeight: FontWeight.normal }}>{` · ${normalizeStream(stream)}`}</Text> : null}
+            </Text>
+            {!!institution && <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{institution}</Text>}
+            {edu?.nextLevel && edu?.promotionDate ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <CalendarClock size={15} color={c.muted} />
+                <Text style={{ color: c.muted, fontSize: FontSize.sm, flex: 1 }}>
+                  Moves to {levelName(edu.nextLevel)} on {nice(edu.promotionDate)}{edu.customPromotionDate ? ' (your date)' : ''}
+                </Text>
+              </View>
+            ) : (
+              <Text style={{ color: c.muted, fontSize: FontSize.sm }}>Final level</Text>
+            )}
+            {!!edu?.needsStream && <Text style={{ color: Colors.warning, fontSize: FontSize.sm }}>Choose your group for this level to get better recommendations.</Text>}
+            <TouchableOpacity onPress={() => setEditing(true)} style={[styles.changeBtn, { borderColor: c.border }]} accessibilityRole="button">
+              <Pencil size={15} color={c.text} />
+              <Text style={{ color: c.text, fontWeight: FontWeight.semibold, fontSize: FontSize.sm }}>Change</Text>
             </TouchableOpacity>
-          );
-        })}
-      </View>
-      {!!error && <Text style={{ color: Colors.danger }}>{error}</Text>}
+          </View>
+        )}
+      </Card>
 
       {guide && (
-        <Card dark={dark} elevated style={styles.card}>
-          <Text style={[styles.cardTitle, { color: c.text }]}>{guide.title}</Text>
-          <Text style={[styles.summary, { color: c.muted }]}>{guide.summary}</Text>
-          {guide.focus.map((item) => <Text key={item} style={[styles.bullet, { color: c.text }]}>• {item}</Text>)}
-          {guide.options.map((option) => (
-            <View key={option.title} style={{ marginTop: Spacing.sm }}>
-              <Text style={{ color: Colors.primary, fontWeight: FontWeight.bold }}>{option.title}</Text>
-              <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{option.leadsTo}</Text>
-            </View>
-          ))}
-        </Card>
-      )}
+        <>
+          <View style={[styles.guideBox, { backgroundColor: dark ? 'rgba(16,185,129,0.12)' : '#ecfdf5', borderColor: dark ? 'rgba(16,185,129,0.3)' : '#d1fae5' }]}>
+            <Text style={{ color: dark ? '#a7f3d0' : '#064e3b', fontWeight: FontWeight.bold, fontSize: FontSize.base }}>{guide.title}</Text>
+            <Text style={{ color: dark ? '#a7f3d0' : '#065f46', fontSize: FontSize.sm, marginTop: 4, lineHeight: 20 }}>{guide.summary}</Text>
+          </View>
 
-      {tools.length > 0 && (
-        <View style={{ gap: Spacing.sm, marginTop: Spacing.md }}>
-          <Text style={[styles.label, { color: c.text }]}>{language === 'ur' ? 'آپ کے ٹولز' : 'Tools for your class'}</Text>
-          {tools.map((tool) => (
-            <TouchableOpacity key={tool.id} onPress={() => onNavigate?.(tool.id)} style={[styles.tool, { backgroundColor: c.surface, borderColor: c.border }]}>
-              <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>{labelOf(tool, language)}</Text>
-              <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{tool.desc}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-      )}
+          <Card dark={dark} style={styles.card}>
+            <Text style={[styles.cardTitle, { color: c.text }]}>Focus this year</Text>
+            {bullets(guide.focus)}
+          </Card>
 
-      <ClassHistory language={language} refreshKey={education?.level} />
+          <Card dark={dark} style={styles.card}>
+            <Text style={[styles.cardTitle, { color: c.text }]}>Exams & tests to know</Text>
+            {guide.exams.length === 0
+              ? <Text style={{ color: c.muted, fontSize: FontSize.sm }}>No board exam this year — focus on choosing your Matric group.</Text>
+              : bullets(guide.exams)}
+          </Card>
+
+          <Card dark={dark} style={styles.card}>
+            <Text style={[styles.cardTitle, { color: c.text }]}>Your options next</Text>
+            {guide.options.map((o) => (
+              <View key={o.title} style={[styles.option, { borderColor: c.border }]}>
+                <Text style={{ color: c.text, fontWeight: FontWeight.semibold }}>{o.title}</Text>
+                <Text style={{ color: c.muted, fontSize: FontSize.sm, marginTop: 2 }}>{o.leadsTo}</Text>
+                {!!o.needs && <Text style={{ color: c.muted, fontSize: FontSize.xs, marginTop: 6 }}><Text style={{ fontWeight: FontWeight.bold }}>Requires:</Text> {o.needs}</Text>}
+              </View>
+            ))}
+          </Card>
+
+          <Card dark={dark} style={styles.card}>
+            <Text style={[styles.cardTitle, { color: c.text }]}>Good to know</Text>
+            {bullets(guide.tips, Colors.warning)}
+          </Card>
+
+          <Card dark={dark} style={styles.card}>
+            <Text style={[styles.cardTitle, { color: c.text }]}>Official sources</Text>
+            {guide.sources.map((s) => (
+              <TouchableOpacity key={s.url} onPress={() => Linking.openURL(s.url)} style={styles.sourceRow} accessibilityRole="link">
+                <Text style={{ color: Colors.primary, fontSize: FontSize.sm, flexShrink: 1 }}>{s.name}</Text>
+                <ExternalLink size={13} color={Colors.primary} />
+              </TouchableOpacity>
+            ))}
+            <Text style={{ color: c.muted, fontSize: FontSize.xs, marginTop: Spacing.sm }}>Dates, fees and merit change every year — always confirm on the official website.</Text>
+          </Card>
+
+          {tools.length > 0 && (
+            <Card dark={dark} style={styles.card}>
+              <Text style={[styles.cardTitle, { color: c.text }]}>Tools for your level</Text>
+              {tools.map((tool) => (
+                <TouchableOpacity key={tool.id} onPress={() => onNavigate?.(tool.id)} style={styles.tool} accessibilityRole="button">
+                  <View style={[styles.toolIcon, { backgroundColor: c.surface2 }]}><tool.icon size={17} color={c.muted} /></View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: c.text, fontWeight: FontWeight.semibold, fontSize: FontSize.sm }}>{labelOf(tool, language)}</Text>
+                    <Text numberOfLines={1} style={{ color: c.muted, fontSize: FontSize.xs }}>{tool.desc}</Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </Card>
+          )}
+
+          <ClassHistory language={language} refreshKey={level} />
+        </>
+      )}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  content: { padding: Spacing['2xl'], paddingBottom: 80, gap: Spacing.sm },
-  eyebrow: { color: Colors.primary, fontSize: FontSize.xs, letterSpacing: 1.2, fontWeight: FontWeight.extrabold },
-  title: { fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
-  summary: { fontSize: FontSize.sm, lineHeight: 20 },
-  label: { marginTop: Spacing.md, fontWeight: FontWeight.bold },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
-  chip: { paddingHorizontal: Spacing.md, paddingVertical: 8, borderRadius: Radius.lg },
-  card: { padding: Spacing.lg, marginTop: Spacing.md, gap: Spacing.xs },
-  cardTitle: { fontSize: FontSize.lg, fontWeight: FontWeight.bold },
-  bullet: { fontSize: FontSize.sm, lineHeight: 20 },
-  tool: { borderWidth: 1, borderRadius: Radius.lg, padding: Spacing.md, gap: 2 },
+  center:    { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  content:   { padding: Spacing.lg, paddingBottom: 80, gap: Spacing.md },
+  title:     { fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
+  summary:   { fontSize: FontSize.sm, lineHeight: 20 },
+  card:      { gap: Spacing.xs },
+  cardTitle: { fontSize: FontSize.base, fontWeight: FontWeight.bold, marginBottom: 4 },
+  rowBetween:{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  changeBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md, paddingVertical: 8, marginTop: Spacing.sm },
+  guideBox:  { borderWidth: 1, borderRadius: Radius.xl, padding: Spacing.lg },
+  bulletRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
+  dot:       { width: 6, height: 6, borderRadius: 3, marginTop: 8 },
+  option:    { borderWidth: 1, borderRadius: Radius.lg, padding: Spacing.md, marginTop: Spacing.xs },
+  sourceRow: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
+  tool:      { flexDirection: 'row', alignItems: 'center', gap: Spacing.md, paddingVertical: 8 },
+  toolIcon:  { width: 36, height: 36, borderRadius: Radius.md, alignItems: 'center', justifyContent: 'center' },
 });

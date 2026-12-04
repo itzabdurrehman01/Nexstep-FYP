@@ -43,7 +43,7 @@ export const NAV_ITEMS: Record<string, NavItem> = {
   courses: { id: 'courses', label: 'Courses', labelUr: 'کورسز', short: 'Courses', shortUr: 'کورسز', desc: 'Courses and certifications', icon: BookOpen },
   tevtaIt: { id: 'tevtaIt', label: 'TEVTA & IT', labelUr: 'ٹیوٹا اور آئی ٹی', short: 'TEVTA', shortUr: 'ٹیوٹا', desc: 'Vocational and free IT courses', icon: Wrench },
   resume: { id: 'resume', label: 'Resume Builder', labelUr: 'ریزیومے بلڈر', short: 'Resume', shortUr: 'ریزیومے', desc: 'Build an ATS-friendly resume', icon: FileText },
-  mockInterview: { id: 'mockInterview', label: 'Mock Interview', labelUr: 'پریکٹس انٹرویو', short: 'Interview', shortUr: 'انٹرویو', desc: 'Practise with AI feedback', icon: Mic },
+  mockInterview: { id: 'mockInterview', label: 'Mock Interview', labelUr: 'پریکٹس انٹرویو', short: 'Interview', shortUr: 'انٹرویو', desc: 'Practise with mentor feedback', icon: Mic },
   chatbot: { id: 'chatbot', label: 'AI Counselor', labelUr: 'اے آئی مشیر', short: 'AI Chat', shortUr: 'اے آئی', desc: 'Chat about studies and careers', icon: Bot },
   voiceAssistant: { id: 'voiceAssistant', label: 'Voice Assistant', labelUr: 'وائس اسسٹنٹ', short: 'Voice', shortUr: 'آواز', desc: 'Talk in English or Urdu', icon: AudioLines },
   community: { id: 'community', label: 'Community', labelUr: 'کمیونٹی', short: 'Community', shortUr: 'کمیونٹی', desc: 'Questions and discussions', icon: Users },

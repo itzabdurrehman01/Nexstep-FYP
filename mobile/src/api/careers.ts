@@ -243,7 +243,7 @@ export async function fetchRiasecQuestions(
   }));
 }
 
-export async function saveQuizResult(result: { code: string; topTrait: string; streamRecommendation: string; fullScores: Record<string, number> }) {
+export async function saveQuizResult(result: { code: string; topTrait: string; streamRecommendation: string; fullScores: any }) {
   const { data } = await apiClient.post('/api/quiz-results', result);
   return data?.data ?? null;
 }
