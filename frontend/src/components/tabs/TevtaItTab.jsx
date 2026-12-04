@@ -10,8 +10,7 @@ import {
   DollarSign, 
   Clock,
   HardHat,
-  Building2,
-  Plane
+  Building2
 } from 'lucide-react';
 import { TEVTA_COURSES, FREE_IT_COURSES } from '../../data/tevtaAndItData.js';
 import { translations } from '../../data/translations.js';
@@ -134,16 +133,6 @@ export function TevtaItTab({ lang }) {
                       <span className="text-slate-500 dark:text-slate-400 shrink-0">Target Profession:</span>
                       <span className="font-semibold text-right truncate">{course.targetCareer}</span>
                     </div>
-                    <div className="flex justify-between gap-2">
-                      <span className="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1 shrink-0">
-                        <Plane className="w-3.5 h-3.5" /> Overseas Demand:
-                      </span>
-                      <span className="font-bold text-emerald-700 dark:text-emerald-400 text-right">Gulf &amp; EU Visa Eligible</span>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <span className="text-slate-500 dark:text-slate-400 shrink-0">Starting Salary:</span>
-                      <span className="font-bold text-right truncate">PKR 60k – 180k / mo</span>
-                    </div>
                     {course.monthlyStipendPkr && (
                       <div className="flex justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-700/60">
                         <span className="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1 shrink-0">
@@ -222,7 +211,7 @@ export function TevtaItTab({ lang }) {
                       <span className="text-slate-500 dark:text-slate-400 inline-flex items-center gap-1 shrink-0">
                         <Clock className="w-3.5 h-3.5" /> Duration:
                       </span>
-                      <span className="font-semibold text-right truncate">~{cert.durationHrs} Hours • Self-Paced</span>
+                      <span className="font-semibold text-right truncate">{cert.durationHrs ? `~${cert.durationHrs} Hours • Self-Paced` : (cert.duration || 'Self-paced')}</span>
                     </div>
                     <div className="flex justify-between gap-2">
                       <span className="text-slate-500 dark:text-slate-400 shrink-0">Certificate:</span>

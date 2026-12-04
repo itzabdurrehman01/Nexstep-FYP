@@ -50,18 +50,18 @@ const toJobListing = (job, index) => {
     job?.salary ||
     job?.salaryRange ||
     job?.compensation ||
-    'Competitive market salary';
+    'Salary not listed';
 
   return {
     ...job,
     id: job?.id ?? `job-${index}`,
     title: job?.title || 'Career opportunity',
-    company: job?.company || job?.organization || 'NexStep partner',
+    company: job?.company || job?.organization || 'Organisation not listed',
     type: job?.type || job?.employmentType || 'Full-Time',
     location: job?.location || (job?.city ? `${job.city}, Pakistan` : 'Pakistan'),
     stipendSalary: salaryDisplay,
     description: job?.description || 'Open opportunity details are available through the official listing.',
-    requirements: rawSkills.length > 0 ? rawSkills : ['Communication', 'Teamwork', 'Problem Solving'],
+    requirements: rawSkills,
     applyUrl: job?.applyUrl || job?.applicationUrl || job?.applyLink || job?.officialUrl || 'https://njp.gov.pk',
     officialUrl: job?.officialUrl || job?.applyUrl || job?.applicationUrl || job?.applyLink || 'https://njp.gov.pk',
   };
@@ -180,7 +180,7 @@ export function JobPortalTab({ profile, lang = 'en' }) {
             <div className="min-w-0 space-y-1.5">
               <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-bold">
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>{jobs.length} Live Opportunities</span>
+                <span>{jobs.length} Opportunities</span>
               </div>
               <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight truncate">
                 Graduate Job &amp; Internship Opportunities
@@ -316,7 +316,7 @@ export function JobPortalTab({ profile, lang = 'en' }) {
                           </div>
                           <span className="ns-badge ns-badge-match">
                             <CheckCircle2 className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{job.sourceName || 'Pakistan National Career Registry'} • {job.verificationStatus || 'VERIFIED'}</span>
+                            <span className="truncate">{[job.sourceName, job.verificationStatus].filter(Boolean).join(' • ') || 'Source not listed'}</span>
                           </span>
                         </div>
                       </div>

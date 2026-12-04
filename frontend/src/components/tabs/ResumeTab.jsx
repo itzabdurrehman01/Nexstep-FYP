@@ -6,7 +6,7 @@ import {
   X, Mail, Phone, MapPin, Linkedin, Globe, Printer,
   RotateCcw, User, GraduationCap, Briefcase, Code2,
   FolderKanban, Award, AlignLeft, Eye, Edit3,
-  Check, AlertTriangle, Sparkles, Save, ExternalLink
+  Check, AlertTriangle, Save, ExternalLink
 } from 'lucide-react';
 
 const STORAGE_KEY = 'nexstep_resume_data';
@@ -1349,10 +1349,7 @@ export function ResumeTab({ profile, lang = 'en' }) {
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-lg font-extrabold text-white tracking-tight">AI Resume Builder</h1>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[11px] font-black uppercase tracking-wider">
-                  <Sparkles className="w-2.5 h-2.5" /> Pro
-                </span>
+                <h1 className="text-lg font-extrabold text-white tracking-tight">Resume Builder</h1>
               </div>
               <div className="flex items-center gap-2 mt-1 flex-wrap">
                 <AutoSaveIndicator status={saveStatus} />

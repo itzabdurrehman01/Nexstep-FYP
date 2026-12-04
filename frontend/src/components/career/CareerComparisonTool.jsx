@@ -209,7 +209,7 @@ function CareerComparisonToolInner({ lang = 'en' }) {
             explanation: {},
             profile:     null,
           }),
-        }).then(r => r.json()),
+        }).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error); return j; }),
         fetch('/api/career/explain', {
           method: 'POST', credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
@@ -221,7 +221,7 @@ function CareerComparisonToolInner({ lang = 'en' }) {
             explanation: {},
             profile:     null,
           }),
-        }).then(r => r.json()),
+        }).then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error); return j; }),
       ]);
 
       setAiVerdict({

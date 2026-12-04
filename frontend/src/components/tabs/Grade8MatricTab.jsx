@@ -44,14 +44,15 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
   const [selectedGroup, setSelectedGroup] = useRestoredValue(groupFromStream(profileStream(profile)), 'science_cs');
 
   // Matric Marks Analyzer State
-  const [mathMarks, setMathMarks] = useState( profile?.marks?.matricPct ? Math.round(profile.marks.matricPct * 0.75) : 68 );
-  const [scienceMarks, setScienceMarks] = useState( profile?.marks?.matricPct ? Math.round(profile.marks.matricPct * 0.8) : 72 );
-  const [englishMarks, setEnglishMarks] = useState(70);
-  const [physicsMarks, setPhysicsMarks] = useState(70);
-  const [chemistryMarks, setChemistryMarks] = useState(68);
-  const [computerMarks, setComputerMarks] = useState(74);
-  const [urduMarks, setUrduMarks] = useState(72);
-  const [totalPercentage, setTotalPercentage] = useRestoredValue(profile?.marks?.matricPct || '', 78);
+  // Subject marks start blank: the server ignores blank subjects, so nothing is guessed for the student.
+  const [mathMarks, setMathMarks] = useState('');
+  const [scienceMarks, setScienceMarks] = useState('');
+  const [englishMarks, setEnglishMarks] = useState('');
+  const [physicsMarks, setPhysicsMarks] = useState('');
+  const [chemistryMarks, setChemistryMarks] = useState('');
+  const [computerMarks, setComputerMarks] = useState('');
+  const [urduMarks, setUrduMarks] = useState('');
+  const [totalPercentage, setTotalPercentage] = useRestoredValue(profile?.marks?.matricPct || '', '');
   const [analysisResult, setAnalysisResult] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -382,7 +383,7 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
                 <input
                   type="number"
                   value={totalPercentage}
-                  onChange={(e) => setTotalPercentage(parseFloat(e.target.value) || 0)}
+                  onChange={(e) => setTotalPercentage(e.target.value === '' ? '' : parseFloat(e.target.value) || 0)}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-emerald-500 text-slate-900 font-bold"
                 />
               </div>
@@ -392,7 +393,7 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
                 <input
                   type="number"
                   value={mathMarks}
-                  onChange={(e) => setMathMarks(parseFloat(e.target.value) || 0)}
+                  onChange={(e) => setMathMarks(e.target.value === '' ? '' : parseFloat(e.target.value) || 0)}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900"
                 />
               </div>
@@ -402,7 +403,7 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
                 <input
                   type="number"
                   value={scienceMarks}
-                  onChange={(e) => setScienceMarks(parseFloat(e.target.value) || 0)}
+                  onChange={(e) => setScienceMarks(e.target.value === '' ? '' : parseFloat(e.target.value) || 0)}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900"
                 />
               </div>
@@ -412,7 +413,7 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
                 <input
                   type="number"
                   value={englishMarks}
-                  onChange={(e) => setEnglishMarks(parseFloat(e.target.value) || 0)}
+                  onChange={(e) => setEnglishMarks(e.target.value === '' ? '' : parseFloat(e.target.value) || 0)}
                   className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900"
                 />
               </div>
@@ -424,14 +425,14 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
               ].map(([label, value, setValue]) => (
                 <div key={label}>
                   <label className="block text-xs font-bold text-slate-700 mb-1">{label}</label>
-                  <input type="number" value={value} onChange={(e) => setValue(parseFloat(e.target.value) || 0)} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900" />
+                  <input type="number" value={value} onChange={(e) => setValue(e.target.value === '' ? '' : parseFloat(e.target.value) || 0)} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-slate-900" />
                 </div>
               ))}
             </div>
 
             <button
               onClick={handleAnalyzeMatric}
-              disabled={loading}
+              disabled={loading || totalPercentage === ''}
               className="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition-all flex items-center gap-2"
             >
               <TrendingUp className="w-4 h-4" />
