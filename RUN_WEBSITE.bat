@@ -4,8 +4,8 @@ title NexStep — Run website
 
 set "FYP=%~dp0"
 if "%FYP:~-1%"=="\" set "FYP=%FYP:~0,-1%"
-set "WEB=%FYP%\nexstep-frontend-main"
-set "API=%FYP%\nexstep-backend-main"
+set "WEB=%FYP%\frontend"
+set "API=%FYP%\backend"
 
 if not exist "%WEB%\package.json" (
   echo [ERROR] Website folder not found: %WEB%
@@ -25,7 +25,7 @@ echo   Web:  http://localhost:5173
 echo ============================================================
 echo.
 
-start "NexStep API" cmd /k "cd /d "%API%" && npm run dev"
+start "NexStep API" cmd /k call "%FYP%\RUN_BACKEND.bat"
 start "NexStep Web" cmd /k "cd /d "%WEB%" && npm run dev"
 
 echo Waiting for the website to start...

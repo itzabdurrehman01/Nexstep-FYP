@@ -69,7 +69,7 @@ async function runTestAuthenticityCheck() {
 
   // 1. Scan current project test files
   const backendRoot = process.cwd();
-  const frontendSrc = path.join(backendRoot, '..', 'nexstep-frontend-main', 'src');
+  const frontendSrc = path.join(backendRoot, '..', 'frontend', 'src');
   console.log('▶ 1. Scanning Workspace Test Suite for Standalone Mirror Logic...');
   const violations = scanTestDirectory(path.join(backendRoot, 'scripts'))
     .concat(scanTestDirectory(frontendSrc));

@@ -1919,7 +1919,8 @@ app.use((err: any, _req: any, res: any, _next: any) => {
   });
 });
 
-const PORT_FILE = path.resolve(process.cwd(), '..', '..', '.nexstep-port');
+// The repo root (one level above backend/), where the website and APK scripts look for it.
+const PORT_FILE = path.resolve(process.cwd(), '..', '.nexstep-port');
 
 function listenOnFreePort(startPort: number, attemptsLeft = 20) {
   const server = app.listen(startPort, '0.0.0.0', () => {

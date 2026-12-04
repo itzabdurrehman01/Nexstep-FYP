@@ -4,7 +4,7 @@ title NexStep — Run mobile (Expo Go)
 
 set "FYP=%~dp0"
 if "%FYP:~-1%"=="\" set "FYP=%FYP:~0,-1%"
-set "MOBILE=%FYP%\nexstep-mobile"
+set "MOBILE=%FYP%\mobile"
 
 if not exist "%MOBILE%\package.json" (
   echo [ERROR] Mobile folder not found: %MOBILE%

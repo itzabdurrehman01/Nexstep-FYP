@@ -1,2 +1,2 @@
 @echo off
-call "%~dp0nexstep-mobile\scripts\build-apk.bat"
+call "%~dp0mobile\scripts\build-apk.bat"

@@ -30,3 +30,6 @@ __pycache__/
 # Local script outputs
 scripts/recommendation_validation_results.json
 scripts/staging_smoke_results.json
+
+# Port the running backend chose (read by the website and APK scripts)
+.nexstep-port
