@@ -57,7 +57,6 @@ export const NAV_ITEMS: Record<string, NavItem> = {
   privacy: { id: 'privacy', label: 'Privacy', labelUr: 'پرائیویسی', short: 'Privacy', shortUr: 'پرائیویسی', desc: 'How we handle your information', icon: Lock },
   terms: { id: 'terms', label: 'Terms of use', labelUr: 'شرائط', short: 'Terms', shortUr: 'شرائط', desc: 'Rules for using NexStep', icon: FileText },
   pricing: { id: 'pricing', label: 'Upgrade', labelUr: 'اپ گریڈ', short: 'Upgrade', shortUr: 'اپ گریڈ', desc: 'Plans and pricing', icon: Crown },
-  admin: { id: 'admin', label: 'Admin', labelUr: 'ایڈمن', short: 'Admin', shortUr: 'ایڈمن', desc: 'Platform administration', icon: Settings },
 };
 
 type Group = { id: string; title: string; titleUr: string; items: string[] };

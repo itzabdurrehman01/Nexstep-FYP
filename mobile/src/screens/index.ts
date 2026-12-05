@@ -40,7 +40,6 @@ export { AboutScreen, PrivacyScreen, TermsScreen, ContactScreen } from './accoun
 export { PricingScreen } from './account/PricingScreen';
 
 export { MentorPortalScreen } from './mentor/MentorPortalScreen';
-export { AdminScreen } from './admin/AdminScreen';
 
 export { LoginScreen } from './auth/LoginScreen';
 export { RegisterScreen } from './auth/RegisterScreen';

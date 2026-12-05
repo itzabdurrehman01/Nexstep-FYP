@@ -141,7 +141,7 @@ export function AnalyticsScreen({ onNavigate }: { onNavigate?: (route: string) =
   ];
 
   const events = [
-    ...(applications || []).slice(0, 5).map((a: any) => ({ date: a.createdAt || a.date || '—', type: 'Application', detail: `${a.type || 'Job'} — ${a.title || a.company || 'Submitted'}`, metric: a.status || 'Submitted', color: Colors.info })),
+    ...(applications || []).slice(0, 5).map((a: any) => ({ date: a.appliedDate || a.createdAt || a.date || '—', type: 'Application', detail: `${a.type || 'Job'} — ${a.title || a.company || 'Submitted'}`, metric: a.status || 'Submitted', color: Colors.info })),
     ...trendData.slice().reverse().map((s) => ({ date: s.date || '—', type: 'Interview', detail: `${s.category || 'Mock'} — Session ${s.session}`, metric: `${s.score}%`, color: s.score >= 75 ? Colors.primary : s.score >= 50 ? Colors.warning : Colors.danger })),
     ...milestones.filter((ms) => ms.completed > 0).map((ms) => ({ date: roadmap?.lastUpdated || '—', type: 'Roadmap', detail: `${ms.fullTitle || ms.name}`, metric: `${ms.completed}/${ms.total} done`, color: Colors.primary })),
   ].slice(0, 8);
@@ -206,7 +206,7 @@ export function AnalyticsScreen({ onNavigate }: { onNavigate?: (route: string) =
     section('Interview sessions', ['Date', 'Category', 'Score %', 'Grade', 'Scored by'],
       interviews.map((iv: any) => [day(iv.date || iv.createdAt), iv.category || 'General', iv.overallScore ?? '', iv.grade || '', iv.source === 'mentor' ? 'Mentor' : 'Practice']));
     section('Applications', ['Date', 'Type', 'Title', 'Status'],
-      (applications || []).map((a: any) => [day(a.createdAt || a.date), a.type || '', a.title || a.company || '', a.status || '']));
+      (applications || []).map((a: any) => [day(a.appliedDate || a.createdAt || a.date), a.type || '', a.title || a.company || '', a.status || '']));
     const csv = rows.map((r) => r.map(cell).join(',')).join('\r\n');
     try {
       const file = new File(Paths.cache, `nexstep-analytics-${new Date().toISOString().slice(0, 10)}.csv`);
