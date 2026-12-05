@@ -1,18 +1,14 @@
 /**
  * NexStep AI Voice Assistant — the mobile version of the website's voice/AiVoiceAssistant.jsx.
  * Same layout and copy: header with EN / اردو and mute, the mic orb with an equalizer, status badge,
- * sample questions, hands-free switch and the voice transcript history with "Replay Voice".
- * Expo Go has no speech-to-text, so (like a browser without speech recognition on the website) the
- * mic records your voice for playback and the sample questions are sent to the counselor.
+ * sample questions, hands-free switch and the voice transcript history.
+ * Expo Go has no speech-to-text of its own, so the mic opens the keyboard for its voice typing:
+ * the spoken words are written into the box and sent. No audio is recorded, saved or played back.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Switch, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Switch, ScrollView, TextInput } from 'react-native';
 import * as Speech from 'expo-speech';
-import {
-  useAudioRecorder, useAudioRecorderState, useAudioPlayer, useAudioPlayerStatus, RecordingPresets,
-  requestRecordingPermissionsAsync, setAudioModeAsync,
-} from 'expo-audio';
-import { Mic, Volume2, VolumeX, Sparkles, Bot, User, RefreshCw, AlertCircle, Play, Pause } from 'lucide-react-native';
+import { Mic, Volume2, VolumeX, Sparkles, Bot, User, RefreshCw, AlertCircle, Send } from 'lucide-react-native';
 import { FontWeight, Radius, Spacing } from '../utils/theme';
 import { ChatText } from './ChatText';
 import { sendChat } from '../api/features';
@@ -22,26 +18,6 @@ type Msg = { id: number; sender: 'ai' | 'user'; text: string; timestamp: string 
 
 const NO_URDU_VOICE_MESSAGE = 'This device has no Urdu voice, so replies are shown as text. Microsoft Edge includes Urdu voices.';
 const now = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-const pad = (n: number) => String(n).padStart(2, '0');
-
-function RecordedPlayer({ uri }: { uri: string }) {
-  const player = useAudioPlayer(uri);
-  const st = useAudioPlayerStatus(player);
-  const toggle = () => {
-    if (st.playing) { player.pause(); return; }
-    if (st.didJustFinish || (st.duration && st.currentTime >= st.duration - 0.05)) player.seekTo(0);
-    player.play();
-  };
-  return (
-    <View style={styles.player}>
-      <TouchableOpacity onPress={toggle} accessibilityLabel={st.playing ? 'Pause your recorded voice' : 'Play your recorded voice'} style={styles.playBtn}>
-        {st.playing ? <Pause size={15} color="#fff" /> : <Play size={15} color="#fff" />}
-      </TouchableOpacity>
-      <View style={styles.track}><View style={{ height: '100%', backgroundColor: '#10b981', width: `${st.duration ? Math.min(100, (st.currentTime / st.duration) * 100) : 0}%` }} /></View>
-      <Text style={{ color: '#94a3b8', fontSize: 11 }}>{Math.floor(st.currentTime)}s</Text>
-    </View>
-  );
-}
 
 export function VoiceAssistant({ profile, name, lang = 'en', onClose }: { profile?: any; name?: string; lang?: 'en' | 'ur'; onClose?: () => void }) {
   const [voiceLang, setVoiceLang] = useState<VLang>(lang === 'ur' ? 'ur-PK' : 'en-US');
@@ -51,15 +27,12 @@ export function VoiceAssistant({ profile, name, lang = 'en', onClose }: { profil
   const [autoListen, setAutoListen] = useState(true);
   const [speechMuted, setSpeechMuted] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState('');
-  const [recordedUri, setRecordedUri] = useState('');
+  const [spoken, setSpoken] = useState('');
+  const inputRef = useRef<TextInput>(null);
   const [wave, setWave] = useState(0);
   const conversationIdRef = useRef<string | null>(null);
   const mutedRef = useRef(speechMuted);
   useEffect(() => { mutedRef.current = speechMuted; }, [speechMuted]);
-
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
-  const recState = useAudioRecorderState(recorder, 500);
-  const recordingSeconds = Math.floor((recState.durationMillis || 0) / 1000);
 
   const displayName = profile?.name?.trim() || name || (voiceLang === 'ur-PK' ? 'طالب علم' : 'Student');
   const makeWelcome = useCallback((): Msg => ({
@@ -136,30 +109,27 @@ export function VoiceAssistant({ profile, name, lang = 'en', onClose }: { profil
     }
   };
 
-  const stopListening = async () => {
-    try { await recorder.stop(); } catch { /* already stopped */ }
-    if (recorder.uri) setRecordedUri(recorder.uri);
+  const stopListening = () => {
+    inputRef.current?.blur();
     setIsListening(false);
   };
 
-  const toggleListening = async () => {
+  /** Opens the answer box with the keyboard up; the student taps the keyboard's mic to speak. */
+  const toggleListening = () => {
     if (isSpeaking) stopSpeaking();
-    if (isListening) { await stopListening(); return; }
+    if (isListening) { stopListening(); return; }
     setVoiceNotice('');
-    const perm = await requestRecordingPermissionsAsync().catch(() => null);
-    if (!perm?.granted) {
-      setVoiceNotice('Microphone permission was blocked. Allow the microphone for this app in your phone settings, then tap the mic again.');
-      return;
-    }
-    try {
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      await recorder.prepareToRecordAsync();
-      recorder.record();
-      setIsListening(true);
-      setVoiceNotice('This device cannot turn speech into text, but your voice is still being recorded. Stop the mic, then play it back below.');
-    } catch {
-      setVoiceNotice('Could not start the microphone. Check the app permissions.');
-    }
+    setSpoken('');
+    setIsListening(true);
+    setTimeout(() => inputRef.current?.focus(), 50);
+  };
+
+  const sendSpoken = () => {
+    const text = spoken.trim();
+    if (text.length < 2) return;
+    setSpoken('');
+    stopListening();
+    void handleUserVoiceInput(text);
   };
 
   const handleLangSwitch = (newLang: VLang) => {
@@ -212,7 +182,7 @@ export function VoiceAssistant({ profile, name, lang = 'en', onClose }: { profil
 
       {/* Stage */}
       <View style={styles.stage}>
-        <TouchableOpacity onPress={toggleListening} accessibilityLabel={isListening ? 'Stop the microphone' : 'Tap to speak'}
+        <TouchableOpacity onPress={toggleListening} accessibilityLabel={isListening ? 'Close voice input' : 'Tap to speak'}
           style={[styles.orb, { backgroundColor: orbBg, borderColor: active ? 'rgba(16,185,129,0.3)' : '#334155' }]}>
           {isListening ? <Mic size={48} color="#020617" /> : isSpeaking ? <Volume2 size={48} color="#fff" /> : isProcessing ? <Sparkles size={48} color="#020617" /> : <Mic size={48} color="#34d399" />}
         </TouchableOpacity>
@@ -245,15 +215,21 @@ export function VoiceAssistant({ profile, name, lang = 'en', onClose }: { profil
         )}
 
         {isListening && (
-          <Text style={{ color: '#6ee7b7', fontSize: 12, fontWeight: FontWeight.bold }}>
-            Recording {pad(Math.floor(recordingSeconds / 60))}:{pad(recordingSeconds % 60)} — tap the mic to stop
-          </Text>
-        )}
-
-        {!!recordedUri && !isListening && (
-          <View style={{ width: '100%', gap: 6 }}>
-            <Text style={{ color: '#94a3b8', fontSize: 10, fontWeight: FontWeight.bold, textAlign: 'center', letterSpacing: 0.8 }}>YOUR RECORDED VOICE</Text>
-            <RecordedPlayer key={recordedUri} uri={recordedUri} />
+          <View style={{ width: '100%', gap: 8 }}>
+            <Text style={{ color: '#6ee7b7', fontSize: 12, fontWeight: FontWeight.bold, textAlign: 'center' }}>
+              {voiceLang === 'ur-PK' ? 'کی بورڈ کے مائیک کو دبا کر بولیں — آپ کے الفاظ یہاں لکھے جائیں گے۔' : 'Tap the mic key on your keyboard and speak — your words are written here.'}
+            </Text>
+            <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
+              <TextInput ref={inputRef} value={spoken} onChangeText={setSpoken} multiline maxLength={1000}
+                placeholder={voiceLang === 'ur-PK' ? 'اپنا سوال بولیں یا لکھیں…' : 'Speak or type your question…'} placeholderTextColor="#64748b"
+                accessibilityLabel="Your question" onSubmitEditing={sendSpoken}
+                style={styles.spokenInput} />
+              <TouchableOpacity onPress={sendSpoken} disabled={spoken.trim().length < 2} accessibilityLabel="Send your question"
+                style={[styles.sendBtn, spoken.trim().length < 2 && { opacity: 0.5 }]}>
+                <Send size={16} color="#fff" />
+              </TouchableOpacity>
+            </View>
+            <Text style={{ color: '#64748b', fontSize: 11, textAlign: 'center' }}>Only the words are kept — your voice is not recorded.</Text>
           </View>
         )}
       </View>
@@ -295,11 +271,6 @@ export function VoiceAssistant({ profile, name, lang = 'en', onClose }: { profil
                   {isAi ? <ChatText text={msg.text} style={{ color: '#e2e8f0', fontSize: 12, lineHeight: 18 }} /> : <Text style={{ color: '#fff', fontSize: 12, fontWeight: FontWeight.medium }}>{msg.text}</Text>}
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingTop: 4 }}>
                     <Text style={{ color: isAi ? '#64748b' : '#a7f3d0', fontSize: 11 }}>{msg.timestamp}</Text>
-                    {isAi && (
-                      <TouchableOpacity onPress={() => speakText(msg.text)} style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
-                        <Volume2 size={12} color="#34d399" /><Text style={{ color: '#34d399', fontSize: 11, fontWeight: FontWeight.bold }}>Replay Voice</Text>
-                      </TouchableOpacity>
-                    )}
                   </View>
                 </View>
                 {!isAi && <View style={[styles.avatar, { backgroundColor: '#334155' }]}><User size={14} color="#fff" /></View>}
@@ -327,9 +298,8 @@ const styles = StyleSheet.create({
   eq: { height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   badge: { fontSize: 11, fontWeight: FontWeight.extrabold, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, borderWidth: 1, overflow: 'hidden', textAlign: 'center' },
   notice: { width: '100%', flexDirection: 'row', gap: 8, padding: 12, borderRadius: 16, backgroundColor: 'rgba(245,158,11,0.1)', borderWidth: 1, borderColor: 'rgba(245,158,11,0.3)' },
-  player: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 6, borderRadius: Radius.xl, backgroundColor: '#1e293b' },
-  playBtn: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#059669', alignItems: 'center', justifyContent: 'center' },
-  track: { flex: 1, height: 6, borderRadius: 999, overflow: 'hidden', backgroundColor: '#334155' },
+  spokenInput: { flex: 1, minHeight: 44, maxHeight: 120, color: '#fff', fontSize: 13, paddingHorizontal: 12, paddingVertical: 10, borderRadius: Radius.xl, borderWidth: 1, borderColor: '#334155', backgroundColor: '#0f172a' },
+  sendBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#059669', alignItems: 'center', justifyContent: 'center' },
   prompt: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 16, backgroundColor: 'rgba(30,41,59,0.8)', borderWidth: 1, borderColor: 'rgba(51,65,85,0.8)' },
   history: { backgroundColor: 'rgba(2,6,23,0.8)', borderRadius: 16, borderWidth: 1, borderColor: '#1e293b', padding: Spacing.md, gap: 10 },
   historyHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: '#1e293b' },

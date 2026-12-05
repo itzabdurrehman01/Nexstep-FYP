@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, Touchable
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSignIn, useSignUp } from '@clerk/expo';
 import { checkGmail } from '../../api/auth';
-import { clerkAuthError, parseGmail, passwordProblem, nameProblem, cleanPersonName } from '../../auth/accountRules';
+import { clerkAuthError, emailProblem, parseGmail, passwordProblem, nameProblem, cleanPersonName } from '../../auth/accountRules';
 import { completePasswordSignUp } from '../../auth/completePasswordSignUp';
 import { PasswordRules } from '../../auth/PasswordRules';
 import { Button } from '../../components/Button';
@@ -19,6 +19,8 @@ export function RegisterScreen({ onNavigateLogin }: { onNavigateLogin: () => voi
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
+  const [emailTouched, setEmailTouched] = useState(false);
+  const emailError = emailTouched && email.trim() ? emailProblem(email) ?? undefined : undefined;
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [code, setCode] = useState('');
@@ -109,6 +111,8 @@ export function RegisterScreen({ onNavigateLogin }: { onNavigateLogin: () => voi
                   label="Email"
                   value={email}
                   onChangeText={setEmail}
+                  onBlur={() => setEmailTouched(true)}
+                  error={emailError}
                   placeholder="you@gmail.com"
                   autoCapitalize="none"
                   keyboardType="email-address"

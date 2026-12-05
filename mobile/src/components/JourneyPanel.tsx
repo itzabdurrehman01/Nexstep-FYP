@@ -8,7 +8,7 @@ import { CalendarDays, CheckCircle2, Circle } from 'lucide-react-native';
 import { Card } from './Card';
 import { useTheme } from '../context/ThemeContext';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../utils/theme';
-import { academicJourney, deadlineReminders, journeyMilestones } from '../utils/academicJourney';
+import { academicJourney, deadlineReminders, journeyMilestones, DEADLINE_KIND_LABEL } from '../utils/academicJourney';
 
 export function JourneyPanel({ profile, onNavigate }: { profile: any; onNavigate?: (route: string) => void }) {
   const { dark, colors: c } = useTheme();
@@ -60,7 +60,7 @@ export function JourneyPanel({ profile, onNavigate }: { profile: any; onNavigate
           <CalendarDays size={16} color="#f43f5e" />
           <View style={{ flex: 1 }}>
             <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>{d.title}</Text>
-            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{d.date} · {d.days === 0 ? 'today' : `${d.days} days`} · {d.kind === 'entry-test' ? 'Entry test' : 'University application'}</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{d.date} · {d.days === 0 ? 'today' : `${d.days} days`} · {DEADLINE_KIND_LABEL[d.kind] || 'Reminder'}</Text>
           </View>
         </View>
       ))}

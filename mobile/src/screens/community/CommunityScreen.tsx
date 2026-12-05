@@ -3,9 +3,9 @@
  * hero with "Start a conversation", search + category chips, the real posts from /api/forum/posts
  * (no made-up sample posts), "helpful" votes and the ask-a-question sheet.
  */
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal, KeyboardAvoidingView, Platform } from 'react-native';
-import { Users, Heart, MessageCircle, Plus, Search, Send, Sparkles, X, CheckCircle2 } from 'lucide-react-native';
+import { Users, Heart, MessageCircle, Plus, Search, Send, Sparkles, X, CheckCircle2, Trash2 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
@@ -36,6 +36,10 @@ const COPY = {
     topic: 'What would you like to ask?', topicPlaceholder: 'For example: Which CS universities fit my marks?', category: 'Choose a category',
     details: 'Add the details', detailsPlaceholder: 'Share your marks, goals, or anything the community should know…', cancel: 'Cancel',
     publish: 'Publish question', publishFailed: 'Could not publish your question. Please check your connection and try again.',
+    reply: 'Reply', hideReplies: 'Hide replies', replyPlaceholder: 'Write a reply…', sendReply: 'Send',
+    noReplies: 'No replies yet. Be the first to help.', delete: 'Delete',
+    confirmDelete: 'Delete this conversation and all its replies?', confirmReply: 'Delete this reply?',
+    yesDelete: 'Yes, delete', keep: 'Keep', you: 'You', actionFailed: 'That did not work. Please try again.',
   },
   ur: {
     eyebrow: 'وہ لوگ جو مل کر اپنا راستہ تلاش کر رہے ہیں', title: 'نیکسٹ اسٹیپ کمیونٹی',
@@ -46,14 +50,117 @@ const COPY = {
     topic: 'آپ کیا پوچھنا چاہتے ہیں؟', topicPlaceholder: 'مثال: میرے نمبروں کے مطابق سی ایس کی کون سی یونیورسٹیاں بہتر ہیں؟', category: 'زمرہ منتخب کریں',
     details: 'مزید تفصیل لکھیں', detailsPlaceholder: 'اپنے نمبر، مقصد اور متعلقہ معلومات شیئر کریں…', cancel: 'منسوخ کریں',
     publish: 'سوال شائع کریں', publishFailed: 'آپ کا سوال شائع نہیں ہو سکا۔ کنکشن چیک کر کے دوبارہ کوشش کریں۔',
+    reply: 'جواب دیں', hideReplies: 'جوابات چھپائیں', replyPlaceholder: 'اپنا جواب لکھیں…', sendReply: 'بھیجیں',
+    noReplies: 'ابھی کوئی جواب نہیں۔ سب سے پہلے مدد کریں۔', delete: 'حذف کریں',
+    confirmDelete: 'یہ گفتگو اور اس کے تمام جوابات حذف کریں؟', confirmReply: 'یہ جواب حذف کریں؟',
+    yesDelete: 'ہاں، حذف کریں', keep: 'رہنے دیں', you: 'آپ', actionFailed: 'یہ کام نہیں ہو سکا۔ دوبارہ کوشش کریں۔',
   },
 };
 
-type Post = { id: string; author: string; avatar: string; timeAgo: string; category: string; title: string; content: string; likes: number; commentsCount: number; solved: boolean };
+type Post = { id: string; author: string; avatar: string; timeAgo: string; category: string; title: string; content: string; likes: number; commentsCount: number; solved: boolean; likedByMe: boolean; isMine: boolean };
+type Copy = typeof COPY['en'];
+type Reply = { id: string; body: string; author_name?: string; created_at: string; is_mine?: boolean };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** Same format as the website's toLocaleDateString('en-PK', { month:'short', day:'numeric', year:'2-digit' }), e.g. "4 Dec 26". */
 const shortDate = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getDate()} ${MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(-2)}`; };
+
+/** Two-step delete: the first tap asks, the second deletes. */
+function ConfirmDelete({ copy, question, onConfirm }: { copy: Copy; question: string; onConfirm: () => Promise<void> }) {
+  const { colors: c } = useTheme();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!asking) {
+    return (
+      <TouchableOpacity onPress={() => setAsking(true)} style={styles.row} accessibilityLabel={copy.delete}>
+        <Trash2 size={15} color={c.muted} /><Text style={{ color: c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.extrabold }}>{copy.delete}</Text>
+      </TouchableOpacity>
+    );
+  }
+  return (
+    <View accessibilityRole="alert" style={{ gap: 6, flexShrink: 1 }}>
+      <Text style={{ color: '#b91c1c', fontSize: 11, fontWeight: FontWeight.bold }}>{question}</Text>
+      <View style={{ flexDirection: 'row', gap: 6 }}>
+        <TouchableOpacity disabled={busy} onPress={async () => { setBusy(true); try { await onConfirm(); } finally { setBusy(false); setAsking(false); } }}
+          style={[styles.smallBtn, { backgroundColor: '#dc2626' }, busy && { opacity: 0.6 }]}>
+          <Text style={{ color: '#fff', fontSize: 11, fontWeight: FontWeight.extrabold }}>{copy.yesDelete}</Text>
+        </TouchableOpacity>
+        <TouchableOpacity onPress={() => setAsking(false)} style={[styles.smallBtn, { backgroundColor: c.surface2 }]}>
+          <Text style={{ color: c.text, fontSize: 11, fontWeight: FontWeight.extrabold }}>{copy.keep}</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
+/** Replies under one post: read them, add one, delete your own. */
+function PostThread({ postId, copy, onCountChange }: { postId: string; copy: Copy; onCountChange: (n: number) => void }) {
+  const { colors: c } = useTheme();
+  const [replies, setReplies] = useState<Reply[] | null>(null);
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const countRef = useRef(onCountChange);
+  useEffect(() => { countRef.current = onCountChange; });
+
+  const load = useCallback(async () => {
+    try {
+      const { data } = await apiClient.get(`/api/forum/posts/${postId}`);
+      const list: Reply[] = Array.isArray(data?.data?.replies) ? data.data.replies : [];
+      setReplies(list);
+      countRef.current(list.length);
+    } catch (e: any) {
+      setError(e?.response?.data?.error || copy.actionFailed);
+      setReplies([]);
+    }
+  }, [postId, copy.actionFailed]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const send = async () => {
+    if (!text.trim()) return;
+    setSending(true); setError('');
+    try {
+      await apiClient.post(`/api/forum/posts/${postId}/reply`, { body: text.trim() });
+      setText('');
+      await load();
+    } catch (e: any) {
+      setError(e?.response?.data?.error || copy.actionFailed);
+    } finally { setSending(false); }
+  };
+
+  const remove = async (id: string) => {
+    setError('');
+    try { await apiClient.delete(`/api/forum/replies/${id}`); await load(); } catch { setError(copy.actionFailed); }
+  };
+
+  return (
+    <View style={[styles.thread, { backgroundColor: c.bg, borderColor: c.border }]}>
+      {replies === null ? <Text style={{ color: c.muted, fontSize: FontSize.xs }}>…</Text> : replies.length === 0 ? (
+        <Text style={{ color: c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>{copy.noReplies}</Text>
+      ) : replies.map((r) => (
+        <View key={r.id} style={[styles.reply, { backgroundColor: c.surface, borderColor: c.border }]}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
+            <Text style={{ color: c.text, fontSize: 11, fontWeight: FontWeight.extrabold, flexShrink: 1 }}>
+              {r.is_mine ? copy.you : (r.author_name || 'NexStep Student')}<Text style={{ color: c.muted, fontWeight: FontWeight.semibold }}>  ·  {shortDate(r.created_at)}</Text>
+            </Text>
+            {r.is_mine && <ConfirmDelete copy={copy} question={copy.confirmReply} onConfirm={() => remove(r.id)} />}
+          </View>
+          <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20, marginTop: 4 }}>{r.body}</Text>
+        </View>
+      ))}
+      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+        <TextInput value={text} onChangeText={setText} placeholder={copy.replyPlaceholder} placeholderTextColor={c.muted} maxLength={3000}
+          style={[styles.input, { flex: 1, paddingVertical: 9, borderColor: c.border, backgroundColor: c.surface, color: c.text }]} />
+        <TouchableOpacity onPress={send} disabled={sending || !text.trim()} accessibilityLabel={copy.sendReply}
+          style={[styles.btn, { backgroundColor: '#10b981', paddingHorizontal: 12 }, (sending || !text.trim()) && { opacity: 0.5 }]}>
+          <Send size={14} color="#fff" /><Text style={{ color: '#fff', fontSize: FontSize.xs, fontWeight: FontWeight.extrabold }}>{copy.sendReply}</Text>
+        </TouchableOpacity>
+      </View>
+      {!!error && <Text accessibilityRole="alert" style={styles.error}>{error}</Text>}
+    </View>
+  );
+}
 
 export function CommunityScreen() {
   const { colors: c } = useTheme();
@@ -69,6 +176,8 @@ export function CommunityScreen() {
   const [newTag, setNewTag] = useState('ECAT & Entry Tests');
   const [submitting, setSubmitting] = useState(false);
   const [publishError, setPublishError] = useState('');
+  const [openThread, setOpenThread] = useState<string | null>(null);
+  const [actionError, setActionError] = useState('');
 
   const loadPosts = useCallback(async (tag: string) => {
     try {
@@ -77,6 +186,7 @@ export function CommunityScreen() {
         setPosts(data.data.map((p: any) => ({
           id: p.id, author: p.author_name || 'NexStep Student', avatar: (p.author_name || 'N')[0], timeAgo: shortDate(p.created_at),
           category: p.category, title: p.title, content: p.body, likes: p.vote_count || 0, commentsCount: p.reply_count || 0, solved: p.is_solved || false,
+          likedByMe: Boolean(p.liked_by_me), isMine: Boolean(p.is_mine),
         })));
       }
     } catch { /* keep the posts already shown */ }
@@ -90,10 +200,34 @@ export function CommunityScreen() {
       && (!term || [post.title, post.content, post.author, post.category].join(' ').toLowerCase().includes(term)));
   }, [posts, query, selectedTag]);
 
-  const handleLike = (id: string) => {
-    setPosts((cur) => cur.map((p) => (p.id === id ? { ...p, likes: p.likes + 1 } : p)));
-    apiClient.post(`/api/forum/posts/${id}/vote`, { value: 1 }).catch(() => {});
+  /** One like per student: tapping again removes the like. The count always comes from the server. */
+  const handleLike = async (post: Post) => {
+    setActionError('');
+    const liked = !post.likedByMe;
+    setPosts((cur) => cur.map((p) => (p.id === post.id ? { ...p, likedByMe: liked, likes: Math.max(0, p.likes + (liked ? 1 : -1)) } : p)));
+    try {
+      const { data } = liked
+        ? await apiClient.post(`/api/forum/posts/${post.id}/vote`, { value: 1 })
+        : await apiClient.delete(`/api/forum/posts/${post.id}/vote`);
+      setPosts((cur) => cur.map((p) => (p.id === post.id ? { ...p, likedByMe: Boolean(data?.likedByMe), likes: Number(data?.voteCount) || 0 } : p)));
+    } catch {
+      setActionError(copy.actionFailed);
+      void loadPosts(selectedTag);
+    }
   };
+
+  const handleDeletePost = async (id: string) => {
+    setActionError('');
+    try {
+      await apiClient.delete(`/api/forum/posts/${id}`);
+      if (openThread === id) setOpenThread(null);
+      setPosts((cur) => cur.filter((p) => p.id !== id));
+    } catch { setActionError(copy.actionFailed); }
+  };
+
+  const setReplyCount = useCallback((id: string, n: number) => {
+    setPosts((cur) => cur.map((p) => (p.id === id && p.commentsCount !== n ? { ...p, commentsCount: n } : p)));
+  }, []);
 
   const handleCreatePost = async () => {
     if (!newTitle.trim() || !newContent.trim()) return;
@@ -153,13 +287,14 @@ export function CommunityScreen() {
           <Text style={{ color: c.text, fontSize: FontSize.lg, fontWeight: FontWeight.extrabold }}>{copy.recent}</Text>
           <Text style={{ color: c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{visiblePosts.length} {copy.discussions}</Text>
         </View>
+        {!!actionError && <Text accessibilityRole="alert" style={styles.error}>{actionError}</Text>}
         {visiblePosts.map((post) => (
           <View key={post.id} style={[styles.post, { backgroundColor: c.surface, borderColor: c.border }]}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
                 <View style={styles.avatar}><Text style={{ color: '#020617', fontWeight: FontWeight.extrabold }}>{post.avatar}</Text></View>
                 <View style={{ flex: 1 }}>
-                  <Text numberOfLines={1} style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.extrabold }}>{post.author}</Text>
+                  <Text numberOfLines={1} style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.extrabold }}>{post.isMine ? copy.you : post.author}</Text>
                   <Text style={{ color: c.muted, fontSize: 11, fontWeight: FontWeight.semibold }}>{post.timeAgo}  •  {categoryLabel(post.category, lang)}</Text>
                 </View>
               </View>
@@ -170,11 +305,21 @@ export function CommunityScreen() {
             <Text style={{ color: c.text, fontSize: FontSize.base, fontWeight: FontWeight.extrabold, marginTop: Spacing.md }}>{post.title}</Text>
             <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 22, marginTop: 4 }}>{post.content}</Text>
             <View style={[styles.postFoot, { borderTopColor: c.border }]}>
-              <TouchableOpacity onPress={() => handleLike(post.id)} style={styles.row} accessibilityLabel={`${post.likes} ${copy.helpfulLabel}`}>
-                <Heart size={16} color={c.muted} /><Text style={{ color: c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.extrabold }}>{post.likes} {copy.helpfulLabel}</Text>
+              <TouchableOpacity onPress={() => { void handleLike(post); }} style={styles.row} accessibilityState={{ selected: post.likedByMe }} accessibilityLabel={`${post.likes} ${copy.helpfulLabel}`}>
+                <Heart size={16} color={post.likedByMe ? '#e11d48' : c.muted} fill={post.likedByMe ? '#e11d48' : 'none'} />
+                <Text style={{ color: post.likedByMe ? '#e11d48' : c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.extrabold }}>{post.likes} {copy.helpfulLabel}</Text>
               </TouchableOpacity>
-              <View style={styles.row}><MessageCircle size={16} color={c.muted} /><Text style={{ color: c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.extrabold }}>{post.commentsCount} {copy.replies}</Text></View>
+              <TouchableOpacity onPress={() => setOpenThread(openThread === post.id ? null : post.id)} style={styles.row} accessibilityState={{ expanded: openThread === post.id }}>
+                <MessageCircle size={16} color={c.muted} />
+                <Text style={{ color: c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.extrabold }}>{post.commentsCount} {copy.replies} · {openThread === post.id ? copy.hideReplies : copy.reply}</Text>
+              </TouchableOpacity>
             </View>
+            {post.isMine && (
+              <View style={{ marginTop: 10, alignItems: 'flex-end' }}>
+                <ConfirmDelete copy={copy} question={copy.confirmDelete} onConfirm={() => handleDeletePost(post.id)} />
+              </View>
+            )}
+            {openThread === post.id && <PostThread postId={post.id} copy={copy} onCountChange={(n) => setReplyCount(post.id, n)} />}
           </View>
         ))}
         {!visiblePosts.length && (
@@ -241,7 +386,10 @@ const styles = StyleSheet.create({
   post: { borderWidth: 1, borderRadius: Radius['2xl'], padding: Spacing.lg },
   avatar: { width: 40, height: 40, borderRadius: 16, backgroundColor: '#6ee7b7', alignItems: 'center', justifyContent: 'center' },
   solved: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#d1fae5', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
-  postFoot: { flexDirection: 'row', gap: 20, marginTop: Spacing.md, paddingTop: 12, borderTopWidth: 1 },
+  postFoot: { flexDirection: 'row', flexWrap: 'wrap', gap: 20, marginTop: Spacing.md, paddingTop: 12, borderTopWidth: 1 },
+  thread: { marginTop: Spacing.md, padding: Spacing.sm, borderRadius: Radius.xl, borderWidth: 1, gap: 8 },
+  reply: { borderWidth: 1, borderRadius: Radius.lg, padding: 10 },
+  smallBtn: { paddingHorizontal: 10, paddingVertical: 6, borderRadius: Radius.lg },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   empty: { borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius['2xl'], paddingVertical: 48, alignItems: 'center' },
   backdrop: { flex: 1, backgroundColor: 'rgba(2,6,23,0.7)', justifyContent: 'flex-end' },

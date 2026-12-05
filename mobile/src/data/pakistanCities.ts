@@ -32,12 +32,14 @@ export const PAKISTAN_CITIES: [string, string, number, number][] = [
   ['Nawabshah', 'Sindh', 26.2442, 68.4100],
   ['Jamshoro', 'Sindh', 25.4280, 68.2809],
   ['Mirpurkhas', 'Sindh', 25.5269, 69.0111],
+  ['Tandojam', 'Sindh', 25.4278, 68.5306],
   ['Khairpur', 'Sindh', 27.5295, 68.7592],
   ['Peshawar', 'KPK', 34.0151, 71.5249],
   ['Abbottabad', 'KPK', 34.1688, 73.2215],
   ['Mardan', 'KPK', 34.1989, 72.0231],
   ['Swat', 'KPK', 35.2227, 72.4258],
   ['Mingora', 'KPK', 34.7795, 72.3601],
+  ['Chakdara', 'KPK', 34.6597, 72.0228],
   ['Topi', 'KPK', 34.0706, 72.6214],
   ['Swabi', 'KPK', 34.1202, 72.4702],
   ['Kohat', 'KPK', 33.5889, 71.4429],
@@ -52,6 +54,7 @@ export const PAKISTAN_CITIES: [string, string, number, number][] = [
   ['Turbat', 'Balochistan', 26.0023, 63.0504],
   ['Muzaffarabad', 'AJK', 34.3700, 73.4711],
   ['Mirpur', 'AJK', 33.1484, 73.7519],
+  ['Kotli', 'AJK', 33.5156, 73.9019],
   ['Gilgit', 'Gilgit-Baltistan', 35.9208, 74.3080],
   ['Skardu', 'Gilgit-Baltistan', 35.2971, 75.6333],
   ['Hunza', 'Gilgit-Baltistan', 36.3167, 74.6500],
@@ -143,8 +146,8 @@ data.pins.forEach((group) => {
   });
   bounds.push([group.lat, group.lng]);
 });
-if (data.home) { map.setView([data.home.lat, data.home.lng], 7); }
-else if (bounds.length) { map.fitBounds(bounds, { padding: [24, 24] }); }
+if (bounds.length) { map.fitBounds(bounds, { padding: [24, 24] }); }
+else if (data.home) { map.setView([data.home.lat, data.home.lng], 7); }
 else { map.setView([30.3753, 69.3451], 5); }
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap' }).addTo(map);
 </script></body></html>`;

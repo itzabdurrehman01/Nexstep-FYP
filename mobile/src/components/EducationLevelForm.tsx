@@ -37,6 +37,7 @@ export function EducationLevelForm({ initialLevel, initialStream, initialInstitu
   const [institution, setInstitution] = useState(initialInstitution || '');
   const [matricPct, setMatricPct] = useState('');
   const [fscPct, setFscPct] = useState('');
+  const [entryTestScore, setEntryTestScore] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -55,6 +56,7 @@ export function EducationLevelForm({ initialLevel, initialStream, initialInstitu
       if (!institution && (p.institution || p.education?.institution)) setInstitution(p.institution || p.education?.institution || '');
       if (!matricPct && p.marks?.matricPct) setMatricPct(String(p.marks.matricPct));
       if (!fscPct && p.marks?.fscPct) setFscPct(String(p.marks.fscPct));
+      if (!entryTestScore && p.marks?.entryTestScore) setEntryTestScore(String(p.marks.entryTestScore));
     }).catch(() => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -62,7 +64,13 @@ export function EducationLevelForm({ initialLevel, initialStream, initialInstitu
   const streams = streamsForLevel(level);
   const needsMatric = Boolean(level);
   const needsFsc = ['class11', 'class12', 'university'].includes(level);
-  const canSave = Boolean(level && (!streams.length || stream) && institution.trim() && (!needsMatric || Number(matricPct) > 0) && (!needsFsc || Number(fscPct) > 0));
+  const needsEntry = ['class12', 'university'].includes(level);
+  // 1st-year students have no FSc result yet: the field is only for someone repeating 1st year.
+  const fscRequired = ['class12', 'university'].includes(level);
+  // University students have already sat their entry test, so the score is required there.
+  const entryRequired = level === 'university';
+  const canSave = Boolean(level && (!streams.length || stream) && institution.trim() && (!needsMatric || Number(matricPct) > 0)
+    && (!fscRequired || Number(fscPct) > 0) && (!entryRequired || entryTestScore.trim() !== ''));
 
   const pickLevel = (id: string) => {
     setLevel(id);
@@ -74,7 +82,8 @@ export function EducationLevelForm({ initialLevel, initialStream, initialInstitu
 
   const save = async () => {
     if (!canSave) return;
-    const marksProblem = percentProblem(matricPct, isUr ? 'میٹرک فیصد' : 'Matric %') || percentProblem(fscPct, isUr ? 'ایف ایس سی فیصد' : 'FSc %');
+    const marksProblem = percentProblem(matricPct, isUr ? 'میٹرک فیصد' : 'Matric %') || percentProblem(fscPct, isUr ? 'ایف ایس سی فیصد' : 'FSc %')
+      || percentProblem(entryTestScore, isUr ? 'اینٹری ٹیسٹ' : 'Entry test score');
     if (marksProblem) { setError(marksProblem); Alert.alert(isUr ? 'نمبر چیک کریں' : 'Check your marks', marksProblem); return; }
     setBusy(true);
     setError('');
@@ -85,7 +94,7 @@ export function EducationLevelForm({ initialLevel, initialStream, initialInstitu
         institution: institution.trim() || null,
         startedAt: todayIso(),
         promotionDate: null,
-        marks: { matricPct: Number(matricPct) || 0, fscPct: Number(fscPct) || 0 },
+        marks: { matricPct: Number(matricPct) || 0, fscPct: Number(fscPct) || 0, entryTestScore: Number(entryTestScore) || 0 },
       });
       await updateProfile({
         preferredStream: normalizeStream(stream) || stream || undefined,
@@ -164,7 +173,13 @@ export function EducationLevelForm({ initialLevel, initialStream, initialInstitu
             placeholderTextColor={c.muted}
             style={[styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.surface }]}
           />
-          {needsFsc ? <Text style={[styles.fieldLabel, { color: c.muted }]}>{isUr ? 'ایف ایس سی / انٹر %' : 'FSc / Inter %'}</Text> : null}
+          {needsFsc ? (
+            <Text style={[styles.fieldLabel, { color: c.muted }]}>
+              {level === 'class11'
+                ? (isUr ? 'ایف ایس سی پارٹ 1 % (اختیاری — صرف اگر آپ پہلا سال دہرا رہے ہیں)' : 'FSc Part 1 % (optional — only if repeating 1st year)')
+                : (isUr ? 'ایف ایس سی / انٹر %' : 'FSc / Inter %')}
+            </Text>
+          ) : null}
           {needsFsc ? (
             <TextInput
               value={fscPct}
@@ -174,6 +189,24 @@ export function EducationLevelForm({ initialLevel, initialStream, initialInstitu
               placeholderTextColor={c.muted}
               style={[styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.surface }]}
             />
+          ) : null}
+          {needsEntry ? (
+            <Text style={[styles.fieldLabel, { color: c.muted }]}>
+              {entryRequired ? (isUr ? 'اینٹری ٹیسٹ %' : 'Entry test %') : (isUr ? 'اینٹری ٹیسٹ % (اختیاری)' : 'Entry test % (optional)')}
+            </Text>
+          ) : null}
+          {needsEntry ? (
+            <TextInput
+              value={entryTestScore}
+              onChangeText={setEntryTestScore}
+              keyboardType="numeric"
+              placeholder={isUr ? 'ای کیٹ، ایم ڈی کیٹ، نیٹ یا یونیورسٹی ٹیسٹ' : 'ECAT, MDCAT, NAT or university test'}
+              placeholderTextColor={c.muted}
+              style={[styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.surface }]}
+            />
+          ) : null}
+          {entryRequired && entryTestScore.trim() === '' ? (
+            <Text style={[styles.hint, { color: c.muted }]}>{isUr ? 'یونیورسٹی کے لیے اینٹری ٹیسٹ کے نمبر ضروری ہیں۔' : 'Entry test score is required at university level.'}</Text>
           ) : null}
         </View>
       ) : null}

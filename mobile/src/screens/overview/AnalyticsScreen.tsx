@@ -5,6 +5,8 @@
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity, Share } from 'react-native';
+import * as Sharing from 'expo-sharing';
+import { File, Paths } from 'expo-file-system';
 import { Award, Target, User, Zap } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
@@ -23,12 +25,18 @@ const shortSkill = (s: string) => (s.length > 22 ? `${s.slice(0, 22)}…` : s);
 
 function profileCompletion(profile: any) {
   const checks = [
-    !!profile?.name, !!profile?.city, !!profile?.preferredStream, !!profile?.topRiasecCluster,
-    !!profile?.marks?.matricPct, !!profile?.marks?.fscPct,
-    Array.isArray(profile?.skills) && profile.skills.length > 0, !!profile?.targetCareer, !!profile?.goals,
+    { label: 'Full Name', done: !!profile?.name },
+    { label: 'City', done: !!profile?.city },
+    { label: 'Academic Stream', done: !!profile?.preferredStream },
+    { label: 'RIASEC Cluster', done: !!profile?.topRiasecCluster },
+    { label: 'Matric Marks', done: !!profile?.marks?.matricPct },
+    { label: 'FSc / Inter Marks', done: !!profile?.marks?.fscPct },
+    { label: 'Skills List', done: Array.isArray(profile?.skills) && profile.skills.length > 0 },
+    { label: 'Target Career', done: !!profile?.targetCareer },
+    { label: 'Goals & Vision', done: !!profile?.goals },
   ];
-  const done = checks.filter(Boolean).length;
-  return { done, total: checks.length, pct: Math.round((done / checks.length) * 100) };
+  const done = checks.filter((ch) => ch.done).length;
+  return { done, total: checks.length, pct: Math.round((done / checks.length) * 100), checks };
 }
 
 export function AnalyticsScreen({ onNavigate }: { onNavigate?: (route: string) => void }) {
@@ -93,7 +101,9 @@ export function AnalyticsScreen({ onNavigate }: { onNavigate?: (route: string) =
   const totalRequired = top ? top.have.length + top.missing.length : 0;
   const skillsHave = top?.have.length ?? 0;
   const skillsPct = totalRequired ? Math.round((skillsHave / totalRequired) * 100) : 0;
-  const skillRows = top ? [
+  // skill numbers only mean something once the student has added skills
+  const hasSkills = Array.isArray(profile?.skills) && profile.skills.length > 0;
+  const skillRows = top && hasSkills ? [
     ...top.have.map((s) => ({ skill: shortSkill(s), have: true })),
     ...top.missing.map((s) => ({ skill: shortSkill(s), have: false })),
   ].slice(0, 10) : [];
@@ -171,13 +181,45 @@ export function AnalyticsScreen({ onNavigate }: { onNavigate?: (route: string) =
     </View>
   );
 
-  const exportReport = () => Share.share({
-    message: [
-      'NexStep — Progress Analytics',
-      ...kpis.map((k) => `${k.label}: ${k.pct}% (${k.sub})`),
-      top ? `Top career match: ${top.title} ${top.score}%` : '',
-    ].filter(Boolean).join('\n'),
-  });
+  /** Same as the website: every analytics section as one CSV file, shared or saved from the share sheet. */
+  const exportReport = async () => {
+    const cell = (v: any) => { const t = v == null ? '' : String(v); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const day = (d: any) => { if (!d) return ''; const t = new Date(d); return Number.isNaN(t.getTime()) ? String(d) : t.toLocaleDateString('en-PK', { day: 'numeric', month: 'short', year: 'numeric' }); };
+    const rows: any[][] = [];
+    const section = (title: string, header: string[], list: any[][]) => {
+      rows.push([title], header, ...(list.length ? list : [['No data yet']]), []);
+    };
+    const best = interviews.length ? Math.max(...scores) : 0;
+    rows.push(['NexStep — Progress Analytics export'], ['Student', profile?.name || ''], ['Exported on', new Date().toLocaleString('en-PK')], []);
+    section('Summary', ['Measure', 'Value', 'Detail'], [
+      ...kpis.map((k) => [k.label, `${k.pct}%`, k.sub]),
+      ['Interview best', `${best}%`, `trend ${trend}`],
+      ['Best career match', `${top?.score ?? 0}%`, top?.title || ''],
+      ['Applications', applications?.length ?? 0, ''],
+    ]);
+    section('Profile completion', ['Field', 'Complete'], completion.checks.map((ch) => [ch.label, ch.done ? 'Yes' : 'No']));
+    section('Academic marks', ['Subject', 'Score'], marks.map((m) => [m.subject, m.score]));
+    section('Career matches', ['Career', 'Match %', 'Demand', 'Skills you have', 'Skills missing'],
+      matches.map((m) => [m.title, m.score, m.demandLevel || '', m.have.join('; '), m.missing.join('; ')]));
+    section('Skill readiness (top career)', ['Skill', 'Status'], top ? [...top.have.map((sk) => [sk, 'Have']), ...top.missing.map((sk) => [sk, 'Missing'])] : []);
+    section('Roadmap milestones', ['Milestone', 'Tasks done', 'Total tasks', 'Progress %'], milestones.map((m) => [m.fullTitle || m.name, m.completed, m.total, m.pct]));
+    section('Interview sessions', ['Date', 'Category', 'Score %', 'Grade', 'Scored by'],
+      interviews.map((iv: any) => [day(iv.date || iv.createdAt), iv.category || 'General', iv.overallScore ?? '', iv.grade || '', iv.source === 'mentor' ? 'Mentor' : 'Practice']));
+    section('Applications', ['Date', 'Type', 'Title', 'Status'],
+      (applications || []).map((a: any) => [day(a.createdAt || a.date), a.type || '', a.title || a.company || '', a.status || '']));
+    const csv = rows.map((r) => r.map(cell).join(',')).join('\r\n');
+    try {
+      const file = new File(Paths.cache, `nexstep-analytics-${new Date().toISOString().slice(0, 10)}.csv`);
+      if (file.exists) file.delete();
+      file.create();
+      file.write('\ufeff' + csv);
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', dialogTitle: 'Save or share your analytics', UTI: 'public.comma-separated-values-text' });
+        return;
+      }
+    } catch { /* fall back to plain-text share below */ }
+    await Share.share({ message: csv });
+  };
 
   return (
     <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={styles.content}
@@ -185,13 +227,13 @@ export function AnalyticsScreen({ onNavigate }: { onNavigate?: (route: string) =
       <View style={styles.hero}>
         <Text style={styles.heroTitle}>Progress Analytics</Text>
         <Text style={styles.heroSub}>Track your roadmap milestones, interview performance, skill mastery, and career match scores — all in real time.</Text>
-        <TouchableOpacity style={[styles.btn, { alignSelf: 'flex-start', marginTop: Spacing.md }]} onPress={exportReport} accessibilityLabel="Export analytics report">
-          <Text style={styles.btnText}>Export</Text>
+        <TouchableOpacity style={[styles.btn, { alignSelf: 'flex-start', marginTop: Spacing.md }]} onPress={() => { void exportReport(); }} accessibilityLabel="Export all analytics data as CSV">
+          <Text style={styles.btnText}>Export data</Text>
         </TouchableOpacity>
       </View>
 
       <View style={styles.kpiGrid}>
-        {kpis.map(({ label, pct, sub, note, color, Icon }) => (
+        {kpis.filter((k) => hasSkills || k.label !== 'Skill Match %').map(({ label, pct, sub, note, color, Icon }) => (
           <View key={label} style={[styles.kpi, { backgroundColor: c.surface, borderColor: c.border }]}>
             <View style={styles.rowBetween}>
               <Icon size={18} color={color} />

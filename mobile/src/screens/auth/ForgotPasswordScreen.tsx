@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, Touchable
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSignIn } from '@clerk/expo';
 import { checkGmail } from '../../api/auth';
-import { clerkAuthError, isStrategyInvalid, passwordProblem } from '../../auth/accountRules';
+import { clerkAuthError, emailProblem, isStrategyInvalid, passwordProblem } from '../../auth/accountRules';
 import { PasswordRules } from '../../auth/PasswordRules';
 import { Button } from '../../components/Button';
 import { Input } from '../../components/Input';
@@ -14,6 +14,8 @@ export function ForgotPasswordScreen({ onNavigateLogin }: { onNavigateLogin: () 
   const { signIn } = useSignIn();
   const { colors: c } = useTheme();
   const [email, setEmail] = useState('');
+  const [emailTouched, setEmailTouched] = useState(false);
+  const emailError = emailTouched && email.trim() ? emailProblem(email) ?? undefined : undefined;
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [code, setCode] = useState('');
@@ -91,6 +93,8 @@ export function ForgotPasswordScreen({ onNavigateLogin }: { onNavigateLogin: () 
                   label="Registered email"
                   value={email}
                   onChangeText={setEmail}
+                  onBlur={() => setEmailTouched(true)}
+                  error={emailError}
                   placeholder="you@gmail.com"
                   autoCapitalize="none"
                   keyboardType="email-address"

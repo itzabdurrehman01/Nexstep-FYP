@@ -170,7 +170,7 @@ export function PricingScreen() {
         {[
           'Choose a Premium plan and a payment method (JazzCash, Easypaisa or bank transfer).',
           'Send the exact amount to the account shown, from your own app or a shop.',
-          'Enter the transaction ID from your SMS or receipt. A screenshot helps.',
+          'Enter the transaction ID from your SMS or receipt and attach the payment slip. Premium unlocks once an admin approves it.',
           'An admin verifies it, usually within 24 hours, and Premium switches on. If something does not match, you get the reason and can submit again.',
         ].map((s, i) => <Text key={i} style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>{i + 1}. {s}</Text>)}
       </View>
@@ -253,13 +253,20 @@ function Checkout({ plan, methods, instructions, email, onClose, onDone }: { pla
     setError('');
     if (!form.transactionId.trim() || !form.senderName.trim() || !form.senderAccount.trim()) { setError('Fill in the transaction ID, the account name and the account number.'); return; }
     if (paidAt.getTime() > Date.now() + 60_000) { setError('The payment time cannot be in the future.'); return; }
-    if (file?.size && file.size > 3 * 1024 * 1024) { setError('The screenshot must be 3 MB or smaller.'); return; }
+    if (!file) { setError('Attach the payment slip (a screenshot or photo of the receipt) so the admin can check it.'); return; }
+    if (file.size && file.size > 3 * 1024 * 1024) { setError('The payment slip must be 3 MB or smaller.'); return; }
     setBusy(true);
     try {
       const res: any = await submitManualPayment({ ...form, planSlug: plan.slug, method, paidAt: paidAt.toISOString() });
-      if (file && res?.id) {
+      let uploaded = false;
+      if (res?.id) {
         const blob = await (await fetch(file.uri)).blob();
-        await fetch(`${API_BASE_URL}/api/payments/manual/${res.id}/receipt`, { method: 'PUT', headers: { 'Content-Type': file.mimeType, ...(await authHeader()) }, body: blob }).catch(() => {});
+        const up = await fetch(`${API_BASE_URL}/api/payments/manual/${res.id}/receipt`, { method: 'PUT', headers: { 'Content-Type': file.mimeType, ...(await authHeader()) }, body: blob }).catch(() => null);
+        uploaded = Boolean(up?.ok);
+      }
+      if (!uploaded) {
+        setError('Your details were sent, but the payment slip did not upload. Withdraw this submission on the Pricing page and send it again with a smaller image (PNG or JPG, up to 3 MB).');
+        return;
       }
       onDone();
     } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }
@@ -321,7 +328,7 @@ function Checkout({ plan, methods, instructions, email, onClose, onDone }: { pla
               <Text style={{ color: c.text, fontSize: FontSize.sm }}>{fmtDateTime(paidAt)}</Text>
             </TouchableOpacity>
             {iosPicker && <DateTimePicker value={paidAt} mode="datetime" maximumDate={new Date()} onChange={(_, d) => { if (d) setPaidAt(d); }} />}
-            <Label text="Receipt screenshot (optional, speeds up approval)" />
+            <Label text="Payment slip (screenshot or photo of the receipt) — required" />
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <TouchableOpacity onPress={pickFile} style={[styles.btnGhost, { borderColor: c.border }]}><Upload size={15} color={c.text} /><Text style={{ color: c.text, fontSize: FontSize.sm }}>{file ? 'Change file' : 'Choose image'}</Text></TouchableOpacity>
               {file && <Text style={{ color: c.muted, fontSize: FontSize.xs, flex: 1 }} numberOfLines={1}>{file.name}</Text>}

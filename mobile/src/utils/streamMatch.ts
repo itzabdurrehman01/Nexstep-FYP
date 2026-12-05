@@ -5,12 +5,49 @@ const STREAM_KEYWORDS: Record<string, string[]> = {
   'Science (Computer Science)': ['computer', 'software', 'it', 'ics', 'cs', 'programming'],
   'Humanities / Arts': ['arts', 'humanities', 'fa', 'law', 'media', 'social'],
   Technical: ['technical', 'dae', 'polytechnic', 'vocational', 'engineering'],
-  'FSc Pre-Medical': ['medical', 'mbbs', 'bds', 'pharmacy', 'nursing', 'biology', 'health', 'pre-medical'],
+  'O-Levels': ['o-level', 'cambridge', 'gcse'],
+  'FSc Pre-Medical': ['medical', 'mbbs', 'bds', 'pharmacy', 'nursing', 'biology', 'health', 'pre-medical', 'doctor'],
   'FSc Pre-Engineering': ['engineering', 'civil', 'mechanical', 'electrical', 'pre-engineering', 'physics'],
   ICS: ['computer', 'software', 'it', 'ics', 'cs', 'data', 'ai'],
+  'ICS (Comp Sci)': ['computer', 'software', 'it', 'ics', 'cs', 'data', 'ai'],
   ICom: ['commerce', 'bba', 'accounting', 'business', 'icom', 'finance'],
+  'ICOM (Commerce)': ['commerce', 'bba', 'accounting', 'business', 'icom', 'finance'],
   'FA / Humanities': ['arts', 'humanities', 'law', 'media', 'fa', 'social'],
-  'A-Levels': ['a-level', 'cambridge'],
+  'Arts/FA': ['arts', 'humanities', 'law', 'media', 'fa'],
+  'A-Levels': ['a-level', 'cambridge', 'as-level'],
+  'DAE (Diploma)': ['dae', 'diploma', 'polytechnic', 'technical'],
+  'Computer Science': ['computer', 'software', 'it', 'cs', 'ai'],
+  Engineering: ['engineering', 'civil', 'mechanical', 'electrical'],
+  'Medical / Health': ['medical', 'mbbs', 'health', 'pharmacy', 'nursing'],
+  Business: ['business', 'bba', 'commerce', 'management', 'finance'],
+  'Arts / Social Sciences': ['arts', 'social', 'media', 'law'],
+  'Software Engineering': ['software', 'computer', 'programming', 'developer', 'it'],
+  'Information Technology': ['it', 'information technology', 'computer', 'network', 'software'],
+  'Data Science / AI': ['data', 'ai', 'machine learning', 'statistics', 'computer'],
+  'Cyber Security': ['cyber', 'security', 'network', 'computer', 'it'],
+  'Electrical Engineering': ['electrical', 'electronics', 'power', 'engineering'],
+  'Mechanical Engineering': ['mechanical', 'automotive', 'manufacturing', 'engineering'],
+  'Civil Engineering': ['civil', 'construction', 'structural', 'engineering'],
+  'Chemical Engineering': ['chemical', 'process', 'engineering'],
+  'Computer Engineering': ['computer', 'hardware', 'embedded', 'engineering'],
+  'Dentistry (BDS)': ['dental', 'bds', 'dentist', 'medical', 'health'],
+  'Pharmacy (Pharm-D)': ['pharmacy', 'pharm', 'medicine', 'health'],
+  Nursing: ['nursing', 'nurse', 'health', 'medical'],
+  'Physiotherapy (DPT)': ['physiotherapy', 'dpt', 'rehabilitation', 'health'],
+  'Medical Lab Technology': ['laboratory', 'lab', 'mlt', 'pathology', 'health'],
+  Biotechnology: ['biotech', 'biology', 'genetics', 'research'],
+  'Accounting & Finance': ['accounting', 'finance', 'audit', 'ca', 'acca', 'business'],
+  Economics: ['economics', 'economist', 'finance', 'policy'],
+  'Law (LLB)': ['law', 'llb', 'legal', 'lawyer'],
+  Architecture: ['architecture', 'architect', 'design', 'urban'],
+  Psychology: ['psychology', 'counselling', 'mental health', 'social'],
+  'Mass Communication / Media': ['media', 'journalism', 'communication', 'marketing'],
+  'English / Languages': ['english', 'language', 'literature', 'teaching', 'writing'],
+  'Education (B.Ed)': ['education', 'teaching', 'teacher', 'b.ed'],
+  'Mathematics / Statistics': ['mathematics', 'statistics', 'data', 'actuarial'],
+  'Physics / Chemistry': ['physics', 'chemistry', 'research', 'science'],
+  Agriculture: ['agriculture', 'agri', 'food', 'farming'],
+  'Fine Arts / Design': ['design', 'arts', 'graphic', 'creative'],
 };
 
 export function streamKeywords(stream?: string | null) {
@@ -34,9 +71,10 @@ export function profileStream(profile: any) {
 
 const MEDICAL_PROGRAMME = /mbbs|bds|pharm|dpt|doctor of physical|nursing|medical|dental|physiotherapy/i;
 const ENGINEERING_PROGRAMME = /engineering/i;
-const MEDICAL_STREAMS = ['FSc Pre-Medical', 'A-Levels', 'Science (Biology)', 'Medical / Health'];
+const MEDICAL_STREAMS = ['FSc Pre-Medical', 'A-Levels', 'Science (Biology)', 'Medical / Health', 'Dentistry (BDS)', 'Pharmacy (Pharm-D)', 'Nursing', 'Physiotherapy (DPT)', 'Medical Lab Technology'];
 const ENGINEERING_STREAMS = ['FSc Pre-Engineering', 'ICS', 'A-Levels', 'Science (Computer Science)', 'Engineering', 'Computer Science',
-  'Civil', 'Electrical', 'Mechanical', 'Computer / IT', 'Electronics'];
+  'Civil', 'Electrical', 'Mechanical', 'Computer / IT', 'Electronics', 'Software Engineering', 'Electrical Engineering', 'Mechanical Engineering',
+  'Civil Engineering', 'Chemical Engineering', 'Computer Engineering'];
 
 /** Can a student from this group apply to this programme? (Unknown group → yes.) Same rule as the website. */
 export function programmeEligible(programme: string, stream?: string | null) {

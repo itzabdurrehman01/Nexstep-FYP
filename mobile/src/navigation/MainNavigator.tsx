@@ -29,7 +29,7 @@ import {
   JobsScreen, MentorshipScreen, MentorPortalScreen, MeritCalculatorScreen, MockInterviewScreen,
   OnboardingScreen, PathwayScreen, PricingScreen, ProfileScreen, ResumeScreen, RoadmapScreen,
   ScholarshipsScreen, SettingsScreen, SkillGapScreen, TevtaItScreen, TransnationalScreen,
-  UniversitiesScreen, VoiceAssistantScreen,
+  UniversitiesScreen, VoiceAssistantScreen, AboutScreen, PrivacyScreen, TermsScreen, ContactScreen,
 } from '../screens';
 
 const CrownIcon: any = Crown;
@@ -202,6 +202,10 @@ export function MainNavigator() {
         {visibleTab === 'progressTracker' && <ProgressScreen onNavigate={handleNavigate} />}
         {visibleTab === 'settings' && <SettingsScreen onNavigate={handleNavigate} />}
         {visibleTab === 'helpCenter' && <HelpCenterScreen onNavigate={handleNavigate} />}
+        {visibleTab === 'about' && <AboutScreen onNavigate={handleNavigate} />}
+        {visibleTab === 'privacy' && <PrivacyScreen onNavigate={handleNavigate} />}
+        {visibleTab === 'terms' && <TermsScreen onNavigate={handleNavigate} />}
+        {visibleTab === 'contact' && <ContactScreen onNavigate={handleNavigate} />}
         {visibleTab === 'mentorPortal' && role === 'MENTOR' && <MentorPortalScreen />}
         {visibleTab === 'pricing' && <PricingScreen />}
         {visibleTab === 'pathway' && <PathwayScreen onNavigate={handleNavigate} />}

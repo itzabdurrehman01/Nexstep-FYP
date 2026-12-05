@@ -116,7 +116,8 @@ export function UniversitiesScreen() {
       .slice(0, 3);
   }, [allUnis, profile, profileCity]);
 
-  const cityGroups = useMemo(() => sortCitiesNear(groupUniversitiesByCity(unis), profileCity), [unis, profileCity]);
+  // the map always shows every university, whatever the list filters are
+  const cityGroups = useMemo(() => sortCitiesNear(groupUniversitiesByCity(allUnis), profileCity), [allUnis, profileCity]);
   const activeGroup = cityGroups.find((g) => g.city === mapCity) || cityGroups[0] || null;
   const mapHtml = useMemo(() => buildCityMapHtml(cityGroups.map((g) => ({ city: g.city, lat: g.lat, lng: g.lng, count: g.universities.length })), profileCity), [cityGroups, profileCity]);
 

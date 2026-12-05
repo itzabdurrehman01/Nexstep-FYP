@@ -36,6 +36,7 @@ export { RoleSelectScreen } from './account/RoleSelectScreen';
 export { ProfileScreen } from './account/ProfileScreen';
 export { SettingsScreen } from './account/SettingsScreen';
 export { HelpCenterScreen } from './account/HelpCenterScreen';
+export { AboutScreen, PrivacyScreen, TermsScreen, ContactScreen } from './account/InfoScreens';
 export { PricingScreen } from './account/PricingScreen';
 
 export { MentorPortalScreen } from './mentor/MentorPortalScreen';

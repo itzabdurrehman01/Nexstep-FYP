@@ -41,6 +41,17 @@ export function HelpCenterScreen({ onNavigate }: Props) {
         </View>
       </View>
       {tab === 'faq' ? <FaqAccordion onNavigate={onNavigate} /> : <BugForm />}
+
+      {onNavigate && (
+        <View style={{ borderWidth: 1, borderColor: c.border, backgroundColor: c.surface, borderRadius: Radius['2xl'], padding: Spacing.lg, gap: 8 }}>
+          <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>Didn't find your answer?</Text>
+          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Send our team a message and we will reply to your email.</Text>
+          <TouchableOpacity onPress={() => onNavigate('contact')} accessibilityRole="button"
+            style={{ alignSelf: 'flex-start', backgroundColor: GREEN, paddingHorizontal: 16, paddingVertical: 10, borderRadius: Radius.xl }}>
+            <Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>Contact us</Text>
+          </TouchableOpacity>
+        </View>
+      )}
     </ScrollView>
   );
 }

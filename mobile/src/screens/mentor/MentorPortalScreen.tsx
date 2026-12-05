@@ -15,7 +15,6 @@ import { useTheme } from '../../context/ThemeContext';
 import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { apiClient } from '../../api/client';
 import { actOnMentorSession, fetchMentorWorkspace } from '../../api/features';
-import { ServerAudio } from '../skills/MockInterviewScreen';
 
 const GREEN = '#059669';
 const errMsg = (e: any) => e?.response?.data?.error || e?.message || 'Something went wrong.';
@@ -232,9 +231,7 @@ function ReviewForm({ id, onBack, onSaved }: { id: string; onBack: () => void; o
           {data.answers.map((a: any) => (
             <View key={a.position} style={card}>
               <Text style={{ color: c.text, fontWeight: FontWeight.semibold }}>{a.position}. {a.question}</Text>
-              {a.hasAudio ? <ServerAudio src={`/api/mock-interviews/${data.id}/answers/${a.position}/audio`} c={c} />
-                : <Text style={{ color: c.muted, fontSize: FontSize.xs }}>No recording — the student typed this answer.</Text>}
-              {!!a.durationSeconds && <Text style={{ color: c.muted, fontSize: 11 }}>Length {fmtSecs(a.durationSeconds)}</Text>}
+              {!!a.durationSeconds && <Text style={{ color: c.muted, fontSize: 11 }}>Spoken for {fmtSecs(a.durationSeconds)} · only the words are kept</Text>}
               <View style={[styles.form, { backgroundColor: c.surface2 }]}>
                 <Text style={{ color: c.muted, fontSize: 11, fontWeight: FontWeight.bold }}>Transcript</Text>
                 <Text style={{ color: c.text, fontSize: FontSize.xs }}>{a.transcript || 'No transcript.'}</Text>

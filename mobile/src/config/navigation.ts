@@ -6,7 +6,7 @@ import type { LucideIcon } from 'lucide-react-native';
 import {
   AudioLines, BarChart3, BookOpen, Bot, Briefcase, Building2, Calculator, Calendar,
   ClipboardList, Compass, Crown, FileText, GraduationCap, Globe, Home, Layers,
-  LifeBuoy, ListChecks, Mic, Route, School, Settings, Sparkles, Target, TrendingUp, UserCog,
+  Info, LifeBuoy, ListChecks, Lock, Mail, Mic, Route, School, Settings, Sparkles, Target, TrendingUp, UserCog,
   UserRound, Users, Wrench,
 } from 'lucide-react-native';
 import { isPageAllowed, LEVEL_PRIMARY_TAB, type EducationLevel } from './access';
@@ -52,6 +52,10 @@ export const NAV_ITEMS: Record<string, NavItem> = {
   onboarding: { id: 'onboarding', label: 'Profile', labelUr: 'پروفائل', short: 'Profile', shortUr: 'پروفائل', desc: 'Your academic profile', icon: UserRound },
   settings: { id: 'settings', label: 'Settings', labelUr: 'ترتیبات', short: 'Settings', shortUr: 'ترتیبات', desc: 'Account, theme and language', icon: Settings },
   helpCenter: { id: 'helpCenter', label: 'Help Center', labelUr: 'مدد', short: 'Help', shortUr: 'مدد', desc: 'FAQs and support', icon: LifeBuoy },
+  about: { id: 'about', label: 'About', labelUr: 'ہمارے بارے میں', short: 'About', shortUr: 'تعارف', desc: 'About NexStep and the team', icon: Info },
+  contact: { id: 'contact', label: 'Contact us', labelUr: 'رابطہ کریں', short: 'Contact', shortUr: 'رابطہ', desc: 'Send the team a message', icon: Mail },
+  privacy: { id: 'privacy', label: 'Privacy', labelUr: 'پرائیویسی', short: 'Privacy', shortUr: 'پرائیویسی', desc: 'How we handle your information', icon: Lock },
+  terms: { id: 'terms', label: 'Terms of use', labelUr: 'شرائط', short: 'Terms', shortUr: 'شرائط', desc: 'Rules for using NexStep', icon: FileText },
   pricing: { id: 'pricing', label: 'Upgrade', labelUr: 'اپ گریڈ', short: 'Upgrade', shortUr: 'اپ گریڈ', desc: 'Plans and pricing', icon: Crown },
   admin: { id: 'admin', label: 'Admin', labelUr: 'ایڈمن', short: 'Admin', shortUr: 'ایڈمن', desc: 'Platform administration', icon: Settings },
 };
@@ -81,7 +85,8 @@ function groupsFor(role: string): Group[] {
 }
 
 function accountIds(role: string) {
-  return roleKey(role) === 'MENTOR' ? ['settings', 'helpCenter'] : ['onboarding', 'settings', 'helpCenter'];
+  const info = ['contact', 'about', 'privacy', 'terms'];
+  return roleKey(role) === 'MENTOR' ? ['settings', 'helpCenter', ...info] : ['onboarding', 'settings', 'helpCenter', ...info];
 }
 
 function visibleItem(id: string, role: string, level?: string | null) {

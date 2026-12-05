@@ -13,7 +13,7 @@ export const LEVELS: { id: EducationLevel; label: string; labelUr: string; sub: 
   { id: 'class11', label: 'Class 11', labelUr: 'گیارہویں جماعت', sub: 'Inter Part I (1st year) / AS-Level', streams: ['FSc Pre-Medical', 'FSc Pre-Engineering', 'ICS', 'ICom', 'FA / Humanities', 'A-Levels'] },
   { id: 'class12', label: 'Class 12', labelUr: 'بارہویں جماعت', sub: 'Inter Part II (2nd year) / A-Level', streams: ['FSc Pre-Medical', 'FSc Pre-Engineering', 'ICS', 'ICom', 'FA / Humanities', 'A-Levels'] },
   { id: 'dae', label: 'DAE / Polytechnic', labelUr: 'ڈی اے ای / پولی ٹیکنک', sub: '3-year diploma of associate engineer', streams: ['Civil', 'Electrical', 'Mechanical', 'Computer / IT', 'Electronics'] },
-  { id: 'university', label: 'University', labelUr: 'یونیورسٹی', sub: 'BS / undergraduate degree', streams: ['Computer Science', 'Engineering', 'Medical / Health', 'Business', 'Arts / Social Sciences'] },
+  { id: 'university', label: 'University', labelUr: 'یونیورسٹی', sub: 'BS / undergraduate degree', streams: ['Computer Science', 'Software Engineering', 'Information Technology', 'Data Science / AI', 'Cyber Security', 'Electrical Engineering', 'Mechanical Engineering', 'Civil Engineering', 'Chemical Engineering', 'Computer Engineering', 'Engineering', 'Medical / Health', 'Dentistry (BDS)', 'Pharmacy (Pharm-D)', 'Nursing', 'Physiotherapy (DPT)', 'Medical Lab Technology', 'Biotechnology', 'Business', 'Accounting & Finance', 'Economics', 'Law (LLB)', 'Architecture', 'Psychology', 'Mass Communication / Media', 'English / Languages', 'Education (B.Ed)', 'Mathematics / Statistics', 'Physics / Chemistry', 'Agriculture', 'Fine Arts / Design', 'Arts / Social Sciences'] },
 ];
 
 export const LEVEL_BY_ID = Object.fromEntries(LEVELS.map((level) => [level.id, level]));
@@ -21,7 +21,7 @@ export const LEVEL_BY_ID = Object.fromEntries(LEVELS.map((level) => [level.id, l
 const EXTRA_STREAMS: Record<string, string[]> = {
   class8: ['Science (Biology)', 'Science (Computer Science)', 'Humanities / Arts', 'Technical'],
   dae: ['Civil', 'Electrical', 'Mechanical', 'Computer / IT', 'Electronics'],
-  university: ['Computer Science', 'Engineering', 'Medical / Health', 'Business', 'Arts / Social Sciences'],
+  university: ['Computer Science', 'Software Engineering', 'Information Technology', 'Data Science / AI', 'Cyber Security', 'Electrical Engineering', 'Mechanical Engineering', 'Civil Engineering', 'Chemical Engineering', 'Computer Engineering', 'Engineering', 'Medical / Health', 'Dentistry (BDS)', 'Pharmacy (Pharm-D)', 'Nursing', 'Physiotherapy (DPT)', 'Medical Lab Technology', 'Biotechnology', 'Business', 'Accounting & Finance', 'Economics', 'Law (LLB)', 'Architecture', 'Psychology', 'Mass Communication / Media', 'English / Languages', 'Education (B.Ed)', 'Mathematics / Statistics', 'Physics / Chemistry', 'Agriculture', 'Fine Arts / Design', 'Arts / Social Sciences'],
 };
 
 const STREAM_ALIASES: Record<string, string> = {
@@ -100,7 +100,7 @@ export const LEVEL_PRIMARY_TAB: Record<EducationLevel, string> = {
   university: 'jobs',
 };
 
-const ALWAYS = new Set(['onboarding', 'settings', 'helpCenter', 'pricing', 'profile', 'services', 'home', 'roleSelect']);
+const ALWAYS = new Set(['onboarding', 'settings', 'helpCenter', 'about', 'privacy', 'terms', 'contact', 'pricing', 'profile', 'services', 'home', 'roleSelect']);
 
 export function pagesForLevel(level?: string | null) {
   if (!level || !(level in BY_LEVEL)) return null;
@@ -115,6 +115,7 @@ export function isPageAllowedForLevel(pageId: string, level?: string | null) {
 
 export const MENTOR_PAGES = new Set([
   'workspace', 'mentorPortal', 'calendarNotif', 'community', 'chatbot', 'settings', 'helpCenter', 'services',
+  'about', 'privacy', 'terms', 'contact',
 ]);
 
 export function getAppRole(role?: string | null) {

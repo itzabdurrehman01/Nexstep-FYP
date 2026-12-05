@@ -3,7 +3,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, Touchable
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSignIn } from '@clerk/expo';
 import { checkGmail, ensureAccountPassword } from '../../api/auth';
-import { clerkAuthError, parseGmail } from '../../auth/accountRules';
+import { clerkAuthError, emailProblem, parseGmail } from '../../auth/accountRules';
 import { Button } from '../../components/Button';
 import { GoogleGmailButton } from '../../components/GoogleGmailButton';
 import { Input } from '../../components/Input';
@@ -19,6 +19,8 @@ export function LoginScreen({ onNavigateRegister, onNavigateForgot }: Props) {
   const { signIn } = useSignIn();
   const { colors: c } = useTheme();
   const [email, setEmail] = useState('');
+  const [emailTouched, setEmailTouched] = useState(false);
+  const emailError = emailTouched && email.trim() ? emailProblem(email) ?? undefined : undefined;
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -69,6 +71,8 @@ export function LoginScreen({ onNavigateRegister, onNavigateForgot }: Props) {
               label="Email"
               value={email}
               onChangeText={setEmail}
+                  onBlur={() => setEmailTouched(true)}
+                  error={emailError}
               placeholder="you@gmail.com"
               autoCapitalize="none"
               keyboardType="email-address"

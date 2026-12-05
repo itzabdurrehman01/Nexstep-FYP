@@ -1,31 +1,28 @@
 /**
  * Mock interview — the mobile version of the website's tabs/MockInterviewTab.jsx:
- * set up (type, number of questions, language, mentor) → answer each question out loud (recorded with
- * expo-audio) and type the transcript → review → send to the mentor (/api/mock-interviews), plus
- * "My results" with the mentor's scores and feedback.
+ * set up (type, number of questions, language, mentor) → answer each question out loud with the phone
+ * keyboard's voice typing (the words are written into the answer box) → review → send to the mentor
+ * (/api/mock-interviews), plus "My results" with the mentor's scores and feedback.
+ * Transcript only: no audio is recorded, saved, uploaded or played back.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Switch } from 'react-native';
-import {
-  useAudioRecorder, useAudioRecorderState, useAudioPlayer, useAudioPlayerStatus, RecordingPresets,
-  requestRecordingPermissionsAsync, setAudioModeAsync,
-} from 'expo-audio';
 import * as Speech from 'expo-speech';
 import {
   Mic, Square, RotateCcw, Send, AlertCircle, CheckCircle2, Volume2, VolumeX, ChevronRight, ChevronLeft,
-  History, Play, Pause, UserRound, Trash2, ClipboardList, Info, ArrowLeft,
+  History, Play, UserRound, Trash2, ClipboardList, Info, ArrowLeft,
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { SelectField } from '../../components/SelectField';
-import { apiClient, API_BASE_URL, authHeader } from '../../api/client';
+import { apiClient } from '../../api/client';
 import { fetchProfile } from '../../api/careers';
 import { getQuestionsForCategory, INTERVIEW_CATEGORIES, interviewCategoriesFor } from '../../config/interviewQuestions';
 
 const MAX_SECONDS = 180;
 const GREEN = '#059669';
 
-type Answer = { question: string; transcript: string; uri: string | null; durationSeconds: number };
+type Answer = { question: string; transcript: string; durationSeconds: number };
 
 const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 const fmtSecs = (s: number) => {
@@ -68,54 +65,17 @@ function Btn({ title, onPress, disabled, ghost, danger, icon, c }: { title: stri
   );
 }
 
-/** Play / pause for a recording (local file, or a server file that needs the auth header). */
-function AudioRow({ source, c }: { source: any; c: any }) {
-  const player = useAudioPlayer(source);
-  const status = useAudioPlayerStatus(player);
-  const toggle = () => {
-    if (status.playing) { player.pause(); return; }
-    if (status.didJustFinish || (status.duration && status.currentTime >= status.duration - 0.05)) player.seekTo(0);
-    player.play();
-  };
-  return (
-    <View style={[styles.audioRow, { borderColor: c.border }]}>
-      <TouchableOpacity onPress={toggle} accessibilityLabel={status.playing ? 'Pause recording' : 'Play recording'} style={styles.playBtn}>
-        {status.playing ? <Pause size={16} color="#fff" /> : <Play size={16} color="#fff" />}
-      </TouchableOpacity>
-      <View style={[styles.track, { backgroundColor: c.surface2 }]}>
-        <View style={{ height: '100%', backgroundColor: GREEN, width: `${status.duration ? Math.min(100, (status.currentTime / status.duration) * 100) : 0}%` }} />
-      </View>
-      <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{fmtSecs(status.currentTime)} / {fmtSecs(status.duration || 0)}</Text>
-    </View>
-  );
-}
-
-export function ServerAudio({ src, c }: { src: string; c: any }) {
-  const [headers, setHeaders] = useState<Record<string, string> | null>(null);
-  const [loading, setLoading] = useState(false);
-  if (headers) return <AudioRow source={{ uri: `${API_BASE_URL}${src}`, headers }} c={c} />;
-  return (
-    <TouchableOpacity onPress={async () => { setLoading(true); setHeaders(await authHeader()); }} disabled={loading} style={[styles.btnSm, { borderColor: c.border }]}>
-      {loading ? <ActivityIndicator size="small" color={c.muted} /> : <Play size={15} color={c.text} />}
-      <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>Play recording</Text>
-    </TouchableOpacity>
-  );
-}
-
 // ── One question ──────────────────────────────────────────────────────────────
 function QuestionStep({ index, total, question, hint, saved, autoRead, onSave, onBack, c }: {
   index: number; total: number; question: string; hint?: string; saved: Answer | null; autoRead: boolean;
   onSave: (a: Answer, dir: number) => void; onBack: () => void; c: any;
 }) {
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
-  const recState = useAudioRecorderState(recorder, 500);
-  const [status, setStatus] = useState<'idle' | 'starting' | 'recording' | 'done'>(saved?.uri ? 'done' : 'idle');
-  const [uri, setUri] = useState<string | null>(saved?.uri || null);
+  const [status, setStatus] = useState<'idle' | 'recording' | 'done'>(saved?.transcript ? 'done' : 'idle');
   const [seconds, setSeconds] = useState(saved?.durationSeconds || 0);
   const [transcript, setTranscript] = useState(saved?.transcript || '');
-  const [notice, setNotice] = useState('');
   const [speaking, setSpeaking] = useState(false);
-  const stoppingRef = useRef(false);
+  const inputRef = useRef<TextInput>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const readAloud = useCallback(() => {
     setSpeaking(true);
@@ -128,48 +88,32 @@ function QuestionStep({ index, total, question, hint, saved, autoRead, onSave, o
     return () => { clearTimeout(t); Speech.stop(); };
   }, [autoRead, readAloud]);
 
-  const stop = useCallback(async () => {
-    if (stoppingRef.current) return;
-    stoppingRef.current = true;
-    const secs = Math.round((recorder.currentTime || 0));
-    try { await recorder.stop(); } catch { /* already stopped */ }
-    setUri(recorder.uri);
-    setSeconds(secs);
+  useEffect(() => () => { if (timerRef.current) clearInterval(timerRef.current); }, []);
+
+  const stop = useCallback(() => {
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = null;
+    inputRef.current?.blur();
     setStatus('done');
-    stoppingRef.current = false;
-  }, [recorder]);
+  }, []);
 
-  const recSecs = Math.floor((recState.durationMillis || 0) / 1000);
-  useEffect(() => { if (status === 'recording' && recSecs >= MAX_SECONDS) stop(); }, [status, recSecs, stop]);
+  useEffect(() => { if (status === 'recording' && seconds >= MAX_SECONDS) stop(); }, [status, seconds, stop]);
 
-  const start = async () => {
-    setNotice('');
+  /** Opens the keyboard on the answer box; the student taps the keyboard's mic to speak. */
+  const start = () => {
     Speech.stop();
-    setStatus('starting');
-    const perm = await requestRecordingPermissionsAsync().catch(() => null);
-    if (!perm?.granted) {
-      setStatus(uri ? 'done' : 'idle');
-      setNotice('Microphone permission was blocked. Allow the microphone for this app in your phone settings and try again.');
-      return;
-    }
-    try {
-      await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-      await recorder.prepareToRecordAsync();
-      recorder.record();
-      setTranscript('');
-      setNotice('Live transcript is not available on this device, but your voice is recorded. Type the main points of your answer below.');
-      setStatus('recording');
-    } catch {
-      setStatus(uri ? 'done' : 'idle');
-      setNotice('Could not start the microphone.');
-    }
+    setSpeaking(false);
+    setSeconds(0);
+    if (timerRef.current) clearInterval(timerRef.current);
+    timerRef.current = setInterval(() => setSeconds((n) => n + 1), 1000);
+    setStatus('recording');
+    setTimeout(() => inputRef.current?.focus(), 50);
   };
 
   const recording = status === 'recording';
-  const canContinue = !recording && status !== 'starting' && (!!uri || transcript.trim().length >= 3);
   const save = (dir: number) => {
     Speech.stop();
-    onSave({ question, transcript: transcript.trim(), uri, durationSeconds: seconds }, dir);
+    onSave({ question, transcript: transcript.trim(), durationSeconds: seconds }, dir);
   };
 
   return (
@@ -190,42 +134,42 @@ function QuestionStep({ index, total, question, hint, saved, autoRead, onSave, o
       </View>
 
       {!!hint && <Text style={{ color: c.muted, fontSize: FontSize.sm }}><Text style={{ fontWeight: FontWeight.semibold }}>Tip: </Text>{hint}</Text>}
-      {!!notice && <Notice tone="warn">{notice}</Notice>}
 
       {/* Recorder */}
       <View style={[styles.recorder, { backgroundColor: c.surface2 }]}>
         {recording ? (
-          <Btn c={c} danger title="Stop recording" onPress={stop} icon={<Square size={15} color="#fff" fill="#fff" />} />
+          <Btn c={c} danger title="Done" onPress={stop} icon={<Square size={15} color="#fff" fill="#fff" />} />
         ) : (
-          <Btn c={c} title={uri ? 'Record again' : 'Start recording'} onPress={start} disabled={status === 'starting'}
-            icon={status === 'starting' ? <ActivityIndicator size="small" color="#fff" /> : uri ? <RotateCcw size={16} color="#fff" /> : <Mic size={16} color="#fff" />} />
+          <Btn c={c} title={status === 'done' ? 'Answer again' : 'Start answering'} onPress={start}
+            icon={status === 'done' ? <RotateCcw size={16} color="#fff" /> : <Mic size={16} color="#fff" />} />
         )}
         {recording ? (
-          <View style={styles.rowStart}>
-            <View style={styles.dot} />
-            <Text style={{ color: '#dc2626', fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>Recording {fmtSecs(recSecs)} / {fmtSecs(MAX_SECONDS)}</Text>
-          </View>
-        ) : uri ? (
           <View style={{ gap: 4 }}>
-            <AudioRow source={uri} c={c} />
-            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Recorded {fmtSecs(seconds)}. Listen back, or record again.</Text>
+            <View style={styles.rowStart}>
+              <View style={styles.dot} />
+              <Text style={{ color: '#dc2626', fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>Answering {fmtSecs(seconds)} / {fmtSecs(MAX_SECONDS)}</Text>
+            </View>
+            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Tap the microphone key on your keyboard and speak — your words are typed into the box below.</Text>
           </View>
+        ) : status === 'done' ? (
+          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>You answered in {fmtSecs(seconds)}. Check the text below, or answer again.</Text>
         ) : (
-          <Text style={{ color: c.muted, fontSize: FontSize.sm }}>Speak your answer as you would in a real interview (up to 3 minutes).</Text>
+          <Text style={{ color: c.muted, fontSize: FontSize.sm }}>Speak your answer as you would in a real interview (up to 3 minutes), using your keyboard's voice typing. Only the words are kept — your voice is not recorded.</Text>
         )}
       </View>
 
       <View style={{ gap: 6 }}>
-        <Text style={{ color: c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Transcript (type your answer)</Text>
-        <TextInput value={transcript} onChangeText={setTranscript} multiline maxLength={8000} textAlignVertical="top"
-          placeholder="Your words appear here while you record. You can also type your answer." placeholderTextColor={c.muted}
+        <Text style={{ color: c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Your answer (speak with the keyboard mic, or type)</Text>
+        <TextInput ref={inputRef} value={transcript} onChangeText={setTranscript} multiline maxLength={8000} textAlignVertical="top"
+          accessibilityLabel="Your answer"
+          placeholder="Your words appear here as you speak. You can also type or correct them." placeholderTextColor={c.muted}
           style={[styles.textarea, { borderColor: c.border, backgroundColor: c.bg, color: c.text }]} />
       </View>
 
       <View style={[styles.rowBetween, { flexWrap: 'wrap' }]}>
-        <Btn c={c} ghost title={index === 0 ? 'Change setup' : 'Previous'} onPress={() => (index === 0 ? onBack() : save(-1))} disabled={recording}
+        <Btn c={c} ghost title={index === 0 ? 'Change setup' : 'Previous'} onPress={() => { stop(); if (index === 0) onBack(); else save(-1); }}
           icon={<ChevronLeft size={16} color={c.text} />} />
-        <Btn c={c} title={index + 1 === total ? 'Review answers' : 'Next question'} onPress={() => save(1)} disabled={!canContinue}
+        <Btn c={c} title={index + 1 === total ? 'Review answers' : 'Next question'} onPress={() => { stop(); save(1); }} disabled={transcript.trim().length < 3}
           icon={<ChevronRight size={16} color="#fff" />} />
       </View>
     </View>
@@ -280,7 +224,6 @@ function InterviewDetail({ id, onBack, onDeleted, c }: { id: string; onBack: () 
                 <Text style={{ flex: 1, color: c.text, fontWeight: FontWeight.semibold, fontSize: FontSize.sm }}>{a.position}. {a.question}</Text>
                 {a.score != null && <Text style={{ color: scoreTone(a.score * 10), fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>{a.score}/10</Text>}
               </View>
-              {a.hasAudio && <ServerAudio src={`/api/mock-interviews/${data.id}/answers/${a.position}/audio`} c={c} />}
               {!!a.transcript && <Text style={[styles.transcript, { backgroundColor: c.surface2, color: c.muted }]}>{a.transcript}</Text>}
               {!!a.feedback && <Text style={{ color: c.text, fontSize: FontSize.sm }}><Text style={{ fontWeight: FontWeight.semibold }}>Mentor: </Text>{a.feedback}</Text>}
             </View>
@@ -303,7 +246,7 @@ function HistoryList({ onOpen, c }: { onOpen: (id: string) => void; c: any }) {
         <View style={[styles.empty, { borderColor: c.border }]}>
           <ClipboardList size={32} color={c.muted} />
           <Text style={{ color: c.text, fontWeight: FontWeight.semibold, fontSize: FontSize.sm, marginTop: 8 }}>No interviews sent yet</Text>
-          <Text style={{ color: c.muted, fontSize: FontSize.xs, marginTop: 4, textAlign: 'center' }}>Record a practice interview and send it to your mentor for a score.</Text>
+          <Text style={{ color: c.muted, fontSize: FontSize.xs, marginTop: 4, textAlign: 'center' }}>Answer a practice interview and send it to your mentor for a score.</Text>
         </View>
       ) : (
         <View style={[styles.box, { padding: 0, borderColor: c.border, backgroundColor: c.surface }]}>
@@ -348,7 +291,7 @@ export function MockInterviewScreen() {
   const [answers, setAnswers] = useState<(Answer | null)[]>([]);
   const [sending, setSending] = useState('');
   const [error, setError] = useState('');
-  const [sentInfo, setSentInfo] = useState<{ failed: number; mentor: string } | null>(null);
+  const [sentInfo, setSentInfo] = useState<{ mentor: string } | null>(null);
 
   useEffect(() => {
     fetchProfile().then((p) => {
@@ -389,26 +332,9 @@ export function MockInterviewScreen() {
     try {
       const created = await miApi('', 'post', { mentorId, category, answers: list.map((a) => ({ question: a.question, transcript: a.transcript, durationSeconds: a.durationSeconds })) });
       const id = created.data.id;
-      let failed = 0;
-      const withAudio = list.map((a, i) => ({ a, pos: i + 1 })).filter((x) => x.a.uri);
-      for (let k = 0; k < withAudio.length; k++) {
-        const { a, pos } = withAudio[k];
-        setSending(`Uploading recording ${k + 1} of ${withAudio.length}…`);
-        let ok = false;
-        for (let attempt = 0; attempt < 2 && !ok; attempt++) {
-          try {
-            const blob = await (await fetch(a.uri!)).blob();
-            const res = await fetch(`${API_BASE_URL}/api/mock-interviews/${id}/answers/${pos}/audio`, {
-              method: 'PUT', headers: { ...(await authHeader()), 'Content-Type': 'audio/mp4' }, body: blob,
-            });
-            ok = res.ok;
-          } catch { ok = false; }
-        }
-        if (!ok) failed += 1;
-      }
       setSending('Notifying your mentor…');
       await miApi(`/${id}/submit`, 'post');
-      setSentInfo({ failed, mentor: mentors?.find((m) => m.id === mentorId)?.name || 'your mentor' });
+      setSentInfo({ mentor: mentors?.find((m) => m.id === mentorId)?.name || 'your mentor' });
       setPhase('sent');
     } catch (e: any) {
       setError(e.message);
@@ -426,7 +352,7 @@ export function MockInterviewScreen() {
       <View style={{ gap: Spacing.md }}>
         <View>
           <Text style={{ color: c.text, fontSize: FontSize['2xl'], fontWeight: FontWeight.semibold }}>Mock interview</Text>
-          <Text style={{ color: c.muted, fontSize: FontSize.sm, marginTop: 4 }}>Answer out loud, then send your recording to your mentor for a score and feedback.</Text>
+          <Text style={{ color: c.muted, fontSize: FontSize.sm, marginTop: 4 }}>Answer out loud — your words are written down as you speak — then send the answers to your mentor for a score and feedback.</Text>
         </View>
         <View accessibilityRole="tablist" style={[styles.tabs, { backgroundColor: c.surface2 }]}>
           {([{ id: 'practice', label: 'Practice', Icon: Mic }, { id: 'history', label: 'My results', Icon: History }] as const).map((t) => {
@@ -455,9 +381,9 @@ export function MockInterviewScreen() {
             <Switch value={autoRead} onValueChange={setAutoRead} trackColor={{ true: GREEN }} accessibilityLabel="Read each question aloud" />
             <Text style={{ color: c.text, fontSize: FontSize.sm }}>Read each question aloud</Text>
           </View>
-          {['Find a quiet place and allow microphone access when asked.',
-            'Each answer can be up to 3 minutes. You can listen back and record again.',
-            'Your mentor listens to the recordings and scores every answer out of 10.'].map((line) => (
+          {['Find a quiet place. Use the microphone key on your keyboard to speak your answer.',
+            'Each answer can be up to 3 minutes. You can correct the words or answer again.',
+            'No audio is recorded or saved. Your mentor reads your answers and scores each one out of 10.'].map((line) => (
             <View key={line} style={{ flexDirection: 'row', gap: 8 }}>
               <CheckCircle2 size={16} color={GREEN} style={{ marginTop: 2 }} />
               <Text style={{ flex: 1, color: c.muted, fontSize: FontSize.sm }}>{line}</Text>
@@ -472,7 +398,7 @@ export function MockInterviewScreen() {
         <View style={{ gap: Spacing.md }}>
           <View style={[styles.box, { borderColor: c.border, backgroundColor: c.surface, gap: Spacing.sm }]}>
             <Text style={{ color: c.text, fontWeight: FontWeight.semibold, fontSize: FontSize.base }}>Review your answers</Text>
-            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{category} · {answers.filter((a) => a?.uri).length} of {answers.length} recorded</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{category} · {answers.filter((a) => a?.transcript).length} of {answers.length} answered</Text>
             <View style={[styles.rowStart, { flexWrap: 'wrap' }]}>
               <Btn c={c} ghost title="Back" onPress={() => { setIdx(answers.length - 1); setPhase('interview'); }} disabled={!!sending} icon={<ChevronLeft size={16} color={c.text} />} />
               <Btn c={c} title={sending || 'Send to mentor'} onPress={send} disabled={!!sending || !mentorId}
@@ -489,7 +415,6 @@ export function MockInterviewScreen() {
                   <Text style={{ color: '#047857', fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Redo</Text>
                 </TouchableOpacity>
               </View>
-              {a.uri ? <AudioRow source={a.uri} c={c} /> : <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Typed answer (no recording)</Text>}
               {!!a.transcript && <Text style={[styles.transcript, { backgroundColor: c.surface2, color: c.muted }]}>{a.transcript}</Text>}
             </View>
           ))}
@@ -502,7 +427,6 @@ export function MockInterviewScreen() {
             <UserRound size={16} color={c.muted} />
             <Text style={{ flex: 1, color: c.muted, fontSize: FontSize.sm, textAlign: 'center' }}>{sentInfo?.mentor} has been notified. You’ll get a notification when your score is ready.</Text>
           </View>
-          {!!sentInfo?.failed && <Notice tone="warn">{sentInfo.failed} recording(s) could not be uploaded; your mentor will see the transcript for those answers.</Notice>}
           <View style={[styles.rowStart, { flexWrap: 'wrap', justifyContent: 'center' }]}>
             <Btn c={c} ghost title="New interview" onPress={restart} icon={<RotateCcw size={16} color={c.text} />} />
             <Btn c={c} title="My results" onPress={() => { restart(); setView('history'); }} icon={<History size={16} color="#fff" />} />
@@ -526,9 +450,6 @@ const styles = StyleSheet.create({
   recorder: { borderRadius: Radius['2xl'], padding: Spacing.md, gap: Spacing.md },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#ef4444' },
   textarea: { minHeight: 120, borderWidth: 1, borderRadius: Radius.xl, paddingHorizontal: Spacing.md, paddingVertical: 10, fontSize: FontSize.sm },
-  audioRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, borderWidth: 1, borderRadius: Radius.xl, padding: 6 },
-  playBtn: { width: 32, height: 32, borderRadius: 16, backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center' },
-  track: { flex: 1, height: 6, borderRadius: 999, overflow: 'hidden' },
   pill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: Radius.md, fontSize: FontSize.xs, fontWeight: FontWeight.semibold, overflow: 'hidden' },
   transcript: { fontSize: FontSize.sm, borderRadius: Radius.xl, paddingHorizontal: Spacing.md, paddingVertical: 8 },
   empty: { borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius['2xl'], paddingVertical: 48, paddingHorizontal: Spacing.lg, alignItems: 'center' },

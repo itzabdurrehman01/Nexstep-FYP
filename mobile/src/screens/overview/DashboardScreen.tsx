@@ -108,6 +108,7 @@ export function DashboardScreen({ onNavigate }: Props) {
   const topCareer = matches[0] ?? null;
   const careerScore = topCareer?.score ?? 0;
   const skillTotal = (topCareer?.have.length ?? 0) + (topCareer?.missing.length ?? 0);
+  const hasSkills = Array.isArray(profile?.skills) && profile.skills.length > 0;
   const skillMatchPct = skillTotal ? Math.round(((topCareer?.have.length ?? 0) / skillTotal) * 100) : 0;
 
   const readiness = serverReadiness ?? Math.round(careerScore * 0.4 + profilePct * 0.3 + (roadmap?.pct ?? 0) * 0.3);
@@ -154,7 +155,7 @@ export function DashboardScreen({ onNavigate }: Props) {
     { label: 'Profile Completion', value: profilePct, sub: profilePct >= 80 ? 'Excellent setup' : `${profileDone} of ${profileChecks.length} fields`, color: profilePct >= 70 ? Colors.warning : Colors.danger, tab: 'onboarding' },
     { label: 'Roadmap Progress', value: roadmap?.pct ?? 0, sub: roadmap ? `${roadmap.done}/${roadmap.total} tasks` : 'Build your roadmap', color: Colors.info, tab: 'roadmap' },
     { label: 'Skill Match', value: topCareer ? skillMatchPct : 0, sub: `${topCareer?.missing.length ?? 0} skill${(topCareer?.missing.length ?? 0) === 1 ? '' : 's'} to develop`, color: Colors.info, tab: 'skillGap' },
-  ].filter((k) => can(k.tab));
+  ].filter((k) => can(k.tab) && (hasSkills || k.label !== 'Skill Match'));
 
   const quickActions = quickActionsForLevel(level).filter((id) => can(id) && NAV_ITEMS[id]).map((id) => NAV_ITEMS[id]);
 
@@ -278,14 +279,29 @@ export function DashboardScreen({ onNavigate }: Props) {
               </View>
             ))}
           </View>
-          <Text style={[styles.overline, { color: Colors.primary }]}>MATCHING SKILLS</Text>
-          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>
-            {topCareer.have.length ? topCareer.have.slice(0, 6).join(' · ') + (topCareer.have.length > 6 ? ` +${topCareer.have.length - 6} more` : '') : 'Build your skills list to see matches.'}
-          </Text>
-          <Text style={[styles.overline, { color: Colors.warning }]}>SKILLS TO DEVELOP</Text>
-          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>
-            {topCareer.missing.length ? topCareer.missing.slice(0, 6).join(' · ') + (topCareer.missing.length > 6 ? ` +${topCareer.missing.length - 6} more` : '') : 'No critical skill gaps detected.'}
-          </Text>
+          {hasSkills ? (
+            <>
+            <Text style={[styles.overline, { color: Colors.primary }]}>MATCHING SKILLS</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>
+              {topCareer.have.length ? topCareer.have.slice(0, 6).join(' · ') + (topCareer.have.length > 6 ? ` +${topCareer.have.length - 6} more` : '') : 'Build your skills list to see matches.'}
+            </Text>
+            <Text style={[styles.overline, { color: Colors.warning }]}>SKILLS TO DEVELOP</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>
+              {topCareer.missing.length ? topCareer.missing.slice(0, 6).join(' · ') + (topCareer.missing.length > 6 ? ` +${topCareer.missing.length - 6} more` : '') : 'No critical skill gaps detected.'}
+            </Text>
+            </>
+          ) : (
+            <View style={{ marginTop: Spacing.md, padding: Spacing.md, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: c.surface2, gap: 8 }}>
+              <Text style={{ color: c.muted, fontSize: FontSize.xs, lineHeight: 18 }}>
+                You haven't added any skills yet. Add them to your profile to see which skills you already have for {topCareer.title || 'this career'} and which ones to build.
+              </Text>
+              {can('onboarding') && (
+                <TouchableOpacity style={[styles.btnSolid, { alignSelf: 'flex-start' }]} onPress={() => onNavigate('onboarding')}>
+                  <Text style={styles.btnSolidText}>Add skills</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
           <View style={[styles.heroButtons, { marginTop: Spacing.md }]}>
             {([['career', 'Full Analysis'], ['roadmap', 'Build Roadmap'], ['skillGap', 'Skill Gap Analysis']] as const).filter(([tab]) => can(tab)).map(([tab, lbl], i) => (
               <TouchableOpacity key={tab} style={i === 0 ? styles.btnSolid : [styles.btnOutline, { borderColor: c.border }]} onPress={() => onNavigate(tab)}>
