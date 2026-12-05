@@ -17,6 +17,7 @@ import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { API_BASE_URL, apiClient, authHeader } from '../../api/client';
 import { fetchPaymentAccount, submitManualPayment, withdrawManualPayment } from '../../api/features';
 import { useLiveRefresh } from '../../utils/liveData';
+import { phoneProblem } from '../../auth/accountRules';
 
 const GREEN = '#059669';
 const rs = (n: unknown) => `Rs ${Number(n || 0).toLocaleString('en-PK')}`;
@@ -252,6 +253,7 @@ function Checkout({ plan, methods, instructions, email, onClose, onDone }: { pla
   const submit = async () => {
     setError('');
     if (!form.transactionId.trim() || !form.senderName.trim() || !form.senderAccount.trim()) { setError('Fill in the transaction ID, the account name and the account number.'); return; }
+    if (method !== 'BANK_TRANSFER') { const phoneErr = phoneProblem(form.senderAccount); if (phoneErr) { setError(`Your ${METHOD_LABEL[method] || 'mobile'} number: ${phoneErr}`); return; } }
     if (paidAt.getTime() > Date.now() + 60_000) { setError('The payment time cannot be in the future.'); return; }
     if (!file) { setError('Attach the payment slip (a screenshot or photo of the receipt) so the admin can check it.'); return; }
     if (file.size && file.size > 3 * 1024 * 1024) { setError('The payment slip must be 3 MB or smaller.'); return; }
