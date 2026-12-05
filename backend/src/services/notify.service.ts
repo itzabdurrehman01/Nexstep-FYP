@@ -21,7 +21,8 @@ export interface NotifyInput {
   kind?: NotifyKind;
 }
 
-export const emailDeliveryReady = () => Boolean(process.env.SMTP_HOST);
+/** Real SMTP when SMTP_HOST is set; in development the Ethereal test inbox is used instead. */
+export const emailDeliveryReady = () => Boolean(process.env.SMTP_HOST) || process.env.NODE_ENV !== 'production';
 
 let warned = false;
 
@@ -34,7 +35,7 @@ export async function notifyUser(userId: string, n: NotifyInput): Promise<void> 
   ).catch((err) => console.warn('[notify] insert failed:', err?.message));
 
   if (!emailDeliveryReady()) {
-    if (!warned) { warned = true; console.log('[notify] SMTP_HOST not set — notification emails are skipped.'); }
+    if (!warned) { warned = true; console.log('[notify] SMTP_HOST not set in production — notification emails are skipped.'); }
     return;
   }
   try {

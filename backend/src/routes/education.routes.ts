@@ -51,7 +51,7 @@ export const LEVEL_STREAMS: Record<EducationLevel, string[]> = {
   class11: ['FSc Pre-Medical', 'FSc Pre-Engineering', 'ICS', 'ICom', 'FA / Humanities', 'A-Levels'],
   class12: ['FSc Pre-Medical', 'FSc Pre-Engineering', 'ICS', 'ICom', 'FA / Humanities', 'A-Levels'],
   dae: ['Civil', 'Electrical', 'Mechanical', 'Computer / IT', 'Electronics'],
-  university: ['Computer Science', 'Engineering', 'Medical / Health', 'Business', 'Arts / Social Sciences'],
+  university: ['Computer Science', 'Software Engineering', 'Information Technology', 'Data Science / AI', 'Cyber Security', 'Electrical Engineering', 'Mechanical Engineering', 'Civil Engineering', 'Chemical Engineering', 'Computer Engineering', 'Engineering', 'Medical / Health', 'Dentistry (BDS)', 'Pharmacy (Pharm-D)', 'Nursing', 'Physiotherapy (DPT)', 'Medical Lab Technology', 'Biotechnology', 'Business', 'Accounting & Finance', 'Economics', 'Law (LLB)', 'Architecture', 'Psychology', 'Mass Communication / Media', 'English / Languages', 'Education (B.Ed)', 'Mathematics / Statistics', 'Physics / Chemistry', 'Agriculture', 'Fine Arts / Design', 'Arts / Social Sciences'],
 };
 
 const MIN_PROMOTION_MONTHS = 10;

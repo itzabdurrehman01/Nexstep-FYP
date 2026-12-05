@@ -21,7 +21,10 @@
  *   POST /api/forum/posts                 — create post
  *   GET  /api/forum/posts/:id             — single post with replies
  *   POST /api/forum/posts/:id/reply       — add reply
- *   POST /api/forum/posts/:id/vote        — upvote/downvote post
+ *   POST /api/forum/posts/:id/vote        — like a post (one like per user)
+ *   DELETE /api/forum/posts/:id/vote      — remove your like
+ *   DELETE /api/forum/posts/:id           — delete your own post (and its replies)
+ *   DELETE /api/forum/replies/:id         — delete your own reply
  *   PUT  /api/forum/posts/:id/solve       — mark post solved (owner only)
  *
  *   GET  /api/notifications               — user's notifications
@@ -30,7 +33,7 @@
  */
 import { Router, Request, Response } from 'express';
 import { pool, query, queryOne } from './db.js';
-import { requireAuth } from './auth.middleware.js';
+import { requireAuth, optionalAuth } from './auth.middleware.js';
 import { isLevel } from './education.routes.js';
 import { classClause, ensureClassScopeSchema, requestClass } from '../services/classScope.js';
 import { entryTestsFor, placementOption, placementTestId } from '../data/mockTests.js';
@@ -475,8 +478,9 @@ entryTestsRouter.get('/progress', requireAuth(), async (req: Request, res: Respo
 // COMMUNITY FORUM (authenticated)
 // ════════════════════════════════════════════════════════════
 
-entryTestsRouter.get('/forum/posts', async (req: Request, res: Response) => {
+entryTestsRouter.get('/forum/posts', optionalAuth(), async (req: Request, res: Response) => {
   try {
+    const me = req.user?.id || null;
     const page     = Math.max(1, Number(req.query.page) || 1);
     const limit    = Math.min(50, Number(req.query.limit) || 15);
     const category = (req.query.category || '').toString();
@@ -485,9 +489,12 @@ entryTestsRouter.get('/forum/posts', async (req: Request, res: Response) => {
     let where = 'WHERE 1=1';
     if (category) { params.push(category); where += ` AND LOWER(fp.category) = LOWER($${params.length})`; }
     if (search)   { params.push(`%${search}%`); where += ` AND (LOWER(fp.title) LIKE $${params.length} OR LOWER(fp.body) LIKE $${params.length})`; }
-    params.push(limit, (page-1)*limit);
+    const countParams = [...params];
+    params.push(me, limit, (page-1)*limit);
     const posts = await query<any>(
-      `SELECT fp.*, u.first_name || ' ' || u.last_name AS author_name
+      `SELECT fp.*, u.first_name || ' ' || u.last_name AS author_name,
+              (fp.user_id = $${params.length-2}) AS is_mine,
+              EXISTS (SELECT 1 FROM forum_votes v WHERE v.post_id = fp.id AND v.user_id = $${params.length-2} AND v.value > 0) AS liked_by_me
        FROM forum_posts fp
        JOIN users u ON u.id = fp.user_id
        ${where}
@@ -495,7 +502,6 @@ entryTestsRouter.get('/forum/posts', async (req: Request, res: Response) => {
        LIMIT $${params.length-1} OFFSET $${params.length}`,
       params
     );
-    const countParams = params.slice(0, params.length - 2);
     const countRow = await queryOne<any>(`SELECT COUNT(*) AS n FROM forum_posts fp ${where}`, countParams);
     res.json({ data: posts, total: Number(countRow?.n) || 0, page, limit });
   } catch (err: any) {
@@ -517,21 +523,24 @@ entryTestsRouter.post('/forum/posts', requireAuth(), async (req: Request, res: R
   }
 });
 
-entryTestsRouter.get('/forum/posts/:id', async (req: Request, res: Response) => {
+entryTestsRouter.get('/forum/posts/:id', optionalAuth(), async (req: Request, res: Response) => {
   if (!isUuid(req.params.id)) return res.status(404).json({ error: 'Post not found' });
   try {
+    const me = req.user?.id || null;
     await pool.query(`UPDATE forum_posts SET view_count = view_count + 1 WHERE id=$1`, [req.params.id]);
     const post = await queryOne<any>(
-      `SELECT fp.*, u.first_name || ' ' || u.last_name AS author_name
+      `SELECT fp.*, u.first_name || ' ' || u.last_name AS author_name,
+              (fp.user_id = $2) AS is_mine,
+              EXISTS (SELECT 1 FROM forum_votes v WHERE v.post_id = fp.id AND v.user_id = $2 AND v.value > 0) AS liked_by_me
        FROM forum_posts fp JOIN users u ON u.id=fp.user_id WHERE fp.id=$1`,
-      [req.params.id]
+      [req.params.id, me]
     );
     if (!post) return res.status(404).json({ error: 'Post not found' });
     const replies = await query<any>(
-      `SELECT fr.*, u.first_name || ' ' || u.last_name AS author_name
+      `SELECT fr.*, u.first_name || ' ' || u.last_name AS author_name, (fr.user_id = $2) AS is_mine
        FROM forum_replies fr JOIN users u ON u.id=fr.user_id
        WHERE fr.post_id=$1 ORDER BY fr.is_accepted DESC, fr.vote_count DESC, fr.created_at ASC`,
-      [req.params.id]
+      [req.params.id, me]
     );
     res.json({ data: { ...post, replies } });
   } catch (err: any) {
@@ -543,9 +552,12 @@ entryTestsRouter.post('/forum/posts/:id/reply', requireAuth(), async (req: Reque
   if (!isUuid(req.params.id)) return res.status(404).json({ error: 'Post not found' });
   try {
     const { body } = req.body;
-    if (!body?.trim()) return res.status(400).json({ error: 'body required' });
+    if (!body?.trim()) return res.status(400).json({ error: 'Write a reply first.' });
+    const exists = await queryOne<any>(`SELECT 1 FROM forum_posts WHERE id=$1`, [req.params.id]);
+    if (!exists) return res.status(404).json({ error: 'This conversation was deleted.' });
     const reply = await queryOne<any>(
-      `INSERT INTO forum_replies (post_id, user_id, body) VALUES ($1,$2,$3) RETURNING *`,
+      `INSERT INTO forum_replies (post_id, user_id, body) VALUES ($1,$2,$3)
+       RETURNING *, TRUE AS is_mine, (SELECT first_name || ' ' || last_name FROM users WHERE id=$2) AS author_name`,
       [req.params.id, req.user!.id, body.trim().slice(0,3000)]
     );
     await pool.query(`UPDATE forum_posts SET reply_count = reply_count + 1 WHERE id=$1`, [req.params.id]);
@@ -555,23 +567,68 @@ entryTestsRouter.post('/forum/posts/:id/reply', requireAuth(), async (req: Reque
   }
 });
 
+/** Like a post. One like per user: liking again changes nothing. */
 entryTestsRouter.post('/forum/posts/:id/vote', requireAuth(), async (req: Request, res: Response) => {
   if (!isUuid(req.params.id)) return res.status(404).json({ error: 'Post not found' });
   try {
-    const { value = 1 } = req.body;
-    const v = value >= 0 ? 1 : -1;
+    const exists = await queryOne<any>(`SELECT 1 FROM forum_posts WHERE id=$1`, [req.params.id]);
+    if (!exists) return res.status(404).json({ error: 'Post not found' });
     await pool.query(
-      `INSERT INTO forum_votes (user_id, post_id, value) VALUES ($1,$2,$3)
-       ON CONFLICT (user_id, post_id) DO UPDATE SET value=$3`,
-      [req.user!.id, req.params.id, v]
+      `INSERT INTO forum_votes (user_id, post_id, value) VALUES ($1,$2,1)
+       ON CONFLICT (user_id, post_id) DO UPDATE SET value = 1`,
+      [req.user!.id, req.params.id]
     );
-    const total = await pool.query(
-      `UPDATE forum_posts SET vote_count = (SELECT COALESCE(SUM(value),0) FROM forum_votes WHERE post_id=$1) WHERE id=$1 RETURNING vote_count`,
-      [req.params.id]
-    );
-    res.json({ voteCount: total.rows[0]?.vote_count });
+    res.json({ voteCount: await recountVotes(req.params.id), likedByMe: true });
   } catch (err: any) {
-    res.status(500).json({ error: 'Vote failed', details: err.message });
+    res.status(500).json({ error: 'Like failed', details: err.message });
+  }
+});
+
+/** Remove your like. */
+entryTestsRouter.delete('/forum/posts/:id/vote', requireAuth(), async (req: Request, res: Response) => {
+  if (!isUuid(req.params.id)) return res.status(404).json({ error: 'Post not found' });
+  try {
+    await pool.query(`DELETE FROM forum_votes WHERE user_id=$1 AND post_id=$2`, [req.user!.id, req.params.id]);
+    res.json({ voteCount: await recountVotes(req.params.id), likedByMe: false });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Unlike failed', details: err.message });
+  }
+});
+
+async function recountVotes(postId: string) {
+  const r = await pool.query(
+    `UPDATE forum_posts SET vote_count = (SELECT COUNT(*) FROM forum_votes WHERE post_id=$1 AND value > 0) WHERE id=$1 RETURNING vote_count`,
+    [postId]
+  );
+  return Number(r.rows[0]?.vote_count) || 0;
+}
+
+/** Delete your own conversation; its replies and likes go with it. Admins can delete any. */
+entryTestsRouter.delete('/forum/posts/:id', requireAuth(), async (req: Request, res: Response) => {
+  if (!isUuid(req.params.id)) return res.status(404).json({ error: 'Post not found' });
+  try {
+    const post = await queryOne<any>(`SELECT user_id FROM forum_posts WHERE id=$1`, [req.params.id]);
+    if (!post) return res.status(404).json({ error: 'Post not found' });
+    if (post.user_id !== req.user!.id && req.user!.role !== 'ADMIN') return res.status(403).json({ error: 'You can only delete your own conversations.' });
+    await pool.query(`DELETE FROM forum_posts WHERE id=$1`, [req.params.id]);
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Failed to delete post', details: err.message });
+  }
+});
+
+/** Delete your own reply. */
+entryTestsRouter.delete('/forum/replies/:id', requireAuth(), async (req: Request, res: Response) => {
+  if (!isUuid(req.params.id)) return res.status(404).json({ error: 'Reply not found' });
+  try {
+    const reply = await queryOne<any>(`SELECT user_id, post_id FROM forum_replies WHERE id=$1`, [req.params.id]);
+    if (!reply) return res.status(404).json({ error: 'Reply not found' });
+    if (reply.user_id !== req.user!.id && req.user!.role !== 'ADMIN') return res.status(403).json({ error: 'You can only delete your own replies.' });
+    await pool.query(`DELETE FROM forum_replies WHERE id=$1`, [req.params.id]);
+    await pool.query(`UPDATE forum_posts SET reply_count = (SELECT COUNT(*) FROM forum_replies WHERE post_id=$1) WHERE id=$1`, [reply.post_id]);
+    res.json({ success: true });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Failed to delete reply', details: err.message });
   }
 });
 

@@ -61,7 +61,24 @@ router.get('/', async (req: Request, res: Response) => {
        LIMIT 20`,
       [req.user!.id]
     );
-    res.json({ count: rows.length, data: rows });
+    // Mock interviews scored by a mentor count towards the interview average too.
+    const reviewed = await query<any>(
+      `SELECT id, category, NULL AS difficulty,
+              overall_score AS "overallScore",
+              NULL AS grade, NULL AS "totalQuestions",
+              mentor_feedback AS "mentorFeedback",
+              'mentor' AS source,
+              COALESCE(reviewed_at, submitted_at) AS "date"
+         FROM mock_interviews
+        WHERE student_id = $1 AND status = 'reviewed' AND overall_score IS NOT NULL
+        ORDER BY reviewed_at DESC
+        LIMIT 20`,
+      [req.user!.id]
+    ).catch(() => [] as any[]); // table is created on first mock-interview use
+    const all = [...rows.map((r) => ({ ...r, source: 'practice' })), ...reviewed]
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+      .slice(0, 20);
+    res.json({ count: all.length, data: all });
   } catch (err: any) {
     res.status(500).json({ error: 'Failed to load interview history.' });
   }

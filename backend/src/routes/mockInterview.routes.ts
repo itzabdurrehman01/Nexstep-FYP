@@ -1,20 +1,19 @@
 /**
  * mockInterview.routes.ts
  * ─────────────────────────────────────────────────────────────────────────────
- * Students record mock-interview answers (audio + transcript) and send them to
- * an assigned mentor, who listens, scores each answer and writes feedback.
+ * Students answer mock-interview questions out loud; speech is turned into text
+ * on their device and only the transcript is sent. No audio is uploaded, stored,
+ * played back or downloaded. An assigned mentor reads, scores and comments.
  *
  *   POST   /api/mock-interviews                         { mentorId, category, answers:[{question, transcript, durationSeconds}] }
- *   PUT    /api/mock-interviews/:id/answers/:pos/audio  raw audio body (audio/webm, audio/ogg, audio/mp4…), ≤ 8 MB
  *   GET    /api/mock-interviews                         student: own interviews
  *   GET    /api/mock-interviews/review-queue            mentor: interviews sent to me
  *   GET    /api/mock-interviews/:id                     owner student or the reviewing mentor
- *   GET    /api/mock-interviews/:id/answers/:pos/audio  owner student or the reviewing mentor
  *   POST   /api/mock-interviews/:id/review              mentor: { answers:[{position, score 0-10, feedback}], feedback }
  *   DELETE /api/mock-interviews/:id                     owner student, before review
  * ─────────────────────────────────────────────────────────────────────────────
  */
-import express, { Router, Request, Response, NextFunction } from 'express';
+import { Router, Request, Response, NextFunction } from 'express';
 import { pool, query, queryOne } from './db.js';
 import { requireAuth } from './auth.middleware.js';
 import { notifyUser } from '../services/notify.service.js';
@@ -22,8 +21,7 @@ import { getUserPlan, FREE_LIMITS } from '../services/plan.service.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_ANSWERS = 10;
-const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
-const AUDIO_TYPES = ['audio/webm', 'audio/ogg', 'audio/mp4', 'audio/mpeg', 'audio/wav', 'audio/x-wav', 'audio/aac'];
+const NO_AUDIO = 'Voice answers are not saved. Only the written transcript of what you said is kept.';
 
 let ready: Promise<void> | null = null;
 export function ensureMockInterviewSchema(): Promise<void> {
@@ -87,7 +85,7 @@ async function detail(id: string) {
       LEFT JOIN users m ON m.id = mi.mentor_id
      WHERE mi.id = $1`, [id]);
   const answers = await query<any>(`
-    SELECT position, question, transcript, duration_seconds, score, feedback, audio_mime, (audio IS NOT NULL) AS has_audio
+    SELECT position, question, transcript, duration_seconds, score, feedback
       FROM mock_interview_answers WHERE interview_id = $1 ORDER BY position`, [id]);
   return {
     id: r.id, category: r.category, status: r.status, overallScore: r.overall_score, mentorFeedback: r.mentor_feedback,
@@ -96,7 +94,7 @@ async function detail(id: string) {
     mentor: r.mentor_id ? { id: r.mentor_id, name: name(r.mf, r.ml, r.me) } : null,
     answers: answers.map((a) => ({
       position: a.position, question: a.question, transcript: a.transcript, durationSeconds: a.duration_seconds,
-      score: a.score, feedback: a.feedback, hasAudio: a.has_audio,
+      score: a.score, feedback: a.feedback,
     })),
   };
 }
@@ -134,6 +132,7 @@ mockInterviewRouter.post('/', async (req, res) => {
       const a = answers[i] ?? {};
       const q = clean(a.question, 1000);
       if (!q) throw Object.assign(new Error('Every answer needs its question.'), { status: 400 });
+      if (!clean(a.transcript, 8000)) throw Object.assign(new Error(`Answer question ${i + 1} — speak or type your answer.`), { status: 400 });
       const secs = Number(a.durationSeconds);
       await client.query(
         `INSERT INTO mock_interview_answers (interview_id, position, question, transcript, duration_seconds) VALUES ($1, $2, $3, $4, $5)`,
@@ -149,23 +148,10 @@ mockInterviewRouter.post('/', async (req, res) => {
   }
 });
 
-mockInterviewRouter.put('/:id/answers/:pos/audio',
-  express.raw({ type: (r) => String(r.headers['content-type'] || '').startsWith('audio/'), limit: MAX_AUDIO_BYTES }),
-  async (req, res) => {
-    const access = await loadAccessible(req, req.params.id);
-    if (!access || access.as !== 'student') return res.status(404).json({ error: 'Interview not found.' });
-    if (access.row.status !== 'submitted') return res.status(409).json({ error: 'This interview was already reviewed.' });
-    const mime = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
-    if (!AUDIO_TYPES.includes(mime)) return res.status(415).json({ error: 'Unsupported audio format.' });
-    const body = req.body as Buffer;
-    if (!Buffer.isBuffer(body) || body.length < 200) return res.status(400).json({ error: 'The recording is empty.' });
-    const pos = Number(req.params.pos);
-    const row = await queryOne<any>(
-      `UPDATE mock_interview_answers SET audio = $3, audio_mime = $4 WHERE interview_id = $1 AND position = $2 RETURNING position`,
-      [req.params.id, pos, body, mime]);
-    if (!row) return res.status(404).json({ error: 'Answer not found.' });
-    res.json({ success: true });
-  });
+// Audio is never accepted or served: transcript only.
+mockInterviewRouter.all('/:id/answers/:pos/audio', (_req, res) => {
+  res.status(410).json({ error: NO_AUDIO, code: 'TRANSCRIPT_ONLY' });
+});
 
 /** Called by the student after all uploads finished: lets the mentor know. */
 mockInterviewRouter.post('/:id/submit', async (req, res) => {
@@ -205,15 +191,7 @@ mockInterviewRouter.get('/:id', async (req, res) => {
   res.json({ data: await detail(req.params.id) });
 });
 
-mockInterviewRouter.get('/:id/answers/:pos/audio', async (req, res) => {
-  const access = await loadAccessible(req, req.params.id);
-  if (!access) return res.status(404).json({ error: 'Interview not found.' });
-  const row = await queryOne<any>(`SELECT audio, audio_mime FROM mock_interview_answers WHERE interview_id = $1 AND position = $2`, [req.params.id, Number(req.params.pos)]);
-  if (!row?.audio) return res.status(404).json({ error: 'No recording for this answer.' });
-  res.setHeader('Content-Type', row.audio_mime || 'audio/webm');
-  res.setHeader('Cache-Control', 'private, max-age=300');
-  res.send(row.audio);
-});
+
 
 mockInterviewRouter.post('/:id/review', async (req, res) => {
   const access = await loadAccessible(req, req.params.id);

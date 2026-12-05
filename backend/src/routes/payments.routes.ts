@@ -36,6 +36,16 @@ import { requireAdmin } from './adminPortal.routes.js';
 
 const router = Router();
 
+/**
+ * Premium is unlocked only by an admin approving a payment slip
+ * (manualPayments.routes.ts). The automatic gateway paths below would
+ * activate a plan without that approval, so they are switched off.
+ */
+const MANUAL_ONLY = 'Premium unlocks only after an admin approves your payment. Go to Pricing, pay by JazzCash, Easypaisa or bank transfer, and send the payment slip with your transaction ID.';
+router.use(['/verify', '/verify-sandbox', '/webhook'], (_req: Request, res: Response) => {
+  res.status(410).json({ error: MANUAL_ONLY, code: 'MANUAL_APPROVAL_ONLY' });
+});
+
 const PAYMENT_MODE = process.env.PAYMENTS_MODE || (process.env.NODE_ENV === 'production' ? 'disabled' : 'test');
 const PUBLIC_APP_URL = process.env.PUBLIC_APP_URL || process.env.APP_URL || 'http://localhost:5173';
 
@@ -317,7 +327,8 @@ router.post('/initiate', requireAuth(), async (req: Request, res: Response) => {
       return res.json({ status: 'activated', message: 'Free plan activated.', plan: plan.name });
     }
 
-    if (!requireReadyProvider(res, provider as PaymentProvider)) return;
+    // paid plans go through the payment slip + admin approval flow only
+    return res.status(410).json({ error: MANUAL_ONLY, code: 'MANUAL_APPROVAL_ONLY' });
 
     // Create PENDING payment record
     const orderRef = `CC-${Date.now()}-${req.user!.id.slice(0, 8)}`;

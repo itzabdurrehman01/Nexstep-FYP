@@ -7,18 +7,63 @@
 export type EmailParse = { email: string } | { error: string; code: string };
 export type GmailParse = EmailParse;
 
+// Common providers, to catch typos such as gamil.com or gmail.con.
+const KNOWN_DOMAINS = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com'];
+// Real providers that are only one or two letters away from a known one.
+const REAL_LOOKALIKES = new Set(['mail.com', 'gmx.com', 'ymail.com', 'live.com', 'aol.com', 'email.com']);
+
+function editDistance(a: string, b: string) {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    let prev = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const tmp = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return row[b.length];
+}
+
+/** The specific problem with an email address, or null when it looks right. */
+export function emailProblem(raw: unknown): string | null {
+  const email = String(raw ?? '').trim().toLowerCase();
+  if (!email) return 'Enter your email address.';
+  if (/\s/.test(email)) return 'An email address cannot contain spaces.';
+  const at = email.split('@');
+  if (at.length !== 2) return at.length < 2 ? 'An email address needs an @, e.g. name@gmail.com.' : 'An email address can only have one @.';
+  const [local, domain] = at;
+  if (!local) return 'Add the part before the @, e.g. name@gmail.com.';
+  if (!domain) return 'Add the part after the @, e.g. name@gmail.com.';
+  if (email.length > 254 || local.length > 64) return 'That email address is too long.';
+  if (!/^[a-z0-9._%+-]+$/.test(local)) return 'The part before the @ can only use letters, numbers and . _ % + -';
+  if (local.startsWith('.') || local.endsWith('.') || local.includes('..')) return 'Dots cannot be at the start or end, or next to each other.';
+  if (!domain.includes('.')) {
+    const guess = KNOWN_DOMAINS.find((d) => editDistance(`${domain}.com`, d) <= 2) || `${domain}.com`;
+    return `The part after the @ is incomplete. Did you mean ${local}@${guess}?`;
+  }
+  const labels = domain.split('.');
+  if (labels.some((l) => !l || !/^[a-z0-9-]+$/.test(l) || l.startsWith('-') || l.endsWith('-'))) return 'The part after the @ is not a valid domain.';
+  if (!/^[a-z]{2,}$/.test(labels[labels.length - 1])) return 'The ending after the last dot (like .com or .pk) is not valid.';
+  if (!KNOWN_DOMAINS.includes(domain) && !REAL_LOOKALIKES.has(domain)) {
+    const near = KNOWN_DOMAINS.find((d) => editDistance(domain, d) <= 2);
+    if (near) return `Check the spelling after the @. Did you mean ${local}@${near}?`;
+  }
+  if (domain === 'gmail.com' || domain === 'googlemail.com') {
+    const name = local.split('+')[0];
+    const letters = name.replace(/\./g, '');
+    if (!/^[a-z0-9.]+$/.test(name)) return 'A Gmail address can only use letters, numbers and dots before @gmail.com.';
+    if (letters.length < 6 || letters.length > 30) return 'A Gmail address has 6–30 letters or numbers before @gmail.com.';
+  }
+  return null;
+}
+
 /** Any provider. Format only — existence is checked against Clerk and the database. */
 export function parseEmail(raw: unknown): EmailParse {
-  const email = String(raw ?? '').trim().toLowerCase();
-  if (!email) return { error: 'Enter your email address.', code: 'EMAIL_REQUIRED' };
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.includes('..')) {
-    return { error: 'That is not a valid email address.', code: 'EMAIL_INVALID' };
-  }
-  const [local, domain] = email.split('@');
-  if (!local || local.length > 64 || !domain || domain.length < 3 || !domain.includes('.')) {
-    return { error: 'That is not a valid email address.', code: 'EMAIL_INVALID' };
-  }
-  return { email };
+  const error = emailProblem(raw);
+  if (error) return { error, code: String(raw ?? '').trim() ? 'EMAIL_INVALID' : 'EMAIL_REQUIRED' };
+  return { email: String(raw).trim().toLowerCase() };
 }
 
 /** @deprecated Use parseEmail. Kept so existing imports keep working. */

@@ -52,12 +52,14 @@ import { paymentsRouter }      from './src/routes/payments.routes.js';
 import { publicDataRouter }    from './src/routes/publicData.routes.js';
 import { usageRouter }         from './src/routes/usage.routes.js';
 import { feedbackRouter }      from './src/routes/feedback.routes.js';
+import { contactRouter }       from './src/routes/contact.routes.js';
 import { entryTestsRouter }    from './src/routes/entryTests.routes.js';
 import { translationRouter }   from './src/routes/translation.routes.js';
 import { requireAuth, requirePlan, requireRole, optionalAuth } from './src/routes/auth.middleware.js';
 import { educationRouter, ensureEducationSchema, requestLevel, levelClause } from './src/routes/education.routes.js';
 import { mentorshipRouter, ensureMentorshipSchema } from './src/routes/mentorship.routes.js';
 import { alertsRouter, ensureAlertsSchema, startAlertScheduler } from './src/routes/alerts.routes.js';
+import { startDeadlineMailer } from './src/services/deadlineMail.service.js';
 import { careerAiRouter, ensureCareerAiSchema, careerToApi } from './src/routes/careerAi.routes.js';
 import { manualPaymentsRouter, ensureManualPaymentsSchema } from './src/routes/manualPayments.routes.js';
 import { ensureSampleData, ensureSampleSchema } from './src/services/sampleData.service.js';
@@ -114,7 +116,7 @@ ensureCareerAiSchema().catch((err) => console.warn('[BOOTSTRAP] Career AI schema
 ensureManualPaymentsSchema().catch((err) => console.warn('[BOOTSTRAP] Payments schema note:', err?.message?.slice(0, 200)));
 ensurePlacementQuestions().catch((err) => console.warn('[BOOTSTRAP] Starting-test questions note:', err?.message?.slice(0, 200)));
 ensureEntryTestBank().catch((err) => console.warn('[BOOTSTRAP] Entry-test bank note:', err?.message?.slice(0, 200)));
-ensureAlertsSchema().then(() => startAlertScheduler()).then(() => ensureClassScopeSchema()).catch((err) => console.warn('[BOOTSTRAP] Alerts schema note:', err?.message?.slice(0, 200)));
+ensureAlertsSchema().then(() => { startAlertScheduler(); startDeadlineMailer(); }).then(() => ensureClassScopeSchema()).catch((err) => console.warn('[BOOTSTRAP] Alerts schema note:', err?.message?.slice(0, 200)));
 ensureMentorshipSchema().then(() => ensureMockInterviewSchema()).catch((err) => console.warn('[BOOTSTRAP] Mock interview schema note:', err?.message?.slice(0, 200)));
 ensureMentorshipSchema().catch((err) => console.warn('[BOOTSTRAP] Mentorship schema note:', err?.message?.slice(0, 200)));
 ensureEducationSchema().catch((err) => console.warn('[BOOTSTRAP] Education schema note:', err?.message?.slice(0, 200)));
@@ -1888,6 +1890,7 @@ app.post('/api/career/explain', requireAuth(), aiLimiter, async (req, res) => {
 });
 
 app.use('/api/feedback', feedbackRouter);
+app.use('/api/contact', contactRouter);
 app.use('/api/translate', translationRouter);
 app.use('/api', entryTestsRouter);
 app.use('/api', publicDataRouter);

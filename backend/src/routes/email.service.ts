@@ -4,7 +4,7 @@
  * SMTP email service using Nodemailer.
  *
  * Configuration via environment variables (never hardcoded):
- *   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, SMTP_FROM
+ *   SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS (or SMTP_PASSWORD), SMTP_FROM
  *
  * Development mode (NODE_ENV !== 'production'):
  *   If SMTP_HOST is not set, falls back to Ethereal (test SMTP) and logs the
@@ -23,13 +23,16 @@ const APP_NAME = 'NexStep AI';
 const APP_URL = process.env.PUBLIC_APP_URL || process.env.APP_URL || 'http://localhost:5173';
 
 // ── Transporter factory ───────────────────────────────────────────────────────
+let etherealAccount: Awaited<ReturnType<typeof nodemailer.createTestAccount>> | null = null;
+
 async function createTransporter() {
   const isDev = process.env.NODE_ENV !== 'production';
 
   if (!process.env.SMTP_HOST) {
     if (isDev) {
       // Use Ethereal for development — zero config required
-      const testAccount = await nodemailer.createTestAccount();
+      etherealAccount ??= await nodemailer.createTestAccount();
+      const testAccount = etherealAccount;
       console.log('[Email] No SMTP_HOST set — using Ethereal test account:', testAccount.user);
       return nodemailer.createTransport({
         host: 'smtp.ethereal.email',
@@ -47,7 +50,7 @@ async function createTransporter() {
     secure: Number(process.env.SMTP_PORT) === 465,
     auth: {
       user: process.env.SMTP_USER || '',
-      pass: process.env.SMTP_PASSWORD || '',
+      pass: process.env.SMTP_PASS || process.env.SMTP_PASSWORD || '',
     },
     tls: { rejectUnauthorized: process.env.NODE_ENV === 'production' },
   });
@@ -353,11 +356,44 @@ export async function sendNotificationEmail(to: string, firstName: string, title
     <p style="color:#64748b;font-size:12px;line-height:1.6;margin:0;">You can turn these emails off in Settings → Preferences.</p>
   `;
   const transporter = await createTransporter();
-  return transporter.sendMail({
+  const info = await transporter.sendMail({
     from: FROM,
     to,
     subject: `${title} — ${APP_NAME}`,
     html: baseTemplate(escapeHtml(title), body, 'Open NexStep', url),
     text: `Hi ${firstName || 'there'},\n\n${message}\n\nOpen NexStep: ${url}\n\nTurn these emails off in Settings → Preferences.`,
   });
+  if (!process.env.SMTP_HOST) {
+    const previewUrl = nodemailer.getTestMessageUrl(info);
+    if (previewUrl) console.log('[Email] Notification preview:', previewUrl);
+  }
+  return info;
+}
+
+// ── Contact Us form → the team's inbox ─────────────────────────────────────────
+/** Where Contact Us messages go: CONTACT_TO, else the SMTP login. */
+export const contactInbox = () => process.env.CONTACT_TO || process.env.SMTP_USER || '';
+
+export async function sendContactEmail(msg: { name: string; email: string; subject: string; message: string; userId?: string | null }) {
+  const to = contactInbox() || 'contact@nexstep.local'; // dev: Ethereal catches it
+  const body = `
+    <p style="color:#334155;font-size:14px;line-height:1.7;margin:0 0 12px;"><strong>From:</strong> ${escapeHtml(msg.name)} &lt;${escapeHtml(msg.email)}&gt;${msg.userId ? ' (signed-in user)' : ''}</p>
+    <p style="color:#334155;font-size:14px;line-height:1.7;margin:0 0 12px;"><strong>Subject:</strong> ${escapeHtml(msg.subject)}</p>
+    <div style="color:#334155;font-size:14px;line-height:1.7;white-space:pre-wrap;background:#f8fafc;border-radius:12px;padding:16px;">${escapeHtml(msg.message)}</div>
+    <p style="color:#64748b;font-size:12px;margin-top:16px;">Reply to this email to answer ${escapeHtml(msg.name)} directly.</p>
+  `;
+  const transporter = await createTransporter();
+  const info = await transporter.sendMail({
+    from: FROM,
+    to,
+    replyTo: `${msg.name.replace(/[<>"]/g, '')} <${msg.email}>`,
+    subject: `[Contact] ${msg.subject} — ${APP_NAME}`,
+    html: baseTemplate('New Contact Us message', body),
+    text: `From: ${msg.name} <${msg.email}>\nSubject: ${msg.subject}\n\n${msg.message}`,
+  });
+  if (!process.env.SMTP_HOST) {
+    const previewUrl = nodemailer.getTestMessageUrl(info);
+    if (previewUrl) console.log('[Email] Contact preview:', previewUrl);
+  }
+  return info;
 }
