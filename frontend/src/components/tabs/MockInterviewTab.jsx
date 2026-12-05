@@ -5,17 +5,12 @@ import {
 } from 'lucide-react';
 import { getQuestionsForCategory, INTERVIEW_CATEGORIES, interviewCategoriesFor } from '../../services/interviewService.js';
 import {
-  SpeechRecognitionCtor, recognitionSupported, recordingSupported, synthesisSupported,
+  SpeechRecognitionCtor, recognitionSupported, synthesisSupported,
   speak, stopSpeaking, recognitionErrorMessage,
 } from '../../voice/speech.js';
-import { miApi, fmtDate, fmtSecs, MI_STATUS, scoreTone, AuthAudio } from '../mockInterview/shared.jsx';
+import { miApi, fmtDate, fmtSecs, MI_STATUS, scoreTone } from '../mockInterview/shared.jsx';
 
 const MAX_SECONDS = 180;
-const MIME_CANDIDATES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
-const pickMime = () => {
-  if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return '';
-  return MIME_CANDIDATES.find((m) => MediaRecorder.isTypeSupported(m)) || '';
-};
 
 const inputCls = 'w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white';
 const btnPrimary = 'inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer';
@@ -31,75 +26,41 @@ function Notice({ tone = 'info', children }) {
   return <p role={tone === 'error' ? 'alert' : 'status'} className={`flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm ${cls}`}><Icon className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />{children}</p>;
 }
 
-// ── Recorder: microphone audio (MediaRecorder) + live transcript (SpeechRecognition) ──
+// ── Voice typing: speech is turned into text as you talk. No audio is recorded or saved. ──
 function useAnswerRecorder(initial) {
-  const [status, setStatus] = useState(initial?.blob ? 'done' : 'idle'); // idle | starting | recording | done
+  const [status, setStatus] = useState(initial?.transcript ? 'done' : 'idle'); // idle | recording | done
   const [seconds, setSeconds] = useState(initial?.durationSeconds || 0);
-  const [blob, setBlob] = useState(initial?.blob || null);
-  const [blobUrl, setBlobUrl] = useState(initial?.blobUrl || null);
   const [transcript, setTranscript] = useState(initial?.transcript || '');
   const [interim, setInterim] = useState('');
   const [notice, setNotice] = useState('');
 
-  const recRef = useRef(null);
   const recognitionRef = useRef(null);
-  const streamRef = useRef(null);
   const timerRef = useRef(null);
   const activeRef = useRef(false);
   const secondsRef = useRef(0);
   const baseRef = useRef('');
 
-  const cleanup = useCallback(() => {
+  const stop = useCallback(() => {
+    const wasActive = activeRef.current;
     activeRef.current = false;
     clearInterval(timerRef.current);
     try { recognitionRef.current?.stop(); } catch { /* already stopped */ }
     recognitionRef.current = null;
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
+    setInterim('');
+    if (wasActive) { setSeconds(secondsRef.current); setStatus('done'); }
   }, []);
 
-  const stop = useCallback(() => {
-    if (recRef.current && recRef.current.state !== 'inactive') recRef.current.stop();
-    cleanup();
-    setInterim('');
-  }, [cleanup]);
-
   useEffect(() => () => { // leaving the question
-    if (recRef.current && recRef.current.state !== 'inactive') { recRef.current.onstop = null; recRef.current.stop(); }
-    cleanup();
-  }, [cleanup]);
+    activeRef.current = false;
+    clearInterval(timerRef.current);
+    try { recognitionRef.current?.abort?.(); } catch { /* ignore */ }
+  }, []);
 
-  const start = useCallback(async (speechLang) => {
+  const start = useCallback((speechLang) => {
     setNotice('');
     stopSpeaking();
-    if (!recordingSupported) { setNotice('Recording is not supported in this browser. Type your answer below, or use Chrome or Edge.'); return; }
-    setStatus('starting');
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-    } catch (err) {
-      setStatus(blob ? 'done' : 'idle');
-      setNotice(err?.name === 'NotAllowedError'
-        ? 'Microphone permission was blocked. Allow the microphone in your browser’s address bar and try again.'
-        : err?.name === 'NotFoundError' ? 'No microphone was found on this device.' : 'Could not start the microphone.');
-      return;
-    }
-    streamRef.current = stream;
-    const mime = pickMime();
-    const rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-    const chunks = [];
-    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-    rec.onstop = () => {
-      const b = new Blob(chunks, { type: rec.mimeType || mime || 'audio/webm' });
-      setBlob(b);
-      setBlobUrl((old) => { if (old) URL.revokeObjectURL(old); return URL.createObjectURL(b); });
-      setSeconds(secondsRef.current);
-      setStatus('done');
-    };
-    recRef.current = rec;
-    rec.start(1000);
+    if (!recognitionSupported) { setNotice('Voice typing is not available in this browser. Type your answer below, or use Chrome or Edge.'); return; }
 
-    // timer
     secondsRef.current = 0;
     setSeconds(0);
     activeRef.current = true;
@@ -109,55 +70,51 @@ function useAnswerRecorder(initial) {
       if (secondsRef.current >= MAX_SECONDS) stop();
     }, 1000);
 
-    // live transcript (re-recording replaces the old transcript)
+    // speaking again replaces the old answer
     baseRef.current = '';
     setTranscript('');
-    if (recognitionSupported) {
-      const startRecognition = () => {
-        const r = new SpeechRecognitionCtor();
-        r.lang = speechLang;
-        r.continuous = true;
-        r.interimResults = true;
-        r.onresult = (e) => {
-          let finalText = '';
-          let interimText = '';
-          for (let i = e.resultIndex; i < e.results.length; i++) {
-            const t = e.results[i][0].transcript;
-            if (e.results[i].isFinal) finalText += t; else interimText += t;
-          }
-          if (finalText) {
-            baseRef.current = `${baseRef.current} ${finalText}`.replace(/\s+/g, ' ').trim();
-            setTranscript(baseRef.current);
-          }
-          setInterim(interimText);
-        };
-        r.onerror = (e) => {
-          if (e.error === 'aborted' || e.error === 'no-speech') return;
-          setNotice(`${recognitionErrorMessage(e.error, speechLang)} Your audio is still being recorded.`);
-          if (e.error === 'not-allowed' || e.error === 'language-not-supported') activeRef.current = false;
-        };
-        // Chrome ends recognition after a pause; keep it going while recording.
-        r.onend = () => { if (activeRef.current) { try { startRecognition(); } catch { /* ignore */ } } };
-        recognitionRef.current = r;
-        try { r.start(); } catch { /* ignore */ }
+    const startRecognition = () => {
+      const r = new SpeechRecognitionCtor();
+      r.lang = speechLang;
+      r.continuous = true;
+      r.interimResults = true;
+      r.onresult = (e) => {
+        let finalText = '';
+        let interimText = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const t = e.results[i][0].transcript;
+          if (e.results[i].isFinal) finalText += t; else interimText += t;
+        }
+        if (finalText) {
+          baseRef.current = `${baseRef.current} ${finalText}`.replace(/\s+/g, ' ').trim();
+          setTranscript(baseRef.current);
+        }
+        setInterim(interimText);
       };
-      startRecognition();
-    } else {
-      setNotice('Live transcript is not available in this browser, but your voice is recorded. Type the main points of your answer below.');
-    }
+      r.onerror = (e) => {
+        if (e.error === 'aborted' || e.error === 'no-speech') return;
+        setNotice(e.error === 'not-allowed'
+          ? 'Microphone permission was blocked. Allow the microphone in your browser’s address bar and try again, or type your answer.'
+          : `${recognitionErrorMessage(e.error, speechLang)} You can type your answer instead.`);
+        if (e.error === 'not-allowed' || e.error === 'language-not-supported' || e.error === 'audio-capture') stop();
+      };
+      // Chrome ends recognition after a pause; keep it going while the student is speaking.
+      r.onend = () => { if (activeRef.current) { try { startRecognition(); } catch { /* ignore */ } } };
+      recognitionRef.current = r;
+      try { r.start(); } catch { /* ignore */ }
+    };
+    startRecognition();
     setStatus('recording');
-  }, [blob, stop]);
+  }, [stop]);
 
   const reset = useCallback(() => {
     stop();
-    setBlob(null);
-    setBlobUrl((old) => { if (old) URL.revokeObjectURL(old); return null; });
     setSeconds(0);
     setTranscript('');
     setStatus('idle');
   }, [stop]);
 
-  return { status, seconds, blob, blobUrl, transcript, setTranscript, interim, notice, start, stop, reset };
+  return { status, seconds, transcript, setTranscript, interim, notice, start, stop, reset };
 }
 
 // ── One question ──────────────────────────────────────────────────────────────
@@ -180,10 +137,10 @@ function QuestionStep({ index, total, question, hint, saved, autoRead, speechLan
   }, [autoRead, readAloud]);
 
   const recording = r.status === 'recording';
-  const canContinue = !recording && r.status !== 'starting' && (r.blob || r.transcript.trim().length >= 3);
+  const canContinue = !recording && r.transcript.trim().length >= 3;
   const save = (dir) => {
     stopSpeaking();
-    onSave({ question, transcript: r.transcript.trim(), blob: r.blob, blobUrl: r.blobUrl, durationSeconds: r.seconds }, dir);
+    onSave({ question, transcript: r.transcript.trim(), durationSeconds: r.seconds }, dir);
   };
 
   return (
@@ -212,28 +169,25 @@ function QuestionStep({ index, total, question, hint, saved, autoRead, speechLan
       <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/50 p-4 flex flex-col sm:flex-row sm:items-center gap-4">
         {recording ? (
           <button type="button" onClick={r.stop} className="inline-flex items-center justify-center gap-2 h-12 px-5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold cursor-pointer">
-            <Square className="w-4 h-4 fill-current" /> Stop recording
+            <Square className="w-4 h-4 fill-current" /> Stop
           </button>
         ) : (
-          <button type="button" onClick={() => r.start(speechLang)} disabled={r.status === 'starting' || !recordingSupported}
+          <button type="button" onClick={() => r.start(speechLang)} disabled={!recognitionSupported}
             className="inline-flex items-center justify-center gap-2 h-12 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer">
-            {r.status === 'starting' ? <Loader2 className="w-4 h-4 animate-spin" /> : r.blob ? <RotateCcw className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-            {r.blob ? 'Record again' : 'Start recording'}
+            {r.status === 'done' ? <RotateCcw className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+            {r.status === 'done' ? 'Speak again' : 'Start speaking'}
           </button>
         )}
         <div className="flex-1 min-w-0">
           {recording ? (
             <p className="flex items-center gap-2 text-sm text-red-600 dark:text-red-400 font-medium">
               <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse" aria-hidden="true" />
-              Recording {fmtSecs(r.seconds)} / {fmtSecs(MAX_SECONDS)}
+              Listening {fmtSecs(r.seconds)} / {fmtSecs(MAX_SECONDS)}
             </p>
-          ) : r.blobUrl ? (
-            <div className="space-y-1">
-              <audio controls src={r.blobUrl} className="w-full h-10" />
-              <p className="text-xs text-slate-500">Recorded {fmtSecs(r.seconds)}. Listen back, or record again.</p>
-            </div>
+          ) : r.status === 'done' ? (
+            <p className="text-xs text-slate-500">You spoke for {fmtSecs(r.seconds)}. Check the text below, or speak again.</p>
           ) : (
-            <p className="text-sm text-slate-500">Speak your answer as you would in a real interview (up to 3 minutes).</p>
+            <p className="text-sm text-slate-500">Speak your answer as you would in a real interview (up to 3 minutes). Only the words are kept — your voice is not recorded.</p>
           )}
         </div>
       </div>
@@ -242,7 +196,7 @@ function QuestionStep({ index, total, question, hint, saved, autoRead, speechLan
         <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Transcript {recognitionSupported ? '(filled in as you speak — you can correct it)' : '(type your answer)'}</span>
         <textarea value={recording && r.interim ? `${r.transcript} ${r.interim}`.trim() : r.transcript}
           onChange={(e) => r.setTranscript(e.target.value)} readOnly={recording} rows={5} maxLength={8000}
-          placeholder={recording ? 'Listening…' : 'Your words appear here while you record. You can also type your answer.'}
+          placeholder={recording ? 'Listening…' : 'Your words appear here while you speak. You can also type your answer.'}
           className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white resize-y" />
       </label>
 
@@ -308,7 +262,6 @@ function InterviewDetail({ id, onBack, onDeleted }) {
                   <p className="text-sm font-semibold text-slate-900 dark:text-white" data-no-translate>{a.position}. {a.question}</p>
                   {a.score != null && <span className={`shrink-0 text-sm font-bold ${scoreTone(a.score * 10)}`}>{a.score}/10</span>}
                 </div>
-                {a.hasAudio && <AuthAudio src={`/api/mock-interviews/${data.id}/answers/${a.position}/audio`} />}
                 {a.transcript && <p className="text-sm text-slate-600 dark:text-slate-300 rounded-xl bg-slate-50 dark:bg-slate-800/60 px-3 py-2 whitespace-pre-line" data-no-translate>{a.transcript}</p>}
                 {a.feedback && <p className="text-sm text-slate-700 dark:text-slate-200"><span className="font-medium">Mentor: </span>{a.feedback}</p>}
               </li>
@@ -332,7 +285,7 @@ function HistoryList({ onOpen }) {
         <div className="rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 py-12 text-center">
           <ClipboardList className="w-8 h-8 mx-auto text-slate-300 dark:text-slate-600" aria-hidden="true" />
           <p className="mt-2 text-sm font-medium text-slate-700 dark:text-slate-200">No interviews sent yet</p>
-          <p className="mt-1 text-xs text-slate-500">Record a practice interview and send it to your mentor for a score.</p>
+          <p className="mt-1 text-xs text-slate-500">Answer a practice interview and send it to your mentor for a score.</p>
         </div>
       ) : (
         <ul className={`${card} divide-y divide-slate-100 dark:divide-slate-800`}>
@@ -388,10 +341,7 @@ export function MockInterviewTab({ profile, lang }) {
       .catch(() => setMentors([]));
   }, []);
 
-  // free recorded audio when leaving the page
-  const answersRef = useRef(answers);
-  answersRef.current = answers;
-  useEffect(() => () => { answersRef.current.forEach((a) => a?.blobUrl && URL.revokeObjectURL(a.blobUrl)); stopSpeaking(); }, []);
+  useEffect(() => () => stopSpeaking(), []);
 
   const begin = () => {
     const qs = getQuestionsForCategory(category, count)
@@ -412,7 +362,6 @@ export function MockInterviewTab({ profile, lang }) {
   };
 
   const restart = () => {
-    answers.forEach((a) => a?.blobUrl && URL.revokeObjectURL(a.blobUrl));
     setAnswers([]); setQuestions([]); setPhase('setup'); setSentInfo(null);
   };
 
@@ -426,25 +375,9 @@ export function MockInterviewTab({ profile, lang }) {
         body: { mentorId, category, answers: answers.map((a) => ({ question: a.question, transcript: a.transcript, durationSeconds: a.durationSeconds })) },
       });
       const id = created.data.id;
-      let failed = 0;
-      const withAudio = answers.map((a, i) => ({ a, pos: i + 1 })).filter((x) => x.a.blob);
-      for (let k = 0; k < withAudio.length; k++) {
-        const { a, pos } = withAudio[k];
-        setSending(`Uploading recording ${k + 1} of ${withAudio.length}…`);
-        let ok = false;
-        for (let attempt = 0; attempt < 2 && !ok; attempt++) {
-          try {
-            const res = await fetch(`/api/mock-interviews/${id}/answers/${pos}/audio`, {
-              method: 'PUT', credentials: 'include', headers: { 'Content-Type': a.blob.type || 'audio/webm' }, body: a.blob,
-            });
-            ok = res.ok;
-          } catch { ok = false; }
-        }
-        if (!ok) failed += 1;
-      }
       setSending('Notifying your mentor…');
       await miApi(`/${id}/submit`, { method: 'POST' });
-      setSentInfo({ failed, mentor: mentors.find((m) => m.id === mentorId)?.name || 'your mentor' });
+      setSentInfo({ mentor: mentors.find((m) => m.id === mentorId)?.name || 'your mentor' });
       setPhase('sent');
     } catch (e) {
       setError(e.message);
@@ -460,7 +393,7 @@ export function MockInterviewTab({ profile, lang }) {
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Mock interview</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Answer out loud, then send your recording to your mentor for a score and feedback.</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Answer out loud — your words are written down as you speak — then send the answers to your mentor for a score and feedback.</p>
         </div>
         <div role="tablist" className="flex gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/70">
           {[{ id: 'practice', label: 'Practice', icon: Mic }, { id: 'history', label: 'My results', icon: History }].map((t) => (
@@ -476,7 +409,7 @@ export function MockInterviewTab({ profile, lang }) {
         openId ? <InterviewDetail id={openId} onBack={() => setOpenId(null)} onDeleted={() => setOpenId(null)} /> : <HistoryList onOpen={setOpenId} />
       ) : phase === 'setup' ? (
         <section className={`${card} p-5 sm:p-6 space-y-5`}>
-          {!recordingSupported && <Notice tone="warn">This browser cannot record audio. You can still type your answers — for voice recording use Chrome or Edge.</Notice>}
+          {!recognitionSupported && <Notice tone="warn">Voice typing is not available in this browser. You can still type your answers — to speak them, use Chrome or Edge.</Notice>}
           {noMentor && <Notice tone="warn">No mentor is assigned to you yet, so you can practise but not send your interview for review. An admin assigns mentors.</Notice>}
           <div className="grid sm:grid-cols-2 gap-4">
             <label className="space-y-1.5"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">Interview type</span>
@@ -504,8 +437,8 @@ export function MockInterviewTab({ profile, lang }) {
           </label>
           <ul className="text-sm text-slate-600 dark:text-slate-300 space-y-1.5">
             <li className="flex gap-2"><CheckCircle2 className="w-4 h-4 mt-0.5 text-emerald-600 shrink-0" />Find a quiet place and allow microphone access when asked.</li>
-            <li className="flex gap-2"><CheckCircle2 className="w-4 h-4 mt-0.5 text-emerald-600 shrink-0" />Each answer can be up to 3 minutes. You can listen back and record again.</li>
-            <li className="flex gap-2"><CheckCircle2 className="w-4 h-4 mt-0.5 text-emerald-600 shrink-0" />Your mentor listens to the recordings and scores every answer out of 10.</li>
+            <li className="flex gap-2"><CheckCircle2 className="w-4 h-4 mt-0.5 text-emerald-600 shrink-0" />Each answer can be up to 3 minutes. Your words are written down as you speak; you can correct them or speak again.</li>
+            <li className="flex gap-2"><CheckCircle2 className="w-4 h-4 mt-0.5 text-emerald-600 shrink-0" />No audio is recorded or saved. Your mentor reads your answers and scores each one out of 10.</li>
           </ul>
           <button type="button" onClick={begin} className={btnPrimary}><Play className="w-4 h-4" /> Start interview</button>
         </section>
@@ -517,7 +450,7 @@ export function MockInterviewTab({ profile, lang }) {
           <div className={`${card} p-5 flex flex-wrap items-center justify-between gap-3`}>
             <div>
               <p className="text-base font-semibold text-slate-900 dark:text-white">Review your answers</p>
-              <p className="text-xs text-slate-500 mt-0.5">{category} · {answers.filter((a) => a?.blob).length} of {answers.length} recorded</p>
+              <p className="text-xs text-slate-500 mt-0.5">{category} · {answers.filter((a) => a?.transcript).length} of {answers.length} answered</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => { setIdx(answers.length - 1); setPhase('interview'); }} disabled={!!sending} className={btnGhost}><ChevronLeft className="w-4 h-4" /> Back</button>
@@ -535,7 +468,6 @@ export function MockInterviewTab({ profile, lang }) {
                   <p className="text-sm font-semibold text-slate-900 dark:text-white" data-no-translate>{i + 1}. {a.question}</p>
                   <button type="button" onClick={() => { setIdx(i); setPhase('interview'); }} disabled={!!sending} className="shrink-0 text-xs font-medium text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer">Redo</button>
                 </div>
-                {a.blobUrl ? <audio controls src={a.blobUrl} className="w-full h-10" /> : <p className="text-xs text-slate-500">Typed answer (no recording)</p>}
                 {a.transcript && <p className="text-sm text-slate-600 dark:text-slate-300 rounded-xl bg-slate-50 dark:bg-slate-800/60 px-3 py-2 whitespace-pre-line" data-no-translate>{a.transcript}</p>}
               </li>
             ))}
@@ -546,7 +478,6 @@ export function MockInterviewTab({ profile, lang }) {
           <CheckCircle2 className="w-12 h-12 mx-auto text-emerald-600" />
           <p className="text-lg font-semibold text-slate-900 dark:text-white">Sent for review</p>
           <p className="text-sm text-slate-600 dark:text-slate-300 inline-flex items-center gap-1.5 justify-center"><UserRound className="w-4 h-4" /><span data-no-translate>{sentInfo?.mentor}</span> has been notified. You’ll get a notification when your score is ready.</p>
-          {sentInfo?.failed > 0 && <Notice tone="warn">{sentInfo.failed} recording(s) could not be uploaded; your mentor will see the transcript for those answers.</Notice>}
           <div className="flex flex-wrap justify-center gap-2 pt-2">
             <button type="button" onClick={restart} className={btnGhost}><RotateCcw className="w-4 h-4" /> New interview</button>
             <button type="button" onClick={() => { restart(); setView('history'); }} className={btnPrimary}><History className="w-4 h-4" /> My results</button>

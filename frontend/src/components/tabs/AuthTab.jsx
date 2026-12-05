@@ -10,6 +10,7 @@ import {
   ensureAccountPassword,
   completePasswordSignUp,
   parseGmail,
+  emailProblem,
   passwordProblem,
   nameProblem,
   cleanPersonName,
@@ -41,12 +42,26 @@ function PasswordRules({ password, lang }) {
   );
 }
 
-function Field({ id, label, children }) {
+function Field({ id, label, children, error }) {
   return (
     <label className="block space-y-1.5" htmlFor={id}>
       <span className="text-sm font-medium text-slate-800 dark:text-slate-200">{label}</span>
       {children}
+      {error && <span id={`${id}-error`} role="alert" className="block text-xs text-red-600 dark:text-red-400">{error}</span>}
     </label>
+  );
+}
+
+/** Email input that explains what is wrong once the student leaves the field (and while they fix it). */
+function EmailInput({ id, label = 'Email', value, onChange, autoComplete }) {
+  const [touched, setTouched] = useState(false);
+  const error = touched && value.trim() ? emailProblem(value) : null;
+  return (
+    <Field id={id} label={label} error={error}>
+      <input id={id} type="email" autoComplete={autoComplete} value={value} onChange={(e) => onChange(e.target.value)} onBlur={() => setTouched(true)}
+        placeholder="you@example.com" aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined}
+        className={`${inputClass} ${error ? 'border-red-400 dark:border-red-500' : ''}`} required />
+    </Field>
   );
 }
 
@@ -375,9 +390,7 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
                     or use email and password
                     <span className="flex-1 h-px bg-slate-200 dark:bg-slate-700" />
                   </div>
-                  <Field id="gmail" label="Email">
-                    <input id="gmail" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={inputClass} required />
-                  </Field>
+                  <EmailInput id="gmail" value={email} onChange={setEmail} autoComplete="username" />
                   <Field id="password" label="Password">
                     <input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} required />
                   </Field>
@@ -407,9 +420,7 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
                       <input id="last" value={lastName} onChange={(e) => setLastName(e.target.value)} className={inputClass} />
                     </Field>
                   </div>
-                  <Field id="gmail-up" label="Email">
-                    <input id="gmail-up" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={inputClass} required />
-                  </Field>
+                  <EmailInput id="gmail-up" value={email} onChange={setEmail} autoComplete="username" />
                   <Field id="pw-up" label="Password">
                     <input id="pw-up" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} required />
                     <PasswordRules password={password} lang={lang} />
@@ -440,9 +451,7 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     Password reset works only for accounts created with email and password. If you used Continue with Gmail, go back and use that button instead.
                   </p>
-                  <Field id="gmail-fg" label="Registered email">
-                    <input id="gmail-fg" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={inputClass} required />
-                  </Field>
+                  <EmailInput id="gmail-fg" label="Registered email" value={email} onChange={setEmail} />
                   <button type="submit" disabled={busy} className="ns-btn-solid ns-btn-lg w-full">
                     {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Send reset OTP'}
                   </button>

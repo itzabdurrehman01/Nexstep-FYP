@@ -101,9 +101,14 @@ export function EducationLevelForm({ initial, lang = 'en', onSaved, submitLabel,
   const needsMatric = Boolean(level);
   const needsFsc = ['class11', 'class12', 'university'].includes(level);
   const needsEntry = ['class12', 'university'].includes(level);
+  // 1st-year students have no FSc result yet: the field is only for someone repeating 1st year.
+  const fscRequired = ['class12', 'university'].includes(level);
+  // University students have already sat their entry test, so the score is required there.
+  const entryRequired = level === 'university';
   const canSave = level && (!streams.length || stream) && institution.trim() && startedAt && (!custom || promotionDate)
     && (!needsMatric || Number(matricPct) > 0)
-    && (!needsFsc || Number(fscPct) > 0);
+    && (!fscRequired || Number(fscPct) > 0)
+    && (!entryRequired || String(entryTestScore).trim() !== '');
 
   const pickLevel = (id) => {
     setLevel(id);
@@ -116,7 +121,7 @@ export function EducationLevelForm({ initial, lang = 'en', onSaved, submitLabel,
   const save = async (e) => {
     e.preventDefault();
     if (!canSave) {
-      setNotice({ tone: 'error', title: 'Could not save yet', message: 'Choose your class, group / stream, institute and marks, then tap Continue again.' });
+      setNotice({ tone: 'error', title: 'Could not save yet', message: entryRequired && String(entryTestScore).trim() === '' ? 'Enter your entry test score (ECAT, MDCAT, NAT or your university test), then tap Continue again.' : 'Choose your class, group / stream, institute and marks, then tap Continue again.' });
       return;
     }
     const marksProblem = percentProblem(matricPct, 'Matric percentage')
@@ -252,15 +257,19 @@ export function EducationLevelForm({ initial, lang = 'en', onSaved, submitLabel,
             )}
             {needsFsc && (
               <label className="block space-y-1">
-                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{lang === 'ur' ? 'ایف ایس سی / انٹر %' : 'FSc / Inter %'}</span>
-                <input type="number" min={1} max={100} step="0.1" required value={fscPct} onChange={(e) => setFscPct(e.target.value)}
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                  {level === 'class11'
+                    ? (lang === 'ur' ? 'ایف ایس سی پارٹ 1 % (اختیاری — صرف اگر آپ پہلا سال دہرا رہے ہیں)' : 'FSc Part 1 % (optional — only if repeating 1st year)')
+                    : (lang === 'ur' ? 'ایف ایس سی / انٹر %' : 'FSc / Inter %')}
+                </span>
+                <input type="number" min={1} max={100} step="0.1" required={fscRequired} value={fscPct} onChange={(e) => setFscPct(e.target.value)}
                   className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white" />
               </label>
             )}
             {needsEntry && (
               <label className="block space-y-1">
-                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{lang === 'ur' ? 'اینٹری ٹیسٹ %' : 'Entry test % (optional)'}</span>
-                <input type="number" min={0} max={100} step="0.1" value={entryTestScore} onChange={(e) => setEntryTestScore(e.target.value)}
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{entryRequired ? (lang === 'ur' ? 'اینٹری ٹیسٹ %' : 'Entry test %') : (lang === 'ur' ? 'اینٹری ٹیسٹ % (اختیاری)' : 'Entry test % (optional)')}</span>
+                <input type="number" min={0} max={100} step="0.1" required={entryRequired} value={entryTestScore} onChange={(e) => setEntryTestScore(e.target.value)}
                   className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white" />
               </label>
             )}

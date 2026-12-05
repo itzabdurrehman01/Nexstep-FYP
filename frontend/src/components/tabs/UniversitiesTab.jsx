@@ -355,7 +355,7 @@ export function UniversitiesTab({ profile, lang }) {
       </AnimatePresence>
 
       {viewMode === 'map' && (
-        <CityMap universities={unis} studentCity={profile?.city || ''} lang={lang} />
+        <CityMap universities={allUnis} studentCity={profile?.city || ''} lang={lang} />
       )}
 
       {viewMode === 'grid' && <AnimatePresence mode="wait">

@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Compass, Sparkles, Target, GraduationCap, Users, CalendarClock, Mic, ShieldCheck, ArrowRight, Building2, Lock, FileText, Cookie,
+  Mail, Send, Loader2, CheckCircle2,
 } from 'lucide-react';
+import { emailProblem, nameProblem } from '../../auth/accountRules.js';
 
 const wrap = 'lp-container max-w-4xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-12';
 const h1 = 'text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900 dark:text-white';
@@ -27,7 +29,7 @@ const FEATURES = [
   { icon: Users, title: 'Real mentors', text: 'An admin assigns you a mentor. Book sessions and get your mock interviews scored.' },
   { icon: CalendarClock, title: 'Alerts that matter', text: 'Set reminders for exams, admissions and deadlines and get notified on time.' },
   { icon: Mic, title: 'Voice & Urdu', text: 'Use the whole portal in English or Urdu and practise speaking with the voice tools.' },
-  { icon: ShieldCheck, title: 'Your data stays yours', text: 'Sign in securely with Google or email. Recordings are shared only with your own mentor.' },
+  { icon: ShieldCheck, title: 'Your data stays yours', text: 'Sign in securely with Google or email. Voice answers are kept as text only and shared only with your own mentor.' },
 ];
 
 /** Public "About us" page — no sign-in needed. */
@@ -70,6 +72,7 @@ export function AboutPage({ onNavigate }) {
 
       <section className="flex flex-wrap gap-3">
         <button type="button" onClick={() => onNavigate?.('auth')} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium cursor-pointer">Get started free <ArrowRight className="w-4 h-4" /></button>
+        <button type="button" onClick={() => onNavigate?.('contact')} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"><Mail className="w-4 h-4" />Contact us</button>
         <button type="button" onClick={() => onNavigate?.('helpCenter')} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">Help centre</button>
       </section>
     </div>
@@ -85,7 +88,7 @@ const LIST = 'list-disc ps-5 space-y-1.5';
 export function PrivacyPage({ onNavigate }) {
   return (
     <div className={wrap}>
-      <PageHead icon={Lock} eyebrow="Privacy" title="How NexStep handles your information" intro="This page explains, in plain words, what we store and why. Last updated October 2026." />
+      <PageHead icon={Lock} eyebrow="Privacy" title="How NexStep handles your information" intro="This page explains, in plain words, what we store and why. Last updated December 2026." />
       <Section title="Signing in">
         <p>Sign-in is handled by Clerk. If you sign in with Google, we receive your name, email address and profile photo from your Google account so your profile is filled in for you. We never see your Google password.</p>
       </Section>
@@ -93,8 +96,9 @@ export function PrivacyPage({ onNavigate }) {
         <ul className={LIST}>
           <li>Your profile: name, email, photo, class or level, group, city, marks, skills and goals you enter.</li>
           <li>Interest quiz results, saved careers, calendar alerts and your notification and display preferences.</li>
-          <li>Mentor sessions and mock interviews, including the audio you record for your mentor.</li>
-          <li>Payment submissions: plan, amount, transaction ID, the name and number you paid from and an optional receipt screenshot. We do not store card or bank passwords or PINs.</li>
+          <li>Mentor sessions and mock interviews. When you answer out loud, your speech is turned into text and only the text is saved — no audio is recorded, stored, played back or downloaded.</li>
+          <li>Payment submissions: plan, amount, transaction ID, the name and number you paid from and the payment slip you upload. We do not store card or bank passwords or PINs.</li>
+          <li>Messages you send through the Contact us form.</li>
         </ul>
       </Section>
       <Section title="Who can see it">
@@ -112,10 +116,10 @@ export function PrivacyPage({ onNavigate }) {
         <ul className={LIST}>
           <li>Edit your profile and preferences any time in Settings.</li>
           <li>Turn email, pop-up and browser notifications on or off in Settings → Preferences.</li>
-          <li>To delete your account or ask a question about your data, contact us through the Help centre.</li>
+          <li>To delete your account or ask a question about your data, send us a message from the Contact us page.</li>
         </ul>
       </Section>
-      <button type="button" onClick={() => onNavigate?.('helpCenter')} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">Contact us via the Help centre</button>
+      <button type="button" onClick={() => onNavigate?.('contact')} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"><Mail className="w-4 h-4" />Contact us</button>
     </div>
   );
 }
@@ -124,7 +128,7 @@ export function PrivacyPage({ onNavigate }) {
 export function TermsPage({ onNavigate }) {
   return (
     <div className={wrap}>
-      <PageHead icon={FileText} eyebrow="Terms of use" title="Using NexStep" intro="By creating an account you agree to these terms. Last updated October 2026." />
+      <PageHead icon={FileText} eyebrow="Terms of use" title="Using NexStep" intro="By creating an account you agree to these terms. Last updated December 2026." />
       <Section title="Guidance, not guarantees">
         <p>Career matches, skill plans and other suggestions are guidance based on the information you give and the data we hold. They do not guarantee admission, scholarships, jobs or results. Always confirm dates, fees and requirements with the official institution.</p>
       </Section>
@@ -138,9 +142,9 @@ export function TermsPage({ onNavigate }) {
       <Section title="Premium and payments">
         <ul className={LIST}>
           <li>Premium is paid by JazzCash, Easypaisa or bank transfer to the account shown on the Plans page.</li>
-          <li>Premium starts after an administrator verifies your transaction ID. Submitting a false transaction ID may lead to the account being suspended.</li>
+          <li>Send the transaction ID and the payment slip from the Plans page. Premium starts only after an administrator checks and approves them; if the payment cannot be confirmed, the request is rejected. Submitting a false transaction ID or slip may lead to the account being suspended.</li>
           <li>Paying again before your plan ends adds the new period to your remaining time.</li>
-          <li>For questions about a payment, contact us through the Help centre.</li>
+          <li>For questions about a payment, send us a message from the Contact us page.</li>
         </ul>
       </Section>
       <Section title="Mentors">
@@ -150,6 +154,91 @@ export function TermsPage({ onNavigate }) {
         <p>We may update these terms as NexStep grows. The date at the top shows the latest version.</p>
       </Section>
       <button type="button" onClick={() => onNavigate?.('privacy')} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"><Cookie className="w-4 h-4" />Read the privacy page</button>
+    </div>
+  );
+}
+
+function FieldError({ text }) {
+  return text ? <p className="text-xs text-red-600 dark:text-red-400" role="alert">{text}</p> : null;
+}
+
+/** Public "Contact us" page: the form emails the NexStep team. */
+export function ContactPage({ onNavigate, profile }) {
+  const fullName = [profile?.firstName, profile?.lastName].filter(Boolean).join(' ') || profile?.name || '';
+  const [form, setForm] = useState({ name: fullName, email: profile?.email || '', subject: '', message: '', website: '' });
+  const [touched, setTouched] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [sent, setSent] = useState(false);
+  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+
+  const problems = {
+    name: nameProblem(form.name, 'Name'),
+    email: emailProblem(form.email),
+    subject: form.subject.trim().length < 3 ? 'Add a short subject (at least 3 characters).' : null,
+    message: form.message.trim().length < 10 ? 'Write your message (at least 10 characters).' : null,
+  };
+  const show = (k) => touched[k] && problems[k];
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setTouched({ name: true, email: true, subject: true, message: true });
+    if (Object.values(problems).some(Boolean)) return;
+    setBusy(true); setError('');
+    try {
+      const res = await fetch('/api/contact', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...form, name: form.name.trim(), email: form.email.trim(), subject: form.subject.trim(), message: form.message.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(data.error || 'Your message could not be sent. Please try again.'); return; }
+      setSent(true);
+    } catch {
+      setError('Your message could not be sent. Check your connection and try again.');
+    } finally { setBusy(false); }
+  };
+
+  const input = 'w-full rounded-xl border bg-white dark:bg-slate-950 px-3.5 py-2.5 text-sm text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-emerald-500/30';
+  const border = (k) => (show(k) ? 'border-red-400 dark:border-red-500' : 'border-slate-200 dark:border-slate-700');
+
+  return (
+    <div className={wrap}>
+      <PageHead icon={Mail} eyebrow="Contact us" title="Send the NexStep team a message"
+        intro="Questions about your account, a payment, a mentor or your data? Write to us here and we will reply to your email." />
+      {sent ? (
+        <section className={`${card} text-center space-y-3 py-10`}>
+          <CheckCircle2 className="w-10 h-10 mx-auto text-emerald-600" aria-hidden="true" />
+          <h2 className={h2}>Message sent</h2>
+          <p className={p}>Thank you. We will reply to <strong data-no-translate>{form.email.trim()}</strong>.</p>
+          <div className="flex flex-wrap justify-center gap-2 pt-2">
+            <button type="button" onClick={() => { setSent(false); setForm((f) => ({ ...f, subject: '', message: '' })); setTouched({}); }} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer">Send another message</button>
+            <button type="button" onClick={() => onNavigate?.('helpCenter')} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium cursor-pointer">Help centre</button>
+          </div>
+        </section>
+      ) : (
+        <form onSubmit={submit} noValidate className={`${card} space-y-4`}>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <label className="block space-y-1.5"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">Your name</span>
+              <input value={form.name} onChange={(e) => set('name', e.target.value)} onBlur={() => setTouched((t) => ({ ...t, name: true }))} maxLength={50} autoComplete="name" aria-invalid={!!show('name')} className={`${input} ${border('name')}`} />
+              <FieldError text={show('name')} /></label>
+            <label className="block space-y-1.5"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">Your email</span>
+              <input type="email" value={form.email} onChange={(e) => set('email', e.target.value)} onBlur={() => setTouched((t) => ({ ...t, email: true }))} maxLength={254} autoComplete="email" aria-invalid={!!show('email')} className={`${input} ${border('email')}`} />
+              <FieldError text={show('email')} /></label>
+          </div>
+          <label className="block space-y-1.5"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">Subject</span>
+            <input value={form.subject} onChange={(e) => set('subject', e.target.value)} onBlur={() => setTouched((t) => ({ ...t, subject: true }))} maxLength={150} placeholder="e.g. Question about my Premium payment" aria-invalid={!!show('subject')} className={`${input} ${border('subject')}`} />
+            <FieldError text={show('subject')} /></label>
+          <label className="block space-y-1.5"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">Message</span>
+            <textarea rows={6} value={form.message} onChange={(e) => set('message', e.target.value)} onBlur={() => setTouched((t) => ({ ...t, message: true }))} maxLength={5000} aria-invalid={!!show('message')} className={`${input} ${border('message')} resize-y`} />
+            <span className="flex justify-between gap-2"><FieldError text={show('message')} /><span className="ms-auto text-[11px] text-slate-400">{form.message.length}/5000</span></span></label>
+          {/* hidden from people; bots that fill it in are ignored */}
+          <input type="text" name="website" value={form.website} onChange={(e) => set('website', e.target.value)} tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
+          {error && <p role="alert" className="rounded-xl bg-red-50 dark:bg-red-950/40 px-3 py-2 text-sm text-red-700 dark:text-red-300">{error}</p>}
+          <button type="submit" disabled={busy} className="inline-flex items-center gap-2 h-11 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-sm font-medium cursor-pointer">
+            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />} Send message
+          </button>
+        </form>
+      )}
     </div>
   );
 }

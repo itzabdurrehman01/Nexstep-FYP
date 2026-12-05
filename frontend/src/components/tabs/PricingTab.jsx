@@ -61,12 +61,15 @@ function Checkout({ plan, methods, instructions, email, onClose, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
-    if (file && file.size > 3 * 1024 * 1024) { setError('The screenshot must be 3 MB or smaller.'); return; }
+    if (!file) { setError('Attach the payment slip (a screenshot or photo of the receipt) so the admin can check it.'); return; }
+    if (file.size > 3 * 1024 * 1024) { setError('The payment slip must be 3 MB or smaller.'); return; }
     setBusy(true);
     try {
       const res = await api('/api/payments/manual', { method: 'POST', body: { ...form, planSlug: plan.slug, method, paidAt: new Date(form.paidAt).toISOString() } });
-      if (file) {
-        await fetch(`/api/payments/manual/${res.data.id}/receipt`, { method: 'PUT', credentials: 'include', headers: { 'Content-Type': file.type }, body: file }).catch(() => {});
+      const up = await fetch(`/api/payments/manual/${res.data.id}/receipt`, { method: 'PUT', credentials: 'include', headers: { 'Content-Type': file.type }, body: file }).catch(() => null);
+      if (!up?.ok) {
+        setError('Your details were sent, but the payment slip did not upload. Withdraw this submission on the Pricing page and send it again with a smaller image (PNG or JPG, up to 3 MB).');
+        return;
       }
       onDone();
     } catch (err) { setError(err.message); } finally { setBusy(false); }
@@ -126,7 +129,7 @@ function Checkout({ plan, methods, instructions, email, onClose, onDone }) {
           </div>
           <label className="block space-y-1"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">When did you pay?</span>
             <input type="datetime-local" value={form.paidAt} max={nowLocal()} onChange={(e) => set('paidAt', e.target.value)} required className={inputCls} /></label>
-          <label className="block space-y-1"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">Receipt screenshot (optional, speeds up approval)</span>
+          <label className="block space-y-1"><span className="text-xs font-medium text-slate-600 dark:text-slate-300">Payment slip (screenshot or photo of the receipt) — required</span>
             <span className="flex items-center gap-2">
               <span className={`${btnGhost} h-9 relative`}><Upload className="w-4 h-4" />{file ? 'Change file' : 'Choose image'}
                 <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setFile(e.target.files?.[0] || null)} className="absolute inset-0 opacity-0 cursor-pointer" /></span>
@@ -287,7 +290,7 @@ export function PricingTab({ onNavigate }) {
         <ol className="space-y-2 text-sm text-slate-600 dark:text-slate-300 list-decimal ps-5">
           <li>Choose a Premium plan and a payment method (JazzCash, Easypaisa or bank transfer).</li>
           <li>Send the exact amount to the account shown, from your own app or a shop.</li>
-          <li>Enter the transaction ID from your SMS or receipt. A screenshot helps.</li>
+          <li>Enter the transaction ID from your SMS or receipt and attach the payment slip. Premium unlocks once an admin approves it.</li>
           <li>An admin verifies it, usually within 24 hours, and Premium switches on. If something does not match, you get the reason and can submit again.</li>
         </ol>
       </section>

@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import {
   CheckCircle2,
   Heart,
@@ -7,6 +7,7 @@ import {
   Search,
   Send,
   Sparkles,
+  Trash2,
   Users,
   X,
 } from 'lucide-react';
@@ -55,6 +56,19 @@ const COPY = {
     cancel: 'Cancel',
     publish: 'Publish question',
     publishFailed: 'Could not publish your question. Please check your connection and try again.',
+    reply: 'Reply',
+    hideReplies: 'Hide replies',
+    replyPlaceholder: 'Write a reply…',
+    sendReply: 'Send',
+    noReplies: 'No replies yet. Be the first to help.',
+    signInToReply: 'Sign in to reply.',
+    delete: 'Delete',
+    confirmDelete: 'Delete this conversation and all its replies?',
+    confirmReply: 'Delete this reply?',
+    yesDelete: 'Yes, delete',
+    keep: 'Keep',
+    you: 'You',
+    actionFailed: 'That did not work. Please try again.',
   },
   ur: {
     eyebrow: 'وہ لوگ جو مل کر اپنا راستہ تلاش کر رہے ہیں',
@@ -82,11 +96,119 @@ const COPY = {
     cancel: 'منسوخ کریں',
     publish: 'سوال شائع کریں',
     publishFailed: 'آپ کا سوال شائع نہیں ہو سکا۔ کنکشن چیک کر کے دوبارہ کوشش کریں۔',
+    reply: 'جواب دیں',
+    hideReplies: 'جوابات چھپائیں',
+    replyPlaceholder: 'اپنا جواب لکھیں…',
+    sendReply: 'بھیجیں',
+    noReplies: 'ابھی کوئی جواب نہیں۔ سب سے پہلے مدد کریں۔',
+    signInToReply: 'جواب دینے کے لیے سائن اِن کریں۔',
+    delete: 'حذف کریں',
+    confirmDelete: 'یہ گفتگو اور اس کے تمام جوابات حذف کریں؟',
+    confirmReply: 'یہ جواب حذف کریں؟',
+    yesDelete: 'ہاں، حذف کریں',
+    keep: 'رہنے دیں',
+    you: 'آپ',
+    actionFailed: 'یہ کام نہیں ہو سکا۔ دوبارہ کوشش کریں۔',
   },
 };
 
 import { useAuth } from '../../context/AuthContext.jsx';
 import { SampleDataNotice } from '../common/SearchableSelect.jsx';
+
+const shortDate = (d) => new Date(d).toLocaleDateString('en-PK', { month: 'short', day: 'numeric', year: '2-digit' });
+
+/** Two-step delete: the first click asks, the second deletes. No browser dialog. */
+function ConfirmDelete({ copy, question, onConfirm, small = false }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!asking) {
+    return (
+      <button type="button" onClick={() => setAsking(true)} aria-label={copy.delete}
+        className={`inline-flex items-center gap-1 font-extrabold text-slate-400 transition hover:text-red-600 dark:hover:text-red-400 ${small ? 'text-[11px]' : 'text-xs'}`}>
+        <Trash2 className={small ? 'h-3.5 w-3.5' : 'h-4 w-4'} /> {copy.delete}
+      </button>
+    );
+  }
+  return (
+    <span role="alert" className="inline-flex flex-wrap items-center gap-2 text-[11px] font-bold text-red-700 dark:text-red-300">
+      {question}
+      <button type="button" disabled={busy} onClick={async () => { setBusy(true); try { await onConfirm(); } finally { setBusy(false); setAsking(false); } }}
+        className="rounded-lg bg-red-600 px-2 py-1 text-white hover:bg-red-500 disabled:opacity-60">{copy.yesDelete}</button>
+      <button type="button" onClick={() => setAsking(false)} className="rounded-lg bg-slate-100 px-2 py-1 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200">{copy.keep}</button>
+    </span>
+  );
+}
+
+/** Replies under one post: read them, add one, delete your own. */
+function PostThread({ postId, copy, apiFetch, signedIn, onCountChange }) {
+  const [replies, setReplies] = useState(null);
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+  const countRef = useRef(onCountChange);
+  useEffect(() => { countRef.current = onCountChange; });
+
+  const load = useCallback(async () => {
+    try {
+      const res = await apiFetch(`/api/forum/posts/${postId}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(data.error || copy.actionFailed); setReplies([]); return; }
+      const list = Array.isArray(data?.data?.replies) ? data.data.replies : [];
+      setReplies(list);
+      countRef.current?.(list.length);
+    } catch { setError(copy.actionFailed); setReplies([]); }
+  }, [apiFetch, postId, copy.actionFailed]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const send = async (event) => {
+    event.preventDefault();
+    if (!text.trim()) return;
+    setSending(true); setError('');
+    try {
+      const res = await apiFetch(`/api/forum/posts/${postId}/reply`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ body: text.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(data.error || copy.actionFailed); return; }
+      setText('');
+      await load();
+    } catch { setError(copy.actionFailed); } finally { setSending(false); }
+  };
+
+  const remove = async (id) => {
+    setError('');
+    const res = await apiFetch(`/api/forum/replies/${id}`, { method: 'DELETE' }).catch(() => null);
+    if (!res?.ok) { setError(copy.actionFailed); return; }
+    await load();
+  };
+
+  return (
+    <div className="mt-4 space-y-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-950/50">
+      {replies === null ? <p className="text-xs text-slate-500">…</p> : replies.length === 0 ? (
+        <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">{copy.noReplies}</p>
+      ) : replies.map((r) => (
+        <div key={r.id} className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-extrabold text-slate-700 dark:text-slate-200">{r.is_mine ? copy.you : (r.author_name || 'NexStep Student')} <span className="font-semibold text-slate-400">· {shortDate(r.created_at)}</span></p>
+            {r.is_mine && <ConfirmDelete small copy={copy} question={copy.confirmReply} onConfirm={() => remove(r.id)} />}
+          </div>
+          <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-600 dark:text-slate-300">{r.body}</p>
+        </div>
+      ))}
+      {signedIn ? (
+        <form onSubmit={send} className="flex gap-2">
+          <input value={text} onChange={(e) => setText(e.target.value)} placeholder={copy.replyPlaceholder} maxLength={3000} aria-label={copy.replyPlaceholder}
+            className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none focus:border-emerald-400 dark:border-slate-700 dark:bg-slate-900 dark:text-white" />
+          <button type="submit" disabled={sending || !text.trim()} className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-extrabold text-white hover:bg-emerald-400 disabled:opacity-50">
+            <Send className="h-3.5 w-3.5" /> {copy.sendReply}
+          </button>
+        </form>
+      ) : <p className="text-xs text-slate-500">{copy.signInToReply}</p>}
+      {error && <p role="alert" className="text-xs font-semibold text-red-600 dark:text-red-400">{error}</p>}
+    </div>
+  );
+}
 
 export function CommunityTab({ profile, lang = 'en' }) {
   const copy = COPY[lang === 'ur' ? 'ur' : 'en'];
@@ -100,13 +222,15 @@ export function CommunityTab({ profile, lang = 'en' }) {
   const [newContent, setNewContent] = useState('');
   const [newTag, setNewTag]       = useState('ECAT & Entry Tests');
   const [submitting, setSubmitting] = useState(false);
+  const [openThread, setOpenThread] = useState(null);
+  const [actionError, setActionError] = useState('');
 
   // Load posts from DB on mount + on tag change
   const loadPosts = useCallback(async (tag) => {
     try {
       const params = new URLSearchParams({ limit: '30' });
       if (tag && tag !== 'All') params.set('category', tag);
-      const res = await fetch(`/api/forum/posts?${params}`);
+      const res = await apiFetch(`/api/forum/posts?${params}`);
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data.data)) {
@@ -114,22 +238,24 @@ export function CommunityTab({ profile, lang = 'en' }) {
             id:           p.id,
             author:       p.author_name || 'NexStep Student',
             avatar:       (p.author_name || 'N')[0],
-            timeAgo:      new Date(p.created_at).toLocaleDateString('en-PK', { month:'short', day:'numeric', year:'2-digit' }),
+            timeAgo:      shortDate(p.created_at),
             category:     p.category,
             title:        p.title,
             content:      p.body,
             likes:        p.vote_count || 0,
             commentsCount: p.reply_count || 0,
             solved:       p.is_solved || false,
+            likedByMe:    Boolean(p.liked_by_me),
+            isMine:       Boolean(p.is_mine),
             _dbId:        p.id,
           }));
           setPosts(dbPosts);
         }
       }
     } catch { /* keep the posts already shown */ }
-  }, []);
+  }, [apiFetch]);
 
-  useEffect(() => { loadPosts(selectedTag); }, [selectedTag]);
+  useEffect(() => { loadPosts(selectedTag); }, [selectedTag, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const visiblePosts = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -141,15 +267,36 @@ export function CommunityTab({ profile, lang = 'en' }) {
     });
   }, [posts, query, selectedTag]);
 
-  const handleLike = async (id) => {
-    setPosts((current) => current.map((post) => (
-      post.id === id ? { ...post, likes: post.likes + 1 } : post
-    )));
-    // Persist vote to backend if it's a DB post
-    if (user) {
-      apiFetch(`/api/forum/posts/${id}/vote`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ value: 1 }) }).catch(()=>{});
+  /** One like per student: clicking again removes the like. The count always comes from the server. */
+  const handleLike = async (post) => {
+    if (!user) return;
+    setActionError('');
+    const liked = !post.likedByMe;
+    setPosts((current) => current.map((p) => (p.id === post.id ? { ...p, likedByMe: liked, likes: Math.max(0, p.likes + (liked ? 1 : -1)) } : p)));
+    try {
+      const res = await apiFetch(`/api/forum/posts/${post.id}/vote`, liked
+        ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ value: 1 }) }
+        : { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error();
+      setPosts((current) => current.map((p) => (p.id === post.id ? { ...p, likedByMe: Boolean(data.likedByMe), likes: Number(data.voteCount) || 0 } : p)));
+    } catch {
+      setActionError(copy.actionFailed);
+      loadPosts(selectedTag);
     }
   };
+
+  const handleDeletePost = async (id) => {
+    setActionError('');
+    const res = await apiFetch(`/api/forum/posts/${id}`, { method: 'DELETE' }).catch(() => null);
+    if (!res?.ok) { setActionError(copy.actionFailed); return; }
+    if (openThread === id) setOpenThread(null);
+    setPosts((current) => current.filter((p) => p.id !== id));
+  };
+
+  const setReplyCount = useCallback((id, n) => {
+    setPosts((current) => current.map((p) => (p.id === id && p.commentsCount !== n ? { ...p, commentsCount: n } : p)));
+  }, []);
 
   const handleCreatePost = async (event) => {
     event.preventDefault();
@@ -227,6 +374,7 @@ export function CommunityTab({ profile, lang = 'en' }) {
           <h2 className="text-lg font-black tracking-[-0.035em] text-slate-900 dark:text-white">{copy.recent}</h2>
           <span className="text-xs font-bold text-slate-500 dark:text-slate-400">{visiblePosts.length} {copy.discussions}</span>
         </div>
+        {actionError && <p role="alert" className="mb-3 rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-300">{actionError}</p>}
         <div className="space-y-3">
           <AnimatePresence mode="popLayout">
             {visiblePosts.map((post, index) => (
@@ -234,17 +382,27 @@ export function CommunityTab({ profile, lang = 'en' }) {
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-300 text-sm font-black text-slate-950 shadow-inner">{post.avatar}</span>
-                    <div className="min-w-0"><h3 className="truncate text-xs font-extrabold text-slate-800 dark:text-slate-100">{post.author}</h3><p className="mt-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">{post.timeAgo} <span className="px-1">•</span> {categoryLabel(post.category, lang)}</p></div>
+                    <div className="min-w-0"><h3 className="truncate text-xs font-extrabold text-slate-800 dark:text-slate-100">{post.isMine ? copy.you : post.author}</h3><p className="mt-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">{post.timeAgo} <span className="px-1">•</span> {categoryLabel(post.category, lang)}</p></div>
                   </div>
                   {post.solved && <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-extrabold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" /> <span className="hidden sm:inline">{copy.solved}</span></span>}
                 </div>
                 <h3 className="mt-5 text-base font-black tracking-[-0.025em] text-slate-900 dark:text-white sm:text-lg">{post.title}</h3>
                 <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">{post.content}</p>
                 <div className="mt-4 flex flex-wrap gap-1.5">{post.tags?.map((tag) => <span key={tag} className="rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-400">#{categoryLabel(tag, lang)}</span>)}</div>
-                <div className="mt-5 flex items-center gap-5 border-t border-slate-100 pt-3.5 dark:border-slate-800">
-                  <button onClick={() => handleLike(post.id)} className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-500 transition hover:text-rose-500 dark:text-slate-400"><Heart className="h-4 w-4" /> {post.likes} {copy.helpfulLabel}</button>
-                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-500 dark:text-slate-400"><MessageCircle className="h-4 w-4" /> {post.commentsCount} {copy.replies}</span>
+                <div className="mt-5 flex flex-wrap items-center gap-5 border-t border-slate-100 pt-3.5 dark:border-slate-800">
+                  <button onClick={() => handleLike(post)} disabled={!user} aria-pressed={post.likedByMe}
+                    className={`inline-flex items-center gap-1.5 text-xs font-extrabold transition disabled:cursor-not-allowed ${post.likedByMe ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500 hover:text-rose-500 dark:text-slate-400'}`}>
+                    <Heart className={`h-4 w-4 ${post.likedByMe ? 'fill-current' : ''}`} /> {post.likes} {copy.helpfulLabel}
+                  </button>
+                  <button onClick={() => setOpenThread(openThread === post.id ? null : post.id)} aria-expanded={openThread === post.id}
+                    className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-500 transition hover:text-emerald-600 dark:text-slate-400">
+                    <MessageCircle className="h-4 w-4" /> {post.commentsCount} {copy.replies} · {openThread === post.id ? copy.hideReplies : copy.reply}
+                  </button>
+                  {post.isMine && <span className="ml-auto"><ConfirmDelete copy={copy} question={copy.confirmDelete} onConfirm={() => handleDeletePost(post.id)} /></span>}
                 </div>
+                {openThread === post.id && (
+                  <PostThread postId={post.id} copy={copy} apiFetch={apiFetch} signedIn={Boolean(user)} onCountChange={(n) => setReplyCount(post.id, n)} />
+                )}
               </motion.article>
             ))}
           </AnimatePresence>

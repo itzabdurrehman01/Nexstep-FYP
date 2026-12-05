@@ -103,6 +103,8 @@ export function DashboardTab({ profile, onNavigate, lang }) {
   const matchingSkills = topCareer?.have ?? [];
   const skillTotal = matchingSkills.length + missingSkills.length;
   const skillMatchPct = skillTotal ? Math.round((matchingSkills.length / skillTotal) * 100) : 0;
+  // skill match only means something once the student has added skills
+  const hasSkills = Array.isArray(profile?.skills) && profile.skills.length > 0;
   const factors = topCareer?.factors?.length ? topCareer.factors : null;
 
   const profilePct = useMemo(() => {
@@ -378,7 +380,7 @@ export function DashboardTab({ profile, onNavigate, lang }) {
             valueColor: 'text-blue-600 dark:text-blue-400',
             tab: 'skillGap',
           },
-        ].filter((s) => can(s.tab)).map((s, i) => {
+        ].filter((s) => can(s.tab) && (hasSkills || s.label !== 'Skill Match')).map((s, i) => {
           const Icon = s.icon;
           return (
             <motion.div key={i} variants={item}
@@ -470,50 +472,64 @@ export function DashboardTab({ profile, onNavigate, lang }) {
                 )}
               </div>
 
-              {/* Skills */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800/60 space-y-2.5">
-                  <h5 className="text-xs font-extrabold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4" /> Matching Skills
-                  </h5>
-                  {matchingSkills.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {matchingSkills.slice(0, 6).map((sk, i) => (
-                        <span key={i} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
-                          <CheckCircle2 className="w-3 h-3 shrink-0" />
-                          {sk}
-                        </span>
-                      ))}
-                      {matchingSkills.length > 6 && (
-                        <span className="text-[11px] text-emerald-600 dark:text-emerald-400 self-center font-bold">+{matchingSkills.length - 6} more</span>
-                      )}
-                    </div>
-                  ) : (
-                    <p className="text-[11px] text-emerald-700/70 dark:text-emerald-300/60 italic">Build your skills list to see matches.</p>
-                  )}
-                </div>
+              {/* Skills — only once the student has added some */}
+              {hasSkills ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800/60 space-y-2.5">
+                    <h5 className="text-xs font-extrabold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4" /> Matching Skills
+                    </h5>
+                    {matchingSkills.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {matchingSkills.slice(0, 6).map((sk, i) => (
+                          <span key={i} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
+                            <CheckCircle2 className="w-3 h-3 shrink-0" />
+                            {sk}
+                          </span>
+                        ))}
+                        {matchingSkills.length > 6 && (
+                          <span className="text-[11px] text-emerald-600 dark:text-emerald-400 self-center font-bold">+{matchingSkills.length - 6} more</span>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-emerald-700/70 dark:text-emerald-300/60 italic">Build your skills list to see matches.</p>
+                    )}
+                  </div>
 
-                <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/60 space-y-2.5">
-                  <h5 className="text-xs font-extrabold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
-                    <AlertTriangle className="w-4 h-4" /> Skills to Develop
-                  </h5>
-                  {missingSkills.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {missingSkills.slice(0, 6).map((sk, i) => (
-                        <span key={i} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-[11px] font-bold">
-                          <AlertTriangle className="w-3 h-3 shrink-0" />
-                          {sk}
-                        </span>
-                      ))}
-                      {missingSkills.length > 6 && (
-                        <span className="text-[11px] text-amber-700 dark:text-amber-400 self-center font-bold">+{missingSkills.length - 6} more</span>
-                      )}
-                    </div>
-                  ) : (
-                    <p className="text-[11px] text-amber-800/70 dark:text-amber-300/60 italic font-semibold">No critical skill gaps detected.</p>
+                  <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/60 space-y-2.5">
+                    <h5 className="text-xs font-extrabold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                      <AlertTriangle className="w-4 h-4" /> Skills to Develop
+                    </h5>
+                    {missingSkills.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {missingSkills.slice(0, 6).map((sk, i) => (
+                          <span key={i} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-[11px] font-bold">
+                            <AlertTriangle className="w-3 h-3 shrink-0" />
+                            {sk}
+                          </span>
+                        ))}
+                        {missingSkills.length > 6 && (
+                          <span className="text-[11px] text-amber-700 dark:text-amber-400 self-center font-bold">+{missingSkills.length - 6} more</span>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="text-[11px] text-amber-800/70 dark:text-amber-300/60 italic font-semibold">No critical skill gaps detected.</p>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center gap-3">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 flex-1">
+                    You haven't added any skills yet. Add them to your profile to see which skills you already have for {topCareer?.title || 'this career'} and which ones to build.
+                  </p>
+                  {can('onboarding') && (
+                    <button onClick={() => onNavigate('onboarding')}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50">
+                      Add skills
+                    </button>
                   )}
                 </div>
-              </div>
+              )}
 
               {/* CTA row */}
               <div className="flex flex-wrap gap-2.5 pt-1">

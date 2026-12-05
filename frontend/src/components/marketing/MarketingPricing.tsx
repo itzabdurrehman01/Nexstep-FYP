@@ -30,7 +30,7 @@ export function MarketingPricing({ onNavigate }: { onNavigate: (tab: string) => 
               <p>{plan.description}</p>
               <div className="lp-price-amount"><strong>{plan.price}</strong>{plan.period && <span>{plan.period}</span>}</div>
               <ul>{plan.features.map((feature) => <li key={feature}><Check className="h-4 w-4" strokeWidth={2} />{feature}</li>)}</ul>
-              <button type="button" className={plan.featured ? 'ns-btn-solid' : 'ns-btn-outline'} onClick={() => onNavigate(plan.featured ? 'pricing' : 'auth')}>
+              <button type="button" className={plan.featured ? 'ns-btn-solid' : 'ns-btn-outline'} onClick={() => onNavigate(plan.featured ? 'pricing' : plan.name === 'Institution' ? 'contact' : 'auth')}>
                 {plan.featured ? 'Choose Momentum' : plan.name === 'Institution' ? 'Contact us' : 'Get started'}
               </button>
             </article>

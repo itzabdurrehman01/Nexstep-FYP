@@ -47,7 +47,7 @@ const localizeLinks = (items: NavLink[], lang: string): NavLink[] => items.map((
 }));
 
 export function MarketingNavbar({ onNavigate, activeTab, lang = 'en' }: MarketingNavbarProps) {
-  const landing = ['landing', 'about', 'privacy', 'terms'].includes(activeTab);
+  const landing = ['landing', 'about', 'privacy', 'terms', 'contact'].includes(activeTab);
   const { user, logout, authStatus, clerkSignedIn } = useAuth();
   // Admin sign-in is offered only on the landing page and only while nobody is signed in.
   const showAdminSignIn = landing && authStatus === 'unauthenticated' && !clerkSignedIn && !user;

@@ -32,7 +32,6 @@ import {
   NO_URDU_VOICE_MESSAGE,
   SpeechRecognitionCtor,
   recognitionSupported,
-  recordingSupported,
 } from '../../voice/speech.js';
 
 export function AiVoiceAssistant({ profile = { name: 'Student' }, lang = 'en', onClose }) {
@@ -77,7 +76,6 @@ export function AiVoiceAssistant({ profile = { name: 'Student' }, lang = 'en', o
   // Live transcript & history
   const [liveTranscript, setLiveTranscript] = useState('');
   const [interimTranscript, setInterimTranscript] = useState('');
-  const [recordedUrl, setRecordedUrl] = useState('');
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [conversation, setConversation] = useState(() => [makeWelcome()]);
 
@@ -92,8 +90,6 @@ export function AiVoiceAssistant({ profile = { name: 'Student' }, lang = 'en', o
 
   // Audio & Web Speech Refs
   const recognitionRef = useRef(null);
-  const recorderRef = useRef(null);
-  const chunksRef = useRef([]);
   const listeningActiveRef = useRef(false);
   const transcriptBaseRef = useRef('');
   const timerRef = useRef(null);
@@ -104,7 +100,6 @@ export function AiVoiceAssistant({ profile = { name: 'Student' }, lang = 'en', o
   const synthRef = useRef(typeof window !== 'undefined' ? window.speechSynthesis : null);
   const messagesEndRef = useRef(null);
   const conversationIdRef = useRef(null);
-  const recordedUrlRef = useRef('');
 
   // Suggested Prompts
   const samplePrompts = voiceLang === 'ur-PK' ? [
@@ -123,10 +118,8 @@ export function AiVoiceAssistant({ profile = { name: 'Student' }, lang = 'en', o
     listeningActiveRef.current = false;
     clearInterval(timerRef.current);
     try { recognitionRef.current?.abort(); } catch { /* already stopped */ }
-    try { if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop(); } catch { /* already stopped */ }
     stopAudioVisualizer();
     if (synthRef.current) synthRef.current.cancel();
-    if (recordedUrlRef.current) URL.revokeObjectURL(recordedUrlRef.current);
   }, []);
 
   const startAudioVisualizer = (stream) => {
@@ -225,10 +218,6 @@ export function AiVoiceAssistant({ profile = { name: 'Student' }, lang = 'en', o
     clearInterval(timerRef.current);
     try { recognitionRef.current?.stop(); } catch { /* already stopped */ }
     recognitionRef.current = null;
-    try {
-      if (recorderRef.current && recorderRef.current.state !== 'inactive') recorderRef.current.stop();
-    } catch { /* already stopped */ }
-    recorderRef.current = null;
     stopAudioVisualizer();
     setIsListening(false);
     setInterimTranscript('');
@@ -247,7 +236,7 @@ export function AiVoiceAssistant({ profile = { name: 'Student' }, lang = 'en', o
       return;
     }
 
-    if (!recordingSupported && !recognitionSupported) {
+    if (!recognitionSupported) {
       setVoiceNotice(UNSUPPORTED_MESSAGE);
       return;
     }
@@ -277,25 +266,7 @@ export function AiVoiceAssistant({ profile = { name: 'Student' }, lang = 'en', o
     setIsListening(true);
     startAudioVisualizer(stream);
 
-    chunksRef.current = [];
-    if (typeof MediaRecorder !== 'undefined') {
-      const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find((type) => MediaRecorder.isTypeSupported?.(type));
-      const recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-      recorder.ondataavailable = (event) => {
-        if (event.data && event.data.size) chunksRef.current.push(event.data);
-      };
-      recorder.onstop = () => {
-        if (!chunksRef.current.length) return;
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || mime || 'audio/webm' });
-        if (recordedUrlRef.current) URL.revokeObjectURL(recordedUrlRef.current);
-        const url = URL.createObjectURL(blob);
-        recordedUrlRef.current = url;
-        setRecordedUrl(url);
-      };
-      recorderRef.current = recorder;
-      recorder.start(250);
-    }
-
+    // Voice is only turned into text. Nothing is recorded, saved or played back.
     if (recognitionSupported) {
       startSpeechRecognition();
     } else {
@@ -666,16 +637,10 @@ export function AiVoiceAssistant({ profile = { name: 'Student' }, lang = 'en', o
 
         {isListening && (
           <p className="text-xs font-bold text-emerald-300">
-            Recording {String(Math.floor(recordingSeconds / 60)).padStart(2, '0')}:{String(recordingSeconds % 60).padStart(2, '0')} — tap the mic to stop
+            Listening {String(Math.floor(recordingSeconds / 60)).padStart(2, '0')}:{String(recordingSeconds % 60).padStart(2, '0')} — tap the mic to stop
           </p>
         )}
 
-        {recordedUrl && (
-          <div className="w-full max-w-md space-y-2">
-            <p className="text-[10px] uppercase tracking-wider text-slate-400 font-bold text-center">Your recorded voice</p>
-            <audio controls src={recordedUrl} className="w-full h-10 rounded-xl" />
-          </div>
-        )}
       </div>
 
       {/* Preset Quick Voice Questions */}
@@ -750,14 +715,6 @@ export function AiVoiceAssistant({ profile = { name: 'Student' }, lang = 'en', o
                   <span className={`text-[11px] ${isAi ? 'text-slate-500' : 'text-emerald-200'}`}>
                     {msg.timestamp}
                   </span>
-                  {isAi && (
-                    <button
-                      onClick={() => speakText(msg.text)}
-                      className="text-emerald-400 hover:text-emerald-300 text-[11px] font-bold flex items-center gap-0.5 cursor-pointer"
-                    >
-                      <Volume2 className="w-3 h-3" /> Replay Voice
-                    </button>
-                  )}
                 </div>
               </div>
 

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Loader2, ChevronRight, ArrowLeft, ClipboardCheck, GraduationCap, Send, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { miApi, fmtDate, MI_STATUS, scoreTone, AuthAudio, fmtSecs } from './shared.jsx';
+import { miApi, fmtDate, MI_STATUS, scoreTone, fmtSecs } from './shared.jsx';
 
 const card = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900';
 
@@ -59,8 +59,7 @@ function ReviewForm({ id, onBack, onSaved }) {
             {data.answers.map((a) => (
               <li key={a.position} className={`${card} p-5 space-y-3`}>
                 <p className="text-sm font-semibold text-slate-900 dark:text-white" data-no-translate>{a.position}. {a.question}</p>
-                {a.hasAudio ? <AuthAudio src={`/api/mock-interviews/${data.id}/answers/${a.position}/audio`} /> : <p className="text-xs text-slate-500">No recording — the student typed this answer.</p>}
-                {a.durationSeconds ? <p className="text-xs text-slate-500">Length {fmtSecs(a.durationSeconds)}</p> : null}
+                {a.durationSeconds ? <p className="text-xs text-slate-500">Spoken for {fmtSecs(a.durationSeconds)} · only the words are kept</p> : null}
                 <div className="rounded-xl bg-slate-50 dark:bg-slate-800/60 px-3 py-2">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 mb-1">Transcript</p>
                   <p className="text-sm text-slate-700 dark:text-slate-200 whitespace-pre-line" data-no-translate>{a.transcript || 'No transcript.'}</p>
@@ -104,7 +103,7 @@ function ReviewForm({ id, onBack, onSaved }) {
   );
 }
 
-/** Mentor: mock interviews sent by assigned students, to listen to and score. */
+/** Mentor: mock interviews sent by assigned students, to read and score. */
 export function MentorReviews({ onCountChange }) {
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');

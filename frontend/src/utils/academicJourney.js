@@ -37,37 +37,68 @@ export function academicJourney(level) {
   }));
 }
 
-/** Entry-test registration and university application reminders for this class. */
+/** Reminders that fit the class: board exams and test prep at school, entry tests at college, jobs and interviews at university. */
 export function deadlineReminders(profile) {
   const level = profile?.education?.level || '';
   const stream = String(profile?.preferredStream || profile?.education?.stream || '').toLowerCase();
-  const medical = /medical|bio/.test(stream);
-  const engineering = /engineer|ics|computer|dae/.test(stream);
+  const medical = /medical|bio|pre-med|mbbs|dentist|pharm|nurs/.test(stream);
+  const engineering = /engineer|ics|computer|software|dae|pre-eng/.test(stream);
   const items = [];
   const add = (title, month, day, kind) => items.push({ title, kind, ...nextAnnual(month, day) });
 
-  if (level === 'university') {
+  if (level === 'class8' || level === 'class9' || level === 'class10') {
+    // School: board exams and test preparation.
+    if (level === 'class8') {
+      add('PEC Class 8 assessment preparation', 2, 1, 'test-prep');
+      add('Choose your Matric group (Science / Arts / Computer)', 4, 1, 'application');
+    } else {
+      add('Matric board exam registration', 10, 15, 'board-exam');
+      add('Start full-syllabus revision and past papers', 1, 15, 'test-prep');
+      add('Matric annual exams begin', 3, 1, 'board-exam');
+      if (level === 'class10') add('Choose your FSc / ICS / DAE group and apply to colleges', 7, 15, 'application');
+    }
+  } else if (level === 'university') {
+    // University: jobs, internships and interviews.
+    add('Summer internship applications open', 3, 1, 'internship');
+    add('University job fair season', 4, 15, 'job');
+    add('Graduate trainee / management trainee programmes open', 9, 1, 'job');
+    add('Practise for job interviews (mock interview)', 10, 1, 'interview');
     add('GAT / postgraduate test registration', 5, 1, 'entry-test');
-    add('University transfer and MS application window', 1, 15, 'application');
   } else if (level === 'dae') {
-    add('DAE board registration', 3, 1, 'entry-test');
+    add('DAE board registration', 3, 1, 'board-exam');
+    add('ECAT registration (for B.Sc Engineering after DAE)', 6, 1, 'entry-test');
     add('University lateral-entry applications', 8, 15, 'application');
-  } else if (medical && !engineering) {
-    add('MDCAT registration opens', 7, 15, 'entry-test');
-    add('University application window', 10, 15, 'application');
-  } else if (engineering && !medical) {
-    add('ECAT / NUST NET registration opens', 6, 1, 'entry-test');
-    add('University application window', 10, 15, 'application');
-  } else if (stream) {
-    add('NTS NAT registration opens', 5, 1, 'entry-test');
-    add('University application window', 10, 15, 'application');
   } else {
-    add('MDCAT registration opens', 7, 15, 'entry-test');
-    add('ECAT / NUST NET registration opens', 6, 1, 'entry-test');
-    add('University application window', 10, 15, 'application');
+    // College (FSc / ICS / A-levels) and unknown levels: entry tests and admissions.
+    if (medical && !engineering) {
+      add('MDCAT registration opens', 7, 15, 'entry-test');
+    } else if (engineering && !medical) {
+      add('ECAT registration opens', 6, 1, 'entry-test');
+      add('NUST NET registration opens', 11, 1, 'entry-test');
+    } else if (stream) {
+      add('NTS NAT registration opens', 5, 1, 'entry-test');
+    } else {
+      add('MDCAT registration opens', 7, 15, 'entry-test');
+      add('ECAT registration opens', 6, 1, 'entry-test');
+      add('NUST NET registration opens', 11, 1, 'entry-test');
+    }
+    if (level === 'class11') add('FSc Part 1 board exams', 5, 1, 'board-exam');
+    if (level === 'class12') add('FSc Part 2 board exams', 4, 15, 'board-exam');
+    add('University application window', 8, 1, 'application');
   }
   return items.sort((a, b) => a.days - b.days);
 }
+
+/** Short label for each reminder type. */
+export const DEADLINE_KIND_LABEL = {
+  'test-prep': 'Test prep',
+  'board-exam': 'Board exam',
+  'entry-test': 'Entry test',
+  application: 'Admissions',
+  internship: 'Internship',
+  job: 'Jobs',
+  interview: 'Interview',
+};
 
 export function journeyMilestones(profile, recommendations = []) {
   const level = profile?.education?.level;

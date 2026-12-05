@@ -12,7 +12,8 @@ import {
   Briefcase, User, ArrowUp, ArrowDown,
   Activity, Clock, FileText, ChevronRight, Zap,
 } from 'lucide-react';
-import { loadAnalyticsData } from '../../services/analyticsService.js';
+import { loadAnalyticsData, buildAnalyticsCsv } from '../../services/analyticsService.js';
+import { useLiveRefresh } from '../../utils/liveData.js';
 
 const PALETTE = {
   emerald: '#059669',
@@ -198,16 +199,16 @@ export function AnalyticsTab({ profile, lang, onNavigate }) {
   const gridLine = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(226,232,240,0.7)';
   const tooltipStyle = useMemo(() => ChartTooltip({ isDark }), [isDark]);
 
-  const fetchData = async () => {
-    setLoading(true);
+  const fetchData = async (quiet = false) => {
+    if (!quiet) setLoading(true);
     setError(null);
     try {
       const result = await loadAnalyticsData(profile);
       setData(result);
     } catch (err) {
-      setError('Failed to load analytics data. Please refresh.');
+      if (!quiet) setError('Failed to load analytics data. Please refresh.');
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   };
 
@@ -215,7 +216,23 @@ export function AnalyticsTab({ profile, lang, onNavigate }) {
     fetchData();
   }, [profile]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleExport = () => window.print();
+  // a mentor's score or a new session shows up without a manual refresh
+  useLiveRefresh(() => fetchData(true));
+
+  /** Downloads every analytics section (all matches, sessions, applications) as a CSV file. */
+  const handleExport = () => {
+    if (!data) return;
+    const csv = buildAnalyticsCsv(data, profile);
+    const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `nexstep-analytics-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   const d = data ?? {};
   const { profileCompletion, skillGapSummary, roadmap, interviewAnalytics, applications, bestCareerScore } = d;
@@ -232,7 +249,9 @@ export function AnalyticsTab({ profile, lang, onNavigate }) {
 
   const interviewTrendData = Array.isArray(interviewAnalytics?.chartData) ? interviewAnalytics.chartData : [];
 
-  const skillMatchData = skillReadiness.slice(0, 10).map(s => ({
+  // skill numbers only mean something once the student has added skills
+  const hasSkills = Array.isArray(profile?.skills) && profile.skills.length > 0;
+  const skillMatchData = (hasSkills ? skillReadiness : []).slice(0, 10).map(s => ({
     skill: s.skill,
     match: s.status === 'have' ? 100 : 0,
     missing: s.status === 'missing' ? 100 : 0,
@@ -367,7 +386,7 @@ export function AnalyticsTab({ profile, lang, onNavigate }) {
         </p>
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
           <button
-            onClick={fetchData}
+            onClick={() => fetchData()}
             className="ns-btn bg-emerald-600 hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-all"
             aria-label="Retry loading analytics data"
           >
@@ -412,7 +431,7 @@ export function AnalyticsTab({ profile, lang, onNavigate }) {
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 print:hidden">
             <div className="flex items-center gap-2">
               <button
-                onClick={fetchData}
+                onClick={() => fetchData()}
                 className="p-2.5 rounded-2xl bg-slate-800/70 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/60 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-800"
                 title="Refresh analytics data"
                 aria-label="Refresh analytics data"
@@ -422,11 +441,20 @@ export function AnalyticsTab({ profile, lang, onNavigate }) {
               <button
                 onClick={handleExport}
                 className="px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-xs flex items-center gap-2 cursor-pointer transition-all shadow-md hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-800"
-                title="Print or save this page as PDF"
-                aria-label="Export analytics report as PDF"
+                title="Download all analytics data as a CSV file (opens in Excel)"
+                aria-label="Export all analytics data as CSV"
               >
                 <Download className="w-4 h-4" aria-hidden="true" />
-                Export
+                Export data
+              </button>
+              <button
+                onClick={() => window.print()}
+                className="px-4 py-2.5 rounded-2xl bg-slate-800/70 hover:bg-slate-700 text-slate-200 border border-slate-700/60 font-bold text-xs flex items-center gap-2 cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-800"
+                title="Print or save this page as PDF"
+                aria-label="Print analytics report or save as PDF"
+              >
+                <FileText className="w-4 h-4" aria-hidden="true" />
+                PDF
               </button>
             </div>
           </div>
@@ -487,7 +515,7 @@ export function AnalyticsTab({ profile, lang, onNavigate }) {
             badgeIcon: 'text-blue-600 dark:text-blue-400',
             delay: 0.17,
           },
-        ].map((card, i) => (
+        ].filter((card) => hasSkills || card.label !== 'Skill Match %').map((card, i) => (
           <motion.div
             key={i}
             initial={{ opacity: 0, y: 14 }}

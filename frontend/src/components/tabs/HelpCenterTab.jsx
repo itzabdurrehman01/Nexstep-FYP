@@ -109,6 +109,14 @@ export function HelpCenterTab({ lang = 'en', onNavigate }) {
           </form>
         </div>
       )}
+
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-semibold text-slate-900 dark:text-white">{lang === 'ur' ? 'جواب نہیں ملا؟' : "Didn't find your answer?"}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400">{lang === 'ur' ? 'ہماری ٹیم کو پیغام بھیجیں، ہم آپ کی ای میل پر جواب دیں گے۔' : 'Send our team a message and we will reply to your email.'}</p>
+        </div>
+        <button type="button" onClick={() => onNavigate?.('contact')} className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium cursor-pointer">{lang === 'ur' ? 'رابطہ کریں' : 'Contact us'}</button>
+      </div>
     </div>
   );
 }

@@ -18,7 +18,7 @@ export const LEVELS = [
   { id: 'dae',        label: 'DAE / Polytechnic',  labelUr: 'ڈی اے ای / پولی ٹیکنک', short: 'DAE',    sub: '3-year diploma of associate engineer', subUr: 'تین سالہ ڈپلومہ',     icon: Wrench,
     streams: ['Civil', 'Electrical', 'Mechanical', 'Computer / IT', 'Electronics'] },
   { id: 'university', label: 'University',         labelUr: 'یونیورسٹی',        short: 'University', sub: 'BS / undergraduate degree',       subUr: 'بی ایس / انڈرگریجویٹ',     icon: Building2,
-    streams: ['Computer Science', 'Engineering', 'Medical / Health', 'Business', 'Arts / Social Sciences'] },
+    streams: ['Computer Science', 'Software Engineering', 'Information Technology', 'Data Science / AI', 'Cyber Security', 'Electrical Engineering', 'Mechanical Engineering', 'Civil Engineering', 'Chemical Engineering', 'Computer Engineering', 'Engineering', 'Medical / Health', 'Dentistry (BDS)', 'Pharmacy (Pharm-D)', 'Nursing', 'Physiotherapy (DPT)', 'Medical Lab Technology', 'Biotechnology', 'Business', 'Accounting & Finance', 'Economics', 'Law (LLB)', 'Architecture', 'Psychology', 'Mass Communication / Media', 'English / Languages', 'Education (B.Ed)', 'Mathematics / Statistics', 'Physics / Chemistry', 'Agriculture', 'Fine Arts / Design', 'Arts / Social Sciences'] },
 ];
 
 export const LEVEL_BY_ID = Object.fromEntries(LEVELS.map((l) => [l.id, l]));
@@ -26,7 +26,7 @@ export const LEVEL_BY_ID = Object.fromEntries(LEVELS.map((l) => [l.id, l]));
 const EXTRA_STREAMS = {
   class8: ['Science (Biology)', 'Science (Computer Science)', 'Humanities / Arts', 'Technical'],
   dae: ['Civil', 'Electrical', 'Mechanical', 'Computer / IT', 'Electronics'],
-  university: ['Computer Science', 'Engineering', 'Medical / Health', 'Business', 'Arts / Social Sciences'],
+  university: ['Computer Science', 'Software Engineering', 'Information Technology', 'Data Science / AI', 'Cyber Security', 'Electrical Engineering', 'Mechanical Engineering', 'Civil Engineering', 'Chemical Engineering', 'Computer Engineering', 'Engineering', 'Medical / Health', 'Dentistry (BDS)', 'Pharmacy (Pharm-D)', 'Nursing', 'Physiotherapy (DPT)', 'Medical Lab Technology', 'Biotechnology', 'Business', 'Accounting & Finance', 'Economics', 'Law (LLB)', 'Architecture', 'Psychology', 'Mass Communication / Media', 'English / Languages', 'Education (B.Ed)', 'Mathematics / Statistics', 'Physics / Chemistry', 'Agriculture', 'Fine Arts / Design', 'Arts / Social Sciences'],
 };
 
 /** Streams / subjects a student can pick on the profile for their class. */

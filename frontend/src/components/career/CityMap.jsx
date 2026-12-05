@@ -58,12 +58,8 @@ export function CityMap({ universities, studentCity, lang = 'en' }) {
 
       if (groups.length) {
         const bounds = L.latLngBounds(groups.map((group) => [group.lat, group.lng]));
-        if (studentCity) {
-          const origin = locateCity(studentCity);
-          map.setView([origin.lat, origin.lng], 7);
-        } else {
-          map.fitBounds(bounds.pad(0.2));
-        }
+        // show every university city at once; the student's city is listed first
+        map.fitBounds(bounds.pad(0.1));
       }
       setTimeout(() => map.invalidateSize(), 80);
     })();
@@ -83,7 +79,7 @@ export function CityMap({ universities, studentCity, lang = 'en' }) {
           <MapPin className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
           <span>{lang === 'ur' ? 'شہروں کا نقشہ' : 'City map'}</span>
         </h2>
-        <span className="ns-badge ns-badge-subtle">{groups.length} {lang === 'ur' ? 'شہر' : 'cities'}</span>
+        <span className="ns-badge ns-badge-subtle">{universities.length} {lang === 'ur' ? 'یونیورسٹیاں' : 'universities'} · {groups.length} {lang === 'ur' ? 'شہر' : 'cities'}</span>
       </div>
 
       {studentCity && (
@@ -97,7 +93,7 @@ export function CityMap({ universities, studentCity, lang = 'en' }) {
 
         <div className="space-y-3 min-w-0 max-h-[420px] overflow-y-auto">
           <div className="flex flex-wrap gap-2">
-            {groups.slice(0, 8).map((group) => (
+            {groups.map((group) => (
               <button
                 key={group.city}
                 type="button"

@@ -46,6 +46,7 @@ const HelpCenterTab = lazyNamed(() => import('./components/tabs/HelpCenterTab.js
 const AboutPage = lazyNamed(() => import('./components/tabs/InfoPages.jsx'), 'AboutPage');
 const PrivacyPage = lazyNamed(() => import('./components/tabs/InfoPages.jsx'), 'PrivacyPage');
 const TermsPage = lazyNamed(() => import('./components/tabs/InfoPages.jsx'), 'TermsPage');
+const ContactPage = lazyNamed(() => import('./components/tabs/InfoPages.jsx'), 'ContactPage');
 const MentorPortalTab = lazyNamed(() => import('./components/tabs/MentorPortalTab.jsx'), 'MentorPortalTab');
 const PricingTab = lazyNamed(() => import('./components/tabs/PricingTab.jsx'), 'PricingTab');
 const EntryTestPrepTab = lazyNamed(() => import('./components/tabs/EntryTestPrepTab.jsx'), 'EntryTestPrepTab');
@@ -99,6 +100,7 @@ const TAB_TO_PATH = {
   about: '/about',
   privacy: '/privacy',
   terms: '/terms',
+  contact: '/contact',
   cookies: '/privacy',
   mentorPortal: '/portal/mentor',
   pricing: '/pricing',
@@ -149,6 +151,7 @@ const PATH_TO_TAB = {
   '/about': 'about',
   '/privacy': 'privacy',
   '/terms': 'terms',
+  '/contact': 'contact',
   '/portal/mentor': 'mentorPortal',
   '/mentor-portal': 'mentorPortal',
   '/pricing': 'pricing',
@@ -159,8 +162,8 @@ const PATH_TO_TAB = {
 
 /** Pages a mentor may open. Everything else in the student portal sends them to the mentor portal. */
 // Public information pages: no sign-in, marketing layout, open to every role and level.
-const PUBLIC_INFO_TABS = new Set(['about', 'privacy', 'terms']);
-const MENTOR_ALLOWED_PATHS = new Set(['/', '/about', '/privacy', '/terms', '/portal/mentor', '/calendar-notif', '/community', '/ai-chatbot', '/settings', '/help-center', '/auth', '/login', '/register', '/forgot-password', '/reset-password', '/sso-callback', '/auth/sso-callback']);
+const PUBLIC_INFO_TABS = new Set(['about', 'privacy', 'terms', 'contact']);
+const MENTOR_ALLOWED_PATHS = new Set(['/', '/about', '/privacy', '/terms', '/contact', '/portal/mentor', '/calendar-notif', '/community', '/ai-chatbot', '/settings', '/help-center', '/auth', '/login', '/register', '/forgot-password', '/reset-password', '/sso-callback', '/auth/sso-callback']);
 
 /** Top-level switch: the admin portal (/admin…) is a separate app with its own sign-in. */
 export default function App() {
@@ -519,6 +522,7 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
                   <Route path="/about" element={<AboutPage onNavigate={handleSelectTab} lang={lang} />} />
                   <Route path="/privacy" element={<PrivacyPage onNavigate={handleSelectTab} lang={lang} />} />
                   <Route path="/terms" element={<TermsPage onNavigate={handleSelectTab} lang={lang} />} />
+                  <Route path="/contact" element={<ContactPage onNavigate={handleSelectTab} lang={lang} profile={profile} />} />
                   <Route path="*" element={<Navigate to={authStatus === 'authenticated' ? '/dashboard' : '/'} replace />} />
                   </Routes>
                   )}

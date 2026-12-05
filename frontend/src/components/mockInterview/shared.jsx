@@ -1,5 +1,4 @@
-import React, { useEffect, useState } from 'react';
-import { Loader2, Play } from 'lucide-react';
+import React from 'react';
 
 /** Calls /api/mock-interviews (the global fetch adds the Clerk token). */
 export async function miApi(path = '', { method = 'GET', body } = {}) {
@@ -32,33 +31,3 @@ export function scoreTone(pct) {
   return 'text-red-600 dark:text-red-400';
 }
 
-/**
- * Plays a recording stored on the server. <audio src> cannot send the
- * Authorization header, so the file is fetched first and played from a blob URL.
- */
-export function AuthAudio({ src }) {
-  const [url, setUrl] = useState(null);
-  const [state, setState] = useState('idle'); // idle | loading | ready | error
-
-  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
-
-  const load = async () => {
-    setState('loading');
-    try {
-      const res = await fetch(src, { credentials: 'include' });
-      if (!res.ok) throw new Error();
-      const blob = await res.blob();
-      setUrl(URL.createObjectURL(blob));
-      setState('ready');
-    } catch { setState('error'); }
-  };
-
-  if (state === 'ready') return <audio controls autoPlay src={url} className="w-full h-10" />;
-  return (
-    <button type="button" onClick={load} disabled={state === 'loading'}
-      className="inline-flex items-center gap-2 h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60 cursor-pointer">
-      {state === 'loading' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-      {state === 'error' ? 'Could not load recording — try again' : 'Play recording'}
-    </button>
-  );
-}

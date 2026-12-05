@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Circle, CalendarDays } from 'lucide-react';
-import { academicJourney, deadlineReminders, journeyMilestones, saveGuidance } from '../../utils/academicJourney.js';
+import { academicJourney, deadlineReminders, journeyMilestones, saveGuidance, DEADLINE_KIND_LABEL } from '../../utils/academicJourney.js';
 
 /** careerTitles: the top three from the server's Career AI ranking (same list as the mobile app). */
 export function JourneyPanel({ profile, onNavigate, careerTitles = [] }) {
@@ -72,7 +72,7 @@ export function JourneyPanel({ profile, onNavigate, careerTitles = [] }) {
               <CalendarDays className="w-4 h-4 mt-0.5 text-rose-500 shrink-0" />
               <div className="min-w-0">
                 <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{d.title}</p>
-                <p className="text-xs text-slate-500">{d.date} · {d.days === 0 ? 'today' : `${d.days} days`} · {d.kind === 'entry-test' ? 'Entry test' : 'University application'}</p>
+                <p className="text-xs text-slate-500">{d.date} · {d.days === 0 ? 'today' : `${d.days} days`} · {DEADLINE_KIND_LABEL[d.kind] || 'Reminder'}</p>
               </div>
             </div>
           ))}

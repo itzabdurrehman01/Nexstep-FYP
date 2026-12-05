@@ -7,13 +7,13 @@ interface MarketingFooterProps { onNavigate: (tab: string) => void; lang?: strin
 const columns = [
   { title: 'Product', links: [['Features', 'careerAi'], ['Pricing', 'pricing'], ['Career AI', 'careerAi'], ['Roadmap', 'careerRoadmap']] },
   { title: 'Resources', links: [['Universities', 'universities'], ['Scholarships', 'scholarships'], ['Courses', 'courses'], ['Help centre', 'helpCenter']] },
-  { title: 'Company', links: [['About us', 'about'], ['Help centre', 'helpCenter']] },
+  { title: 'Company', links: [['About us', 'about'], ['Contact us', 'contact'], ['Help centre', 'helpCenter']] },
   { title: 'Legal', links: [['Privacy', 'privacy'], ['Terms', 'terms'], ['Cookies', 'cookies']] },
 ];
 const urduColumns = [
   { title: 'پروڈکٹ', links: [['خصوصیات', 'careerAi'], ['قیمتیں', 'pricing'], ['کیریئر اے آئی', 'careerAi'], ['روڈ میپ', 'careerRoadmap']] },
   { title: 'وسائل', links: [['یونیورسٹیاں', 'universities'], ['اسکالرشپس', 'scholarships'], ['کورسز', 'courses'], ['مدد مرکز', 'helpCenter']] },
-  { title: 'ادارہ', links: [['ہمارے بارے میں', 'about'], ['مدد مرکز', 'helpCenter']] },
+  { title: 'ادارہ', links: [['ہمارے بارے میں', 'about'], ['رابطہ کریں', 'contact'], ['مدد مرکز', 'helpCenter']] },
   { title: 'قانونی', links: [['پرائیویسی', 'privacy'], ['شرائط', 'terms'], ['کوکیز', 'cookies']] },
 ];
 
@@ -32,6 +32,7 @@ export function MarketingFooter({ onNavigate, lang = 'en', compact = false }: Ma
           <button type="button" onClick={() => onNavigate('about')}>{isUrdu ? 'ہمارے بارے میں' : 'About'}</button>
           <button type="button" onClick={() => onNavigate('privacy')}>{copy.privacy}</button>
           <button type="button" onClick={() => onNavigate('terms')}>{copy.terms}</button>
+          <button type="button" onClick={() => onNavigate('contact')}>{isUrdu ? 'رابطہ کریں' : 'Contact'}</button>
         </nav>
       </footer>
     );
