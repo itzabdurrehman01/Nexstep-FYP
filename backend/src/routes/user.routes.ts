@@ -540,6 +540,17 @@ router.post('/applications', async (req: Request, res: Response) => {
     if (!type || !title)
       return res.status(400).json({ error: 'type and title are required.' });
 
+    // A double tap must not save the same application twice.
+    const existing = await queryOne<any>(
+      `SELECT id, type, title, target_name AS "targetName", status,
+              to_char(applied_date,'YYYY-MM-DD') AS "appliedDate", official_url AS "officialUrl"
+       FROM applications
+       WHERE user_id=$1 AND LOWER(type)=LOWER($2) AND LOWER(title)=LOWER($3)
+       LIMIT 1`,
+      [req.user!.id, String(type), String(title)]
+    );
+    if (existing) return res.json({ success: true, message: 'Already submitted.', data: existing, duplicate: true });
+
     const row = await queryOne<any>(
       `INSERT INTO applications (user_id, type, title, target_name, official_url, notes)
        VALUES ($1,$2,$3,$4,$5,$6)
