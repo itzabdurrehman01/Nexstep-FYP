@@ -18,6 +18,7 @@ import { CAREERS_DATA } from '../data/careersData.js';
 import { ENTRY_TESTS_DATA } from '../data/entryTestsData.js';
 import { officialScholarshipUrl, officialUniversityUrl, toScholarshipDto, toUniversityDto } from '../data/officialLinks.js';
 import { recordUsage } from '../services/usageAnalytics.js';
+import { optionalAuth } from './auth.middleware.js';
 
 const router = Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -262,7 +263,7 @@ router.post('/scholarships/match', async (req: Request, res: Response) => {
 
     res.json({ data: sorted, total: sorted.length });
   } catch (err: any) {
-    res.status(500).json({ error: 'Eligibility matching failed', details: err.message });
+    { console.error('[api]', 'Eligibility matching failed', err?.message); res.status(500).json({ error: 'Eligibility matching failed' }); }
   }
 });
 
@@ -336,7 +337,7 @@ router.get('/universities', async (req: Request, res: Response) => {
 });
 
 // ── GET /api/universities/:id ─────────────────────────────────────────────────
-router.get('/universities/:id', async (req: Request, res: Response) => {
+router.get('/universities/:id', optionalAuth(), async (req: Request, res: Response) => {
   try {
     const staticItem = UNIVERSITIES_DATA.find((university) => university.id === req.params.id);
     const databaseItem = isUuid(req.params.id)
@@ -344,7 +345,7 @@ router.get('/universities/:id', async (req: Request, res: Response) => {
       : null;
     const item = databaseItem || staticItem;
     if (!item) return res.status(404).json({ error: 'University not found.' });
-    recordUsage('university_view', item.id, item.name).catch(() => {});
+    recordUsage('university_view', item.id, null, (req as any).user?.id).catch(() => {});
     res.json({ data: { ...toUniversityDto(item), publisher: item.publisher || 'Higher Education Commission (HEC)', verification_status: item.verification_status || 'VERIFIED' } });
   } catch {
     res.status(500).json({ error: 'Failed to fetch university.' });
@@ -433,7 +434,7 @@ router.post('/careers/recommendations', async (req: Request, res: Response) => {
       recommendations,
     });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to generate recommendations', details: err.message });
+    { console.error('[api]', 'Failed to generate recommendations', err?.message); res.status(500).json({ error: 'Failed to generate recommendations' }); }
   }
 });
 
@@ -483,7 +484,7 @@ router.post('/careers/comparison', async (req: Request, res: Response) => {
       comparison: comparisonResults,
     });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to generate career comparison', details: err.message });
+    { console.error('[api]', 'Failed to generate career comparison', err?.message); res.status(500).json({ error: 'Failed to generate career comparison' }); }
   }
 });
 
@@ -527,7 +528,7 @@ router.post('/user/skill-gap', async (req: Request, res: Response) => {
       provenance: ranking.provenance,
     });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to analyze skill gap', details: err.message });
+    { console.error('[api]', 'Failed to analyze skill gap', err?.message); res.status(500).json({ error: 'Failed to analyze skill gap' }); }
   }
 });
 
@@ -563,7 +564,7 @@ router.post('/courses/recommendations', async (req: Request, res: Response) => {
       recommendations,
     });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to recommend courses', details: err.message });
+    { console.error('[api]', 'Failed to recommend courses', err?.message); res.status(500).json({ error: 'Failed to recommend courses' }); }
   }
 });
 
@@ -613,7 +614,7 @@ router.post('/roadmap/generate', async (req: Request, res: Response) => {
       },
     });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to generate roadmap', details: err.message });
+    { console.error('[api]', 'Failed to generate roadmap', err?.message); res.status(500).json({ error: 'Failed to generate roadmap' }); }
   }
 });
 

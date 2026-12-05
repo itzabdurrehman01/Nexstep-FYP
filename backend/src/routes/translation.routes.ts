@@ -82,7 +82,8 @@ translationRouter.post('/single', async (req: Request, res: Response) => {
     const translated = await translateOne(cleaned, sourceLanguage, targetLanguage);
     return res.json({ source: cleaned, translated, sourceLanguage, targetLanguage });
   } catch (err: any) {
-    return res.status(500).json({ error: 'Translation failed.', details: err.message });
+    console.error('[api]', 'Translation failed.', err?.message);
+    return res.status(500).json({ error: 'Translation failed.' });
   }
 });
 

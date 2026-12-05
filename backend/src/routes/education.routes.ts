@@ -470,7 +470,7 @@ function rowToApi(def: ContentDef, row: any) {
 export const adminContentRouter = Router();
 
 adminContentRouter.use('/content/:type', (req, res, next) => {
-  if (!CONTENT[req.params.type]) return res.status(404).json({ error: 'Unknown content type.' });
+  if (!Object.hasOwn(CONTENT, req.params.type)) return res.status(404).json({ error: 'Unknown content type.' });
   ensureEducationSchema().then(() => next()).catch(() => res.status(503).json({ error: 'Database not ready.' }));
 });
 

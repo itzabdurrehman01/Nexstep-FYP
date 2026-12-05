@@ -171,6 +171,14 @@ manualPaymentsRouter.post('/manual', async (req, res) => {
   }
 });
 
+/** True when the bytes really are the image type claimed (checks the file signature, not just the header). */
+function looksLikeImage(buf: Buffer, mime: string): boolean {
+  if (mime === 'image/png') return buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  if (mime === 'image/jpeg' || mime === 'image/jpg') return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  if (mime === 'image/webp') return buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP';
+  return false;
+}
+
 manualPaymentsRouter.put('/manual/:id/receipt',
   express.raw({ type: (r) => RECEIPT_TYPES.includes(String(r.headers['content-type'] || '').split(';')[0].trim()), limit: 3 * 1024 * 1024 }),
   async (req, res) => {
@@ -178,6 +186,7 @@ manualPaymentsRouter.put('/manual/:id/receipt',
     const mime = String(req.headers['content-type'] || '').split(';')[0].trim();
     const body = req.body as Buffer;
     if (!RECEIPT_TYPES.includes(mime) || !Buffer.isBuffer(body) || body.length < 100) return res.status(400).json({ error: 'Upload a PNG, JPG or WEBP screenshot (max 3 MB).' });
+    if (!looksLikeImage(body, mime)) return res.status(400).json({ error: 'That file is not a real PNG, JPG or WEBP image. Upload a screenshot or photo of the slip.' });
     const row = await queryOne<any>(`UPDATE payments SET receipt = $3, receipt_mime = $4, updated_at = NOW()
       WHERE id = $1 AND user_id = $2 AND status = 'PROCESSING' RETURNING id`, [req.params.id, req.user!.id, body, mime]);
     if (!row) return res.status(404).json({ error: 'Payment not found.' });
@@ -225,7 +234,9 @@ adminPaymentsRouter.get('/payments/:id/receipt', async (req, res) => {
   if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Not found.' });
   const row = await queryOne<any>(`SELECT receipt, receipt_mime FROM payments WHERE id = $1`, [req.params.id]);
   if (!row?.receipt) return res.status(404).json({ error: 'No receipt uploaded.' });
-  res.setHeader('Content-Type', row.receipt_mime || 'image/png');
+  res.setHeader('Content-Type', RECEIPT_TYPES.includes(row.receipt_mime) ? row.receipt_mime : 'application/octet-stream');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Cache-Control', 'private, no-store');
   res.send(row.receipt);
 });

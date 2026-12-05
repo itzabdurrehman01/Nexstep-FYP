@@ -69,7 +69,7 @@ entryTestsRouter.get('/entry-test/questions', async (req: Request, res: Response
     const safe = rows.map(q => ({ ...q, correct: undefined }));
     res.json({ data: safe, total: safe.length });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to fetch questions', details: err.message });
+    { console.error('[api]', 'Failed to fetch questions', err?.message); res.status(500).json({ error: 'Failed to fetch questions' }); }
   }
 });
 
@@ -88,7 +88,7 @@ entryTestsRouter.get('/merit-cutoffs', async (req: Request, res: Response) => {
     const rows = await query<any>(`SELECT * FROM merit_cutoffs ${where} ORDER BY merit_pct DESC`, params);
     res.json({ data: rows, total: rows.length });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to fetch merit cutoffs', details: err.message });
+    { console.error('[api]', 'Failed to fetch merit cutoffs', err?.message); res.status(500).json({ error: 'Failed to fetch merit cutoffs' }); }
   }
 });
 
@@ -150,7 +150,7 @@ entryTestsRouter.post('/merit-cutoffs/calculator', async (req: Request, res: Res
       results,
     });
   } catch (err: any) {
-    res.status(500).json({ error: 'Calculator failed', details: err.message });
+    { console.error('[api]', 'Calculator failed', err?.message); res.status(500).json({ error: 'Calculator failed' }); }
   }
 });
 
@@ -200,7 +200,7 @@ entryTestsRouter.post('/mock-test/start', requireAuth(), async (req: Request, re
       })),
     });
   } catch (err: any) {
-    res.status(500).json({ error: 'Could not start test session', details: err.message });
+    { console.error('[api]', 'Could not start test session', err?.message); res.status(500).json({ error: 'Could not start test session' }); }
   }
 });
 
@@ -234,7 +234,7 @@ entryTestsRouter.post('/mock-test/:sessionId/answer', requireAuth(), async (req:
     );
     res.json({ success: true, message: 'Answer saved.' });
   } catch (err: any) {
-    res.status(500).json({ error: 'Could not save answer.', details: err.message });
+    { console.error('[api]', 'Could not save answer.', err?.message); res.status(500).json({ error: 'Could not save answer.' }); }
   }
 });
 
@@ -284,7 +284,7 @@ entryTestsRouter.post('/mock-test/:sessionId/finish', requireAuth(), async (req:
 
     res.json({ correct, incorrect, skipped, total, scorePct, message: scorePct >= 70 ? 'Excellent! Above merit benchmark.' : scorePct >= 50 ? 'Good — keep practising.' : 'Needs improvement. Review weak chapters.' });
   } catch (err: any) {
-    res.status(500).json({ error: 'Could not finish session', details: err.message });
+    { console.error('[api]', 'Could not finish session', err?.message); res.status(500).json({ error: 'Could not finish session' }); }
   }
 });
 
@@ -324,7 +324,7 @@ entryTestsRouter.post('/progress/snapshot', requireAuth(), async (req: Request, 
     );
     res.status(201).json({ success: true, data: row });
   } catch (err: any) {
-    res.status(500).json({ error: 'Could not save progress snapshot.', details: err.message });
+    { console.error('[api]', 'Could not save progress snapshot.', err?.message); res.status(500).json({ error: 'Could not save progress snapshot.' }); }
   }
 });
 
@@ -366,7 +366,7 @@ entryTestsRouter.get('/mock-test/options', requireAuth(), async (req: Request, r
         .filter((o) => o.questionCount > 0),
     });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to load mock tests', details: err.message });
+    { console.error('[api]', 'Failed to load mock tests', err?.message); res.status(500).json({ error: 'Failed to load mock tests' }); }
   }
 });
 
@@ -383,7 +383,7 @@ entryTestsRouter.get('/mock-test/history', requireAuth(), async (req: Request, r
     );
     res.json({ data: rows });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to fetch history', details: err.message });
+    { console.error('[api]', 'Failed to fetch history', err?.message); res.status(500).json({ error: 'Failed to fetch history' }); }
   }
 });
 
@@ -470,7 +470,7 @@ entryTestsRouter.get('/progress', requireAuth(), async (req: Request, res: Respo
 
     res.json({ current, history: snapshots.reverse() });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to fetch progress', details: err.message });
+    { console.error('[api]', 'Failed to fetch progress', err?.message); res.status(500).json({ error: 'Failed to fetch progress' }); }
   }
 });
 
@@ -505,21 +505,24 @@ entryTestsRouter.get('/forum/posts', optionalAuth(), async (req: Request, res: R
     const countRow = await queryOne<any>(`SELECT COUNT(*) AS n FROM forum_posts fp ${where}`, countParams);
     res.json({ data: posts, total: Number(countRow?.n) || 0, page, limit });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to fetch forum posts', details: err.message });
+    { console.error('[api]', 'Failed to fetch forum posts', err?.message); res.status(500).json({ error: 'Failed to fetch forum posts' }); }
   }
 });
 
 entryTestsRouter.post('/forum/posts', requireAuth(), async (req: Request, res: Response) => {
   try {
-    const { title, body, category = 'General' } = req.body;
-    if (!title?.trim() || !body?.trim()) return res.status(400).json({ error: 'title and body required' });
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+    const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
+    const rawCategory = typeof req.body?.category === 'string' ? req.body.category.trim() : '';
+    const category = rawCategory && /^[\p{L}\p{N} &/-]{1,40}$/u.test(rawCategory) ? rawCategory : 'General';
+    if (title.length < 3 || body.length < 3) return res.status(400).json({ error: 'Add a title and a question (at least 3 characters each).' });
     const post = await queryOne<any>(
       `INSERT INTO forum_posts (user_id, title, body, category) VALUES ($1,$2,$3,$4) RETURNING *`,
-      [req.user!.id, title.trim().slice(0,300), body.trim().slice(0,5000), category]
+      [req.user!.id, title.slice(0,300), body.slice(0,5000), category]
     );
     res.status(201).json({ data: post });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to create post', details: err.message });
+    { console.error('[api]', 'Failed to create post', err?.message); res.status(500).json({ error: 'Failed to create post' }); }
   }
 });
 
@@ -544,15 +547,15 @@ entryTestsRouter.get('/forum/posts/:id', optionalAuth(), async (req: Request, re
     );
     res.json({ data: { ...post, replies } });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to fetch post', details: err.message });
+    { console.error('[api]', 'Failed to fetch post', err?.message); res.status(500).json({ error: 'Failed to fetch post' }); }
   }
 });
 
 entryTestsRouter.post('/forum/posts/:id/reply', requireAuth(), async (req: Request, res: Response) => {
   if (!isUuid(req.params.id)) return res.status(404).json({ error: 'Post not found' });
   try {
-    const { body } = req.body;
-    if (!body?.trim()) return res.status(400).json({ error: 'Write a reply first.' });
+    const body = typeof req.body?.body === 'string' ? req.body.body.trim() : '';
+    if (!body) return res.status(400).json({ error: 'Write a reply first.' });
     const exists = await queryOne<any>(`SELECT 1 FROM forum_posts WHERE id=$1`, [req.params.id]);
     if (!exists) return res.status(404).json({ error: 'This conversation was deleted.' });
     const reply = await queryOne<any>(
@@ -563,7 +566,7 @@ entryTestsRouter.post('/forum/posts/:id/reply', requireAuth(), async (req: Reque
     await pool.query(`UPDATE forum_posts SET reply_count = reply_count + 1 WHERE id=$1`, [req.params.id]);
     res.status(201).json({ data: reply });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to add reply', details: err.message });
+    { console.error('[api]', 'Failed to add reply', err?.message); res.status(500).json({ error: 'Failed to add reply' }); }
   }
 });
 
@@ -580,7 +583,7 @@ entryTestsRouter.post('/forum/posts/:id/vote', requireAuth(), async (req: Reques
     );
     res.json({ voteCount: await recountVotes(req.params.id), likedByMe: true });
   } catch (err: any) {
-    res.status(500).json({ error: 'Like failed', details: err.message });
+    { console.error('[api]', 'Like failed', err?.message); res.status(500).json({ error: 'Like failed' }); }
   }
 });
 
@@ -591,7 +594,7 @@ entryTestsRouter.delete('/forum/posts/:id/vote', requireAuth(), async (req: Requ
     await pool.query(`DELETE FROM forum_votes WHERE user_id=$1 AND post_id=$2`, [req.user!.id, req.params.id]);
     res.json({ voteCount: await recountVotes(req.params.id), likedByMe: false });
   } catch (err: any) {
-    res.status(500).json({ error: 'Unlike failed', details: err.message });
+    { console.error('[api]', 'Unlike failed', err?.message); res.status(500).json({ error: 'Unlike failed' }); }
   }
 });
 
@@ -613,7 +616,7 @@ entryTestsRouter.delete('/forum/posts/:id', requireAuth(), async (req: Request, 
     await pool.query(`DELETE FROM forum_posts WHERE id=$1`, [req.params.id]);
     res.json({ success: true });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to delete post', details: err.message });
+    { console.error('[api]', 'Failed to delete post', err?.message); res.status(500).json({ error: 'Failed to delete post' }); }
   }
 });
 
@@ -628,7 +631,7 @@ entryTestsRouter.delete('/forum/replies/:id', requireAuth(), async (req: Request
     await pool.query(`UPDATE forum_posts SET reply_count = (SELECT COUNT(*) FROM forum_replies WHERE post_id=$1) WHERE id=$1`, [reply.post_id]);
     res.json({ success: true });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to delete reply', details: err.message });
+    { console.error('[api]', 'Failed to delete reply', err?.message); res.status(500).json({ error: 'Failed to delete reply' }); }
   }
 });
 
@@ -641,7 +644,7 @@ entryTestsRouter.put('/forum/posts/:id/solve', requireAuth(), async (req: Reques
     await pool.query(`UPDATE forum_posts SET is_solved=TRUE WHERE id=$1`, [req.params.id]);
     res.json({ message: 'Marked as solved' });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to mark solved', details: err.message });
+    { console.error('[api]', 'Failed to mark solved', err?.message); res.status(500).json({ error: 'Failed to mark solved' }); }
   }
 });
 
@@ -658,7 +661,7 @@ entryTestsRouter.get('/notifications', requireAuth(), async (req: Request, res: 
     const unread = rows.filter((n: any) => !n.is_read).length;
     res.json({ data: rows, unread });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to fetch notifications', details: err.message });
+    { console.error('[api]', 'Failed to fetch notifications', err?.message); res.status(500).json({ error: 'Failed to fetch notifications' }); }
   }
 });
 
@@ -667,7 +670,7 @@ entryTestsRouter.post('/notifications/:id/read', requireAuth(), async (req: Requ
     await pool.query(`UPDATE notifications SET is_read=TRUE WHERE id=$1 AND user_id=$2`, [req.params.id, req.user!.id]);
     res.json({ message: 'Marked as read' });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed', details: err.message });
+    { console.error('[api]', 'Failed', err?.message); res.status(500).json({ error: 'Failed' }); }
   }
 });
 
@@ -676,6 +679,6 @@ entryTestsRouter.post('/notifications/read-all', requireAuth(), async (req: Requ
     await pool.query(`UPDATE notifications SET is_read=TRUE WHERE user_id=$1`, [req.user!.id]);
     res.json({ message: 'All marked as read' });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed', details: err.message });
+    { console.error('[api]', 'Failed', err?.message); res.status(500).json({ error: 'Failed' }); }
   }
 });

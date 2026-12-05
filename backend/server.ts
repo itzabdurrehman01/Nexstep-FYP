@@ -63,6 +63,7 @@ import { startDeadlineMailer } from './src/services/deadlineMail.service.js';
 import { careerAiRouter, ensureCareerAiSchema, careerToApi } from './src/routes/careerAi.routes.js';
 import { manualPaymentsRouter, ensureManualPaymentsSchema } from './src/routes/manualPayments.routes.js';
 import { ensureSampleData, ensureSampleSchema } from './src/services/sampleData.service.js';
+import { REAL_USER } from './src/services/usageAnalytics.js';
 import { mockInterviewRouter, ensureMockInterviewSchema } from './src/routes/mockInterview.routes.js';
 import { pool, query, queryOne } from './src/routes/db.js';
 import { startBackgroundScheduler } from './src/services/scheduler.js';
@@ -896,6 +897,29 @@ const authLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Every API call: a generous per-IP ceiling that stops scripted flooding without
+// affecting normal use (the website makes a few requests per page).
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: Number(process.env.API_RATE_LIMIT_PER_MIN) || (process.env.NODE_ENV === 'production' ? 300 : 3000),
+  skip: (req) => req.path === '/health',
+  message: { error: 'Too many requests. Please slow down and try again in a minute.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use('/api', apiLimiter);
+
+// Posting in the community and sending feedback: stops spam floods.
+const writeLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: process.env.NODE_ENV === 'production' ? 30 : 500,
+  skip: (req) => req.method === 'GET',
+  message: { error: 'You are posting too quickly. Please wait a few minutes and try again.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use(['/api/forum', '/api/feedback'], writeLimiter);
+
 const aiLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: Number(process.env.AI_RATE_LIMIT_PER_MIN) || 10,
@@ -1172,7 +1196,7 @@ app.get('/api/data-sources', async (_req, res) => {
     `);
     res.json({ count: rows.length, data: rows });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to fetch data sources.', details: err.message });
+    { console.error('[api]', 'Failed to fetch data sources.', err?.message); res.status(500).json({ error: 'Failed to fetch data sources.' }); }
   }
 });
 
@@ -1188,7 +1212,7 @@ app.get('/api/data-freshness', async (_req, res) => {
     `);
     res.json({ status: 'ok', recentImports: imports });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to fetch freshness status.', details: err.message });
+    { console.error('[api]', 'Failed to fetch freshness status.', err?.message); res.status(500).json({ error: 'Failed to fetch freshness status.' }); }
   }
 });
 
@@ -1820,7 +1844,7 @@ app.get('/api/analytics', requireAdmin, async (_req, res) => {
     try { const r = await pool.query(sql); return parseInt(r.rows[0]?.count || '0', 10); } catch { return 0; }
   };
   res.json({
-    totalStudentsGuided: await count("SELECT COUNT(*) FROM users WHERE role = 'STUDENT'"),
+    totalStudentsGuided: await count(`SELECT COUNT(*) FROM users u WHERE role = 'STUDENT' AND ${REAL_USER('u')}`),
     activeUniversitiesCount: await count('SELECT COUNT(*) FROM universities'),
     activeScholarshipsCount: await count('SELECT COUNT(*) FROM scholarships'),
     tevtaCoursesCount: await count('SELECT COUNT(*) FROM courses'),
@@ -1858,7 +1882,7 @@ app.post('/api/interview/evaluate', requireAuth(), aiLimiter, async (req, res) =
     });
   } catch (err: any) {
     if (err.code === 'AI_UNAVAILABLE') return sendAiUnavailable(res);
-    res.status(500).json({ error: 'Interview evaluation failed.', details: err.message });
+    { console.error('[api]', 'Interview evaluation failed.', err?.message); res.status(500).json({ error: 'Interview evaluation failed.' }); }
   }
 });
 
@@ -1885,7 +1909,7 @@ app.post('/api/career/explain', requireAuth(), aiLimiter, async (req, res) => {
     });
   } catch (err: any) {
     if (err.code === 'AI_UNAVAILABLE') return sendAiUnavailable(res);
-    res.status(500).json({ error: 'Career explanation failed.', details: err.message });
+    { console.error('[api]', 'Career explanation failed.', err?.message); res.status(500).json({ error: 'Career explanation failed.' }); }
   }
 });
 

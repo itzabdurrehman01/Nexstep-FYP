@@ -1,10 +1,37 @@
 /**
  * usageAnalytics.ts — student usage events for the admin module.
- * Scope: active users, most-searched careers, most-viewed universities.
+ * Scope: active users, most-searched careers, most-viewed universities, scholarships and courses.
+ *
+ * Only real activity is counted:
+ *  - an event is stored only for a signed-in user, and only for an item that exists in the
+ *    catalogue (the name always comes from the database, never from the browser);
+ *  - every count leaves out the generated demo accounts (see REAL_USER) and users that no
+ *    longer exist. The demo rows stay in the database; they are just not counted.
  */
 import { pool, query, queryOne } from '../routes/db.js';
 
-export type UsageKind = 'career_search' | 'university_view';
+export type UsageKind = 'career_search' | 'university_view' | 'scholarship_view' | 'course_view';
+
+/** Catalogue table and name column behind each kind of event. */
+const CATALOGUE: Record<UsageKind, { table: string; name: string }> = {
+  career_search: { table: 'careers', name: 'title' },
+  university_view: { table: 'universities', name: 'name' },
+  scholarship_view: { table: 'scholarships', name: 'name' },
+  course_view: { table: 'courses', name: 'title' },
+};
+export const USAGE_KINDS = Object.keys(CATALOGUE) as UsageKind[];
+
+/** Emails of the generated demo accounts (scripts/seed_demo_users.ts and older demo logins). */
+const DEMO_LOGINS = ['admin@nexstep.edu.pk', 'demo@nexstep.edu.pk', 'mentor@nexstep.edu.pk', 'recruiter@nexstep.edu.pk'];
+
+/**
+ * SQL condition: the user row `alias` is a real account, not a generated demo account.
+ * Use it wherever a number is shown to the admin, e.g. `JOIN users u ON u.id = t.user_id WHERE ${REAL_USER('u')}`.
+ */
+export function REAL_USER(alias: string): string {
+  const list = DEMO_LOGINS.map((e) => `'${e}'`).join(', ');
+  return `(${alias}.email NOT ILIKE '%@demo.nexstep.pk' AND LOWER(${alias}.email) NOT IN (${list}) AND LOWER(${alias}.email) NOT LIKE ANY (ARRAY[${DEMO_LOGINS.map((e) => `'${e}.legacy-%'`).join(', ')}]))`;
+}
 
 let schemaReady: Promise<void> | null = null;
 
@@ -59,75 +86,78 @@ export function ensureUsageSchema(): Promise<void> {
   return schemaReady;
 }
 
-function cleanLabel(value: unknown): string {
-  return String(value || '').trim().slice(0, 255);
-}
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * Stores one view/search by a signed-in user. The item must exist in the catalogue;
+ * its name is read from the database. Repeats by the same user within 30 minutes count once.
+ */
 export async function recordUsage(
   kind: UsageKind,
   entityId: string | null | undefined,
-  entityLabel: unknown,
+  _entityLabel?: unknown,
   userId?: string | null,
 ): Promise<void> {
-  const label = cleanLabel(entityLabel);
-  if (!label || (kind !== 'career_search' && kind !== 'university_view')) return;
+  const def = Object.hasOwn(CATALOGUE, kind) ? CATALOGUE[kind] : null;
+  const id = String(entityId || '');
+  if (!def || !userId || !UUID_RE.test(id)) return;
   await ensureUsageSchema();
-  const id = entityId ? String(entityId).slice(0, 80) : null;
+  const item = await queryOne<any>(`SELECT id, ${def.name} AS label FROM ${def.table} WHERE id = $1`, [id]).catch(() => null);
+  if (!item?.label) return;
   const recent = await queryOne<any>(
     `SELECT 1 FROM usage_events
-     WHERE kind = $1 AND entity_label = $2
+     WHERE kind = $1 AND entity_id = $2 AND user_id = $3
        AND created_at > NOW() - INTERVAL '30 minutes'
-       AND user_id IS NOT DISTINCT FROM $3
      LIMIT 1`,
-    [kind, label, userId || null],
+    [kind, id, userId],
   );
   if (recent) return;
   await query(
     `INSERT INTO usage_events (kind, entity_id, entity_label, user_id) VALUES ($1, $2, $3, $4)`,
-    [kind, id, label, userId || null],
+    [kind, id, String(item.label).slice(0, 255), userId],
   );
 }
 
+/** A typed career search counts for the catalogue careers it matches (nothing is stored for other text). */
 export async function recordCareerSearch(term: unknown, userId?: string | null): Promise<void> {
   const q = String(term || '').trim().slice(0, 80);
-  if (q.length < 2) return;
+  if (q.length < 2 || !userId) return;
   await ensureUsageSchema();
   const matches = await query<any>(
-    `SELECT id, title FROM careers WHERE LOWER(title) LIKE $1 ORDER BY title ASC LIMIT 5`,
-    [`%${q.toLowerCase()}%`],
+    `SELECT id FROM careers WHERE LOWER(title) LIKE $1 ORDER BY title ASC LIMIT 5`,
+    [`%${q.toLowerCase().replace(/[%_\\]/g, '')}%`],
   ).catch(() => []);
-  if (matches.length) {
-    for (const row of matches) await recordUsage('career_search', row.id, row.title, userId);
-    return;
-  }
-  await recordUsage('career_search', null, q, userId);
+  for (const row of matches) await recordUsage('career_search', row.id, null, userId);
+}
+
+/** Top items of one kind, counted from real accounts only. */
+function topItems(kind: UsageKind) {
+  return query<any>(`
+    SELECT e.entity_label AS label, e.entity_id AS id, COUNT(*)::int AS count,
+           COUNT(DISTINCT e.user_id)::int AS users, MAX(e.created_at) AS "lastAt"
+    FROM usage_events e
+    JOIN users u ON u.id = e.user_id AND ${REAL_USER('u')}
+    WHERE e.kind = $1
+    GROUP BY e.entity_label, e.entity_id
+    ORDER BY count DESC, label ASC
+    LIMIT 10
+  `, [kind]);
 }
 
 export async function loadUsageAnalytics() {
   await ensureUsageSchema();
-  const [active, careers, universities] = await Promise.all([
+  const [active, careers, universities, scholarships, courses] = await Promise.all([
     queryOne<any>(`
       SELECT
-        (SELECT COUNT(*)::int FROM users WHERE is_active = TRUE) AS active_users,
-        (SELECT COUNT(*)::int FROM users WHERE last_login > NOW() - INTERVAL '30 days') AS active_30d,
-        (SELECT COUNT(*)::int FROM users WHERE created_at > NOW() - INTERVAL '7 days') AS new_users_7d
+        COUNT(*) FILTER (WHERE u.is_active = TRUE)::int AS active_users,
+        COUNT(*) FILTER (WHERE u.last_login > NOW() - INTERVAL '30 days')::int AS active_30d,
+        COUNT(*) FILTER (WHERE u.created_at > NOW() - INTERVAL '7 days')::int AS new_users_7d
+      FROM users u WHERE ${REAL_USER('u')}
     `),
-    query<any>(`
-      SELECT entity_label AS label, entity_id AS id, COUNT(*)::int AS count,
-             MAX(created_at) AS "lastAt"
-      FROM usage_events WHERE kind = 'career_search'
-      GROUP BY entity_label, entity_id
-      ORDER BY count DESC, label ASC
-      LIMIT 10
-    `),
-    query<any>(`
-      SELECT entity_label AS label, entity_id AS id, COUNT(*)::int AS count,
-             MAX(created_at) AS "lastAt"
-      FROM usage_events WHERE kind = 'university_view'
-      GROUP BY entity_label, entity_id
-      ORDER BY count DESC, label ASC
-      LIMIT 10
-    `),
+    topItems('career_search'),
+    topItems('university_view'),
+    topItems('scholarship_view'),
+    topItems('course_view'),
   ]);
   return {
     activeUsers: Number(active?.active_users || 0),
@@ -135,5 +165,7 @@ export async function loadUsageAnalytics() {
     newUsers7d: Number(active?.new_users_7d || 0),
     mostSearchedCareers: careers,
     mostViewedUniversities: universities,
+    mostViewedScholarships: scholarships,
+    mostViewedCourses: courses,
   };
 }

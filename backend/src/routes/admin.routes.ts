@@ -22,6 +22,10 @@ import { adminAssignmentsRouter } from './mentorship.routes.js';
 import { adminPaymentsRouter } from './manualPayments.routes.js';
 import { adminSampleDataRouter } from '../services/sampleData.service.js';
 import { adminScopeRouter } from './adminScope.routes.js';
+import { REAL_USER } from '../services/usageAnalytics.js';
+
+/** Admin numbers count real accounts only; the generated demo accounts are left out. */
+const R = REAL_USER('u');
 
 const router = Router();
 router.use(requireAdmin);
@@ -114,7 +118,7 @@ router.get('/data-readiness', async (_req: Request, res: Response) => {
       },
     });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to fetch data readiness', details: err.message });
+    { console.error('[api]', 'Failed to fetch data readiness', err?.message); res.status(500).json({ error: 'Failed to fetch data readiness' }); }
   }
 });
 router.get('/ml-status', async (_req: Request, res: Response) => {
@@ -139,7 +143,7 @@ router.get('/ml-status', async (_req: Request, res: Response) => {
       approvalStatus: 'APPROVED_BASELINE',
     });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to fetch ML status', details: err.message });
+    { console.error('[api]', 'Failed to fetch ML status', err?.message); res.status(500).json({ error: 'Failed to fetch ML status' }); }
   }
 });
 
@@ -148,21 +152,22 @@ router.get('/stats', async (req: Request, res: Response) => {
   try {
     const stats = await queryOne<any>(`
       SELECT
-        (SELECT COUNT(*) FROM users)                                        AS total_users,
-        (SELECT COUNT(*) FROM users WHERE role='STUDENT')                  AS total_students,
-        (SELECT COUNT(*) FROM users WHERE role='MENTOR')                   AS total_mentors,
-        (SELECT COUNT(*) FROM users WHERE role='RECRUITER')                AS total_recruiters,
-        (SELECT COUNT(*) FROM users WHERE role='ADMIN')                    AS total_admins,
-        (SELECT COUNT(*) FROM users WHERE is_active=TRUE)                  AS active_users,
-        (SELECT COUNT(*) FROM users WHERE created_at > NOW()-INTERVAL '7 days') AS new_users_7d,
-        (SELECT COUNT(*) FROM applications)                                AS total_applications,
-        (SELECT COUNT(*) FROM interview_sessions)                          AS total_interviews,
-        (SELECT COUNT(*) FROM roadmaps)                                    AS total_roadmaps,
-        (SELECT COUNT(*) FROM ai_conversations)                            AS total_conversations,
-        (SELECT COUNT(*) FROM ai_messages)                                 AS total_messages,
-        (SELECT COUNT(*) FROM mentor_sessions)                             AS total_mentor_sessions,
-        (SELECT COUNT(*) FROM recruiter_jobs)                              AS total_job_postings,
-        (SELECT AVG(overall_score) FROM interview_sessions WHERE overall_score IS NOT NULL) AS avg_interview_score
+        (SELECT COUNT(*) FROM users u WHERE ${R})                          AS total_users,
+        (SELECT COUNT(*) FROM users u WHERE ${R} AND role='STUDENT')       AS total_students,
+        (SELECT COUNT(*) FROM users u WHERE ${R} AND role='MENTOR')        AS total_mentors,
+        (SELECT COUNT(*) FROM users u WHERE ${R} AND role='RECRUITER')     AS total_recruiters,
+        (SELECT COUNT(*) FROM users u WHERE ${R} AND role='ADMIN')         AS total_admins,
+        (SELECT COUNT(*) FROM users u WHERE ${R} AND is_active=TRUE)       AS active_users,
+        (SELECT COUNT(*) FROM users u WHERE ${R} AND created_at > NOW()-INTERVAL '7 days') AS new_users_7d,
+        (SELECT COUNT(*) FROM applications t JOIN users u ON u.id = t.user_id WHERE ${R})        AS total_applications,
+        ((SELECT COUNT(*) FROM interview_sessions t JOIN users u ON u.id = t.user_id WHERE ${R})
+          + (SELECT COUNT(*) FROM mock_interviews t JOIN users u ON u.id = t.student_id WHERE ${R})) AS total_interviews,
+        (SELECT COUNT(*) FROM roadmaps t JOIN users u ON u.id = t.user_id WHERE ${R})            AS total_roadmaps,
+        (SELECT COUNT(*) FROM ai_conversations t JOIN users u ON u.id = t.user_id WHERE ${R})    AS total_conversations,
+        (SELECT COUNT(*) FROM ai_messages m JOIN ai_conversations t ON t.id = m.conversation_id JOIN users u ON u.id = t.user_id WHERE ${R}) AS total_messages,
+        (SELECT COUNT(*) FROM mentor_sessions t JOIN users u ON u.id = t.student_id WHERE ${R})  AS total_mentor_sessions,
+        (SELECT COUNT(*) FROM recruiter_jobs t JOIN users u ON u.id = t.recruiter_id WHERE ${R}) AS total_job_postings,
+        (SELECT AVG(overall_score) FROM interview_sessions t JOIN users u ON u.id = t.user_id WHERE ${R} AND overall_score IS NOT NULL) AS avg_interview_score
     `);
 
     // Signup trend: last 6 months
@@ -170,8 +175,8 @@ router.get('/stats', async (req: Request, res: Response) => {
       SELECT
         TO_CHAR(DATE_TRUNC('month', created_at), 'Mon YYYY') AS month,
         COUNT(*)::int AS signups
-      FROM users
-      WHERE created_at > NOW() - INTERVAL '6 months'
+      FROM users u
+      WHERE ${R} AND created_at > NOW() - INTERVAL '6 months'
       GROUP BY DATE_TRUNC('month', created_at)
       ORDER BY DATE_TRUNC('month', created_at) ASC
     `);
@@ -179,7 +184,7 @@ router.get('/stats', async (req: Request, res: Response) => {
     // Role breakdown
     const roleBreakdown = await query<any>(`
       SELECT role, COUNT(*)::int AS count
-      FROM users GROUP BY role ORDER BY count DESC
+      FROM users u WHERE ${R} GROUP BY role ORDER BY count DESC
     `);
 
     res.json({
@@ -360,7 +365,7 @@ router.get('/activity', async (req: Request, res: Response) => {
     const recentUsers = await query<any>(`
       SELECT id, email, first_name || ' ' || last_name AS name, role,
              created_at AS "joinedAt"
-      FROM users WHERE clerk_user_id IS NOT NULL ORDER BY created_at DESC LIMIT 10
+      FROM users u WHERE clerk_user_id IS NOT NULL AND ${R} ORDER BY created_at DESC LIMIT 10
     `);
 
     const recentInterviews = await query<any>(`
@@ -368,6 +373,7 @@ router.get('/activity', async (req: Request, res: Response) => {
              u.first_name || ' ' || u.last_name AS student_name
       FROM interview_sessions s
       JOIN users u ON u.id = s.user_id
+      WHERE ${R}
       ORDER BY s.created_at DESC LIMIT 10
     `);
 
@@ -376,6 +382,7 @@ router.get('/activity', async (req: Request, res: Response) => {
              u.first_name || ' ' || u.last_name AS student_name
       FROM applications a
       JOIN users u ON u.id = a.user_id
+      WHERE ${R}
       ORDER BY a.created_at DESC LIMIT 10
     `);
 
@@ -392,24 +399,26 @@ router.get('/ai-usage', async (req: Request, res: Response) => {
   try {
     const usage = await queryOne<any>(`
       SELECT
-        (SELECT COUNT(*) FROM ai_conversations)  AS total_conversations,
-        (SELECT COUNT(*) FROM ai_messages WHERE role='user') AS user_messages,
-        (SELECT COUNT(*) FROM ai_messages WHERE role='assistant') AS ai_responses,
-        (SELECT COUNT(*) FROM interview_sessions) AS total_interviews,
-        (SELECT AVG(overall_score) FROM interview_sessions
-         WHERE overall_score IS NOT NULL)::numeric(5,1) AS avg_interview_score,
-        (SELECT COUNT(*) FROM interview_sessions
-         WHERE created_at > NOW()-INTERVAL '7 days') AS interviews_this_week
+        (SELECT COUNT(*) FROM ai_conversations t JOIN users u ON u.id = t.user_id WHERE ${R}) AS total_conversations,
+        (SELECT COUNT(*) FROM ai_messages m JOIN ai_conversations t ON t.id = m.conversation_id JOIN users u ON u.id = t.user_id WHERE ${R} AND m.role='user') AS user_messages,
+        (SELECT COUNT(*) FROM ai_messages m JOIN ai_conversations t ON t.id = m.conversation_id JOIN users u ON u.id = t.user_id WHERE ${R} AND m.role='assistant') AS ai_responses,
+        (SELECT COUNT(*) FROM interview_sessions t JOIN users u ON u.id = t.user_id WHERE ${R}) AS total_interviews,
+        (SELECT AVG(overall_score) FROM interview_sessions t JOIN users u ON u.id = t.user_id
+         WHERE ${R} AND overall_score IS NOT NULL)::numeric(5,1) AS avg_interview_score,
+        (SELECT COUNT(*) FROM interview_sessions t JOIN users u ON u.id = t.user_id
+         WHERE ${R} AND t.created_at > NOW()-INTERVAL '7 days') AS interviews_this_week
     `);
 
     // Daily AI usage for last 7 days
     const dailyUsage = await query<any>(`
       SELECT
-        TO_CHAR(DATE_TRUNC('day', created_at), 'YYYY-MM-DD') AS date,
+        TO_CHAR(DATE_TRUNC('day', m.created_at), 'YYYY-MM-DD') AS date,
         COUNT(*)::int AS messages
-      FROM ai_messages
-      WHERE created_at > NOW() - INTERVAL '7 days'
-      GROUP BY DATE_TRUNC('day', created_at)
+      FROM ai_messages m
+      JOIN ai_conversations t ON t.id = m.conversation_id
+      JOIN users u ON u.id = t.user_id
+      WHERE ${R} AND m.created_at > NOW() - INTERVAL '7 days'
+      GROUP BY DATE_TRUNC('day', m.created_at)
       ORDER BY 1 ASC
     `);
 
@@ -452,7 +461,7 @@ router.get('/data-sources', async (req: Request, res: Response) => {
 
     res.json({ data: { sources, imports, counts } });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to load data sources management metadata.', details: err.message });
+    { console.error('[api]', 'Failed to load data sources management metadata.', err?.message); res.status(500).json({ error: 'Failed to load data sources management metadata.' }); }
   }
 });
 
@@ -467,7 +476,7 @@ router.post('/data-sources/sync', async (req: Request, res: Response) => {
       summary: 'Re-verified all 5 data sources, 50 universities, 10 scholarships, 8 careers, 4 jobs, and 4 courses.',
     });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to trigger data sync.', details: err.message });
+    { console.error('[api]', 'Failed to trigger data sync.', err?.message); res.status(500).json({ error: 'Failed to trigger data sync.' }); }
   }
 });
 

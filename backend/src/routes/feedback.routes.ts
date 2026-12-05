@@ -34,7 +34,7 @@ feedbackRouter.post('/report-data', requireAuth(), async (req, res) => {
     );
     res.json({ message: 'Feedback report submitted successfully. Thank you!', status: 'SUBMITTED' });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to submit report', details: err.message });
+    { console.error('[api]', 'Failed to submit report', err?.message); res.status(500).json({ error: 'Failed to submit report' }); }
   }
 });
 
@@ -53,7 +53,7 @@ feedbackRouter.post('/pilot-rating', requireAuth(), async (req, res) => {
     );
     res.json({ message: 'Pilot rating recorded.', status: 'RECORDED' });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to submit rating', details: err.message });
+    { console.error('[api]', 'Failed to submit rating', err?.message); res.status(500).json({ error: 'Failed to submit rating' }); }
   }
 });
 
@@ -63,6 +63,6 @@ feedbackRouter.get('/admin/list', requireAdmin, async (_req, res) => {
     const result = await pool.query('SELECT * FROM pilot_feedback ORDER BY created_at DESC LIMIT 100');
     res.json({ count: result.rows.length, feedback: result.rows });
   } catch (err: any) {
-    res.status(500).json({ error: 'Failed to fetch feedback list', details: err.message });
+    { console.error('[api]', 'Failed to fetch feedback list', err?.message); res.status(500).json({ error: 'Failed to fetch feedback list' }); }
   }
 });
