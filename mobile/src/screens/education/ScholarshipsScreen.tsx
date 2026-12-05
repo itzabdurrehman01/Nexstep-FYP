@@ -14,6 +14,7 @@ import { normalizeProvince } from '../../config/access';
 import { useTheme } from '../../context/ThemeContext';
 import { matchesStream, profileStream } from '../../utils/streamMatch';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { trackUsage } from '../../utils/usageTracker';
 
 const toScholarship = (s: any, index: number) => ({
   ...s,
@@ -108,7 +109,7 @@ export function ScholarshipsScreen() {
 
   const toggleBookmark = (s: Sch) => {
     if (bookmarked.includes(s.id)) { setBookmarked((b) => b.filter((x) => x !== s.id)); removeBookmark(s.id).catch(() => {}); }
-    else { setBookmarked((b) => [...b, s.id]); addBookmark({ id: s.id, type: 'scholarship', title: s.title, provider: s.provider, officialUrl: s.applicationUrl }).catch(() => {}); }
+    else { setBookmarked((b) => [...b, s.id]); trackUsage('scholarship_view', s.id); addBookmark({ id: s.id, type: 'scholarship', title: s.title, provider: s.provider, officialUrl: s.applicationUrl }).catch(() => {}); }
   };
   const card = [styles.card, { backgroundColor: c.surface, borderColor: c.border }];
   const input = [styles.input, { borderColor: c.border, color: c.text, backgroundColor: c.surface }];
@@ -187,7 +188,7 @@ export function ScholarshipsScreen() {
             </View>
             <View style={[styles.row, { justifyContent: 'space-between', borderTopWidth: 1, borderColor: c.border, paddingTop: Spacing.sm }]}>
               <Text numberOfLines={1} style={{ color: c.muted, fontSize: FontSize.xs, flex: 1 }}>Eligible: {s.eligibleGrades.length ? s.eligibleGrades.join(', ') : 'All Students'}</Text>
-              <TouchableOpacity onPress={() => Linking.openURL(s.applicationUrl)} accessibilityLabel={`Apply for ${s.title} on the official portal`} style={styles.primaryBtn}>
+              <TouchableOpacity onPress={() => { trackUsage('scholarship_view', s.id); void Linking.openURL(s.applicationUrl); }} accessibilityLabel={`Apply for ${s.title} on the official portal`} style={styles.primaryBtn}>
                 <Text style={{ color: '#fff', fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Apply Now</Text><ExternalLink size={13} color="#fff" />
               </TouchableOpacity>
             </View>

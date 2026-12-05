@@ -15,6 +15,7 @@ import { buildCityMapHtml, groupUniversitiesByCity, sortCitiesNear } from '../..
 import { FIELD_GROUPS, fieldsForPrograms } from '../../utils/fieldOfStudy';
 import { matchesStream, profileStream } from '../../utils/streamMatch';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { trackUsage } from '../../utils/usageTracker';
 
 type Uni = {
   id: string; name: string; shortName?: string; city: string; province: string; type: string; hecRankTier: string;
@@ -127,12 +128,13 @@ export function UniversitiesScreen() {
       removeBookmark(u.id).catch(() => {});
     } else {
       setBookmarked((b) => [...b, u.id]);
+      trackUsage('university_view', u.id);
       addBookmark({ id: u.id, type: 'university', title: u.name, officialUrl: u.websiteUrl }).catch(() => {});
     }
   };
   const toggleCompare = (u: Uni) => {
     if (compare.some((x) => x.id === u.id)) { setCompare(compare.filter((x) => x.id !== u.id)); setLimitWarn(false); }
-    else if (compare.length < 3) { setCompare([...compare, u]); setLimitWarn(false); }
+    else if (compare.length < 3) { trackUsage('university_view', u.id); setCompare([...compare, u]); setLimitWarn(false); }
     else { setLimitWarn(true); setTimeout(() => setLimitWarn(false), 4000); }
   };
   const resetFilters = () => { setSearch(''); setCity('All'); setType('All'); setTier('All'); setField('All'); setMaxFee(1500000); };
@@ -262,7 +264,7 @@ export function UniversitiesScreen() {
                     style={[styles.smallBtn, sel ? { backgroundColor: Colors.primaryHover, borderColor: Colors.primaryHover } : { borderColor: c.border }]}>
                     <Layers size={14} color={sel ? '#fff' : c.text} /><Text style={{ color: sel ? '#fff' : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>{sel ? 'Selected' : 'Compare'}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity onPress={() => Linking.openURL(u.websiteUrl)} accessibilityLabel={`Visit ${u.name} official admissions portal`} style={[styles.smallBtn, { borderColor: 'transparent' }]}>
+                  <TouchableOpacity onPress={() => { trackUsage('university_view', u.id); void Linking.openURL(u.websiteUrl); }} accessibilityLabel={`Visit ${u.name} official admissions portal`} style={[styles.smallBtn, { borderColor: 'transparent' }]}>
                     <Globe size={14} color={c.text} /><Text style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Official Portal</Text><ExternalLink size={13} color={c.text} />
                   </TouchableOpacity>
                 </View>

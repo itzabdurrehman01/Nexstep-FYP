@@ -12,6 +12,7 @@ import { Card } from '../../components/Card';
 import { SelectField, SampleDataNotice } from '../../components/SelectField';
 import { fetchCourses } from '../../api/careers';
 import { createApplication, fetchApplications } from '../../api/features';
+import { trackUsage } from '../../utils/usageTracker';
 
 type Course = {
   id: string; title: string; provider: string; category: string; price: string; duration: string; rating: number;
@@ -66,6 +67,7 @@ export function CoursesScreen() {
   const skillOptions = useMemo(() => [...new Set(courses.flatMap((co) => co.skills))].sort().map((sk) => ({ value: sk, label: sk })), [courses]);
 
   const toggleEnroll = (course: Course) => {
+    trackUsage('course_view', course.id);
     if (enrolledIds.includes(course.id)) {
       setEnrolledIds((prev) => prev.filter((i) => i !== course.id));
     } else {
@@ -157,7 +159,7 @@ export function CoursesScreen() {
 
             <View style={[styles.footer, { borderTopColor: c.border }]}>
               {co.officialUrl ? (
-                <TouchableOpacity onPress={() => Linking.openURL(co.officialUrl!)} accessibilityLabel={`Visit official portal for ${co.title}`} style={styles.meta}>
+                <TouchableOpacity onPress={() => { trackUsage('course_view', co.id); void Linking.openURL(co.officialUrl!); }} accessibilityLabel={`Visit official portal for ${co.title}`} style={styles.meta}>
                   <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>Official Portal</Text>
                   <ExternalLink size={14} color={c.text} />
                 </TouchableOpacity>
