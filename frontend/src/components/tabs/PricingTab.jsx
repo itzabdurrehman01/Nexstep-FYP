@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useAutoRefresh } from '../../hooks/useAutoRefresh.js';
+import { phoneProblem } from '../../auth/accountRules.js';
 
 const card = 'rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900';
 const inputCls = 'w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white';
@@ -63,6 +64,7 @@ function Checkout({ plan, methods, instructions, email, onClose, onDone }) {
     setError('');
     if (!file) { setError('Attach the payment slip (a screenshot or photo of the receipt) so the admin can check it.'); return; }
     if (file.size > 3 * 1024 * 1024) { setError('The payment slip must be 3 MB or smaller.'); return; }
+    if (method !== 'BANK_TRANSFER') { const phoneErr = phoneProblem(form.senderAccount); if (phoneErr) { setError(`Your mobile account number: ${phoneErr}`); return; } }
     setBusy(true);
     try {
       const res = await api('/api/payments/manual', { method: 'POST', body: { ...form, planSlug: plan.slug, method, paidAt: new Date(form.paidAt).toISOString() } });

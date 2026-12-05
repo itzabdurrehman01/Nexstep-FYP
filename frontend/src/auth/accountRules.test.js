@@ -29,13 +29,13 @@ assert.equal(parseGmail('abdur@gmail').ok, false);
 assert.equal(parseGmail('abdur@@gmail.com').ok, false);
 assert.equal(parseGmail('ab..c@gmail.com').ok, false);
 assert.equal(parseGmail('abdur gmail.com').ok, false);
-assert.equal(parseGmail('  Abdur@Gmail.COM ').email, 'abdur@gmail.com');
+assert.equal(parseGmail('  Abdurrehman@Gmail.COM ').email, 'abdurrehman@gmail.com');
 
-// Phone: Pakistani mobile, landline, +92 and international; empty is allowed.
-for (const ok of ['', '0300 1234567', '03001234567', '+92 300 1234567', '0092-300-1234567', '042 35761234', '+44 20 7946 0958']) {
+// Phone: 11 digits starting with 03; spaces and dashes allowed; empty is allowed.
+for (const ok of ['', '0300 1234567', '03001234567', '0300-1234567']) {
   assert.equal(phoneProblem(ok), null, ok);
 }
-for (const bad of ['0300 12345', '030012345678', 'abc', '300 1234567', '+92 30']) {
+for (const bad of ['0300 12345', '030012345678', 'abc', '300 1234567', '+92 300 1234567', '042 35761234', '0300abc4567']) {
   assert.ok(phoneProblem(bad), bad);
 }
 

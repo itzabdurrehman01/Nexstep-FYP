@@ -224,6 +224,12 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
   const location = useLocation();
   const navigate = useNavigate();
 
+  // A new page always opens at its top (e.g. a footer link must not leave you at the footer).
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    document.querySelectorAll('[data-scroll-root], main').forEach((el) => { if (el.scrollTop) el.scrollTop = 0; });
+  }, [location.pathname]);
+
   const activeTab = PATH_TO_TAB[location.pathname] || 'dashboard';
   const isMarketing = activeTab === 'landing' || PUBLIC_INFO_TABS.has(activeTab);
 
