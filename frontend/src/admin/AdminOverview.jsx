@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Users, GraduationCap, UserCog, UserPlus, Mic, MessagesSquare, ArrowRight, Search, Building2 } from 'lucide-react';
+import { Users, GraduationCap, UserCog, UserPlus, Mic, MessagesSquare, ArrowRight, Search, Building2, Award, BookOpen } from 'lucide-react';
 import { adminFetch, formatDate } from './adminApi.js';
 import { Card, Empty, Loading, Notice, PageHeader, Badge } from './AdminUi.jsx';
 
@@ -108,7 +108,22 @@ export function AdminOverview({ onNavigate }) {
               empty="No university views yet. Numbers appear as students browse universities."
               items={usage?.mostViewedUniversities}
             />
+            <RankList
+              title="Most-viewed scholarships"
+              description="Scholarships students save or open to apply."
+              icon={Award}
+              empty="No scholarship views yet. Numbers appear as students open scholarships."
+              items={usage?.mostViewedScholarships}
+            />
+            <RankList
+              title="Most-viewed courses"
+              description="Courses students open or enrol in."
+              icon={BookOpen}
+              empty="No course views yet. Numbers appear as students open courses."
+              items={usage?.mostViewedCourses}
+            />
           </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">All numbers count real accounts only. Demo accounts (@demo.nexstep.pk) are not counted.</p>
         </div>
       )}
     </div>
@@ -126,7 +141,7 @@ function RankList({ title, description, icon: Icon, items, empty }) {
             <li key={`${row.label}-${i}`}>
               <div className="flex items-center justify-between gap-3 text-sm">
                 <span className="font-medium text-slate-800 dark:text-slate-100 truncate">{i + 1}. {row.label}</span>
-                <span className="text-xs text-slate-500 shrink-0">{row.count}</span>
+                <span className="text-xs text-slate-500 shrink-0">{row.count}{row.users ? ` · ${row.users} ${row.users === 1 ? 'student' : 'students'}` : ''}</span>
               </div>
               <div className="mt-1.5 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
                 <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.max(8, Math.round((row.count / max) * 100))}%` }} />

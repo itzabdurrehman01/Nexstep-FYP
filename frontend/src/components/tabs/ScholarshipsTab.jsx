@@ -14,6 +14,7 @@ import {
   PiggyBank
 } from 'lucide-react';
 import { SCHOLARSHIPS_DATA } from '../../data/scholarshipsData.js';
+import { trackUsage } from '../../utils/usageTracker.js';
 import { translations } from '../../data/translations.js';
 import { SearchableSelect, SampleDataNotice } from '../common/SearchableSelect.jsx';
 import { matchesStream, profileStream } from '../../utils/streamMatch.js';
@@ -124,6 +125,7 @@ export function ScholarshipsTab({ profile = {}, lang }) {
   }, []);
 
   const handleBookmark = (sch) => {
+    trackUsage('scholarship_view', sch.id, sch.title);
     const isBookmarked = bookmarkedIds.includes(sch.id);
     if (isBookmarked) {
       setBookmarkedIds(prev => prev.filter(id => id !== sch.id));
@@ -373,6 +375,7 @@ export function ScholarshipsTab({ profile = {}, lang }) {
                       href={sch.applicationUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      onClick={() => trackUsage('scholarship_view', sch.id, sch.title)}
                       aria-label={`Apply for ${sch.title} on the official portal`}
                       className="ns-btn ns-btn-primary ns-btn-sm inline-flex items-center gap-1.5"
                     >

@@ -15,6 +15,7 @@ import {
   GraduationCap
 } from 'lucide-react';
 import { COURSES_DATA } from '../../data/mockFullAppData.js';
+import { trackUsage } from '../../utils/usageTracker.js';
 import { SearchableSelect, SampleDataNotice } from '../common/SearchableSelect.jsx';
 
 const toCourse = (course, index) => ({
@@ -82,6 +83,7 @@ export function CoursesTab({ lang = 'en' }) {
   const skillOptions = useMemo(() => [...new Set(allCourses.flatMap(c => c.skills))].sort().map(sk => ({ value: sk, label: sk })), [allCourses]);
 
   const toggleEnroll = (course) => {
+    trackUsage('course_view', course.id, course.title);
     if (enrolledIds.includes(course.id)) {
       setEnrolledIds(prev => prev.filter(i => i !== course.id));
     } else {
@@ -275,6 +277,7 @@ export function CoursesTab({ lang = 'en' }) {
                         href={c.officialUrl}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => trackUsage('course_view', c.id, c.title)}
                         aria-label={`Visit official portal for ${c.title}`}
                         className="ns-btn ns-btn-ghost ns-btn-sm inline-flex items-center gap-1.5"
                       >
