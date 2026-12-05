@@ -282,7 +282,7 @@ export function AnalyticsTab({ profile, lang, onNavigate }) {
     if (Array.isArray(applications?.recentApplications)) {
       applications.recentApplications.forEach(a => {
         events.push({
-          date: a.createdAt || a.date || '—',
+          date: a.appliedDate || a.createdAt || a.date || '—',
           type: 'Application',
           detail: `${a.type || 'Job'} — ${a.title || a.company || 'Submitted'}`,
           metric: a.status || 'Submitted',

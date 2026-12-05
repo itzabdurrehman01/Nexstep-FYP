@@ -374,7 +374,7 @@ export function buildAnalyticsCsv(data, profile) {
   section('Interview sessions', ['Date', 'Category', 'Score %', 'Grade', 'Scored by'],
     (d.interviewSessions || []).map((s) => [fmtDate(s.date || s.createdAt), s.category || 'General', s.overallScore ?? '', s.grade || '', s.source === 'mentor' ? 'Mentor' : 'Practice']));
   section('Applications', ['Date', 'Type', 'Title', 'Status'],
-    (apps?.all || []).map((a) => [fmtDate(a.createdAt || a.date), a.type || '', a.title || a.company || '', a.status || '']));
+    (apps?.all || []).map((a) => [fmtDate(a.appliedDate || a.createdAt || a.date), a.type || '', a.title || a.company || '', a.status || '']));
   section('Applications by status', ['Status', 'Count'], (apps?.byStatus || []).map((x) => [x.name, x.value]));
 
   return rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
