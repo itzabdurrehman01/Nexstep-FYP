@@ -27,6 +27,7 @@ import { requireAuth } from './auth.middleware.js';
 import { activateSubscription } from './payments.routes.js';
 import { getUserPlan, FREE_LIMITS } from '../services/plan.service.js';
 import { notifyUser } from '../services/notify.service.js';
+import { phoneProblem } from '../utils/accountValidation.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const METHODS = ['JAZZCASH', 'EASYPAISA', 'BANK_TRANSFER'] as const;
@@ -145,7 +146,8 @@ manualPaymentsRouter.post('/manual', async (req, res) => {
   const senderName = s(b.senderName, 120);
   if (senderName.length < 3) return res.status(400).json({ error: 'Enter the name of the account you paid from.' });
   const senderAccount = s(b.senderAccount, 40);
-  if (method !== 'BANK_TRANSFER' && !/^03\d{2}-?\d{7}$/.test(senderAccount)) return res.status(400).json({ error: 'Enter the mobile number you paid from, e.g. 0300 1234567.' });
+  const senderPhoneErr = method !== 'BANK_TRANSFER' ? (senderAccount ? phoneProblem(senderAccount) : 'Enter the mobile number you paid from, e.g. 03001234567.') : null;
+  if (senderPhoneErr) return res.status(400).json({ error: senderPhoneErr });
   if (method === 'BANK_TRANSFER' && senderAccount.length < 4) return res.status(400).json({ error: 'Enter the last digits of the account you paid from.' });
   const paidAt = new Date(String(b.paidAt || ''));
   if (isNaN(paidAt.getTime()) || paidAt.getTime() > Date.now() + 5 * 60000 || paidAt.getTime() < Date.now() - 14 * 24 * 3600 * 1000)

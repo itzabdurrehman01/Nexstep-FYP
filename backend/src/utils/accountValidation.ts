@@ -103,23 +103,16 @@ export function passwordProblem(raw: unknown): string | null {
   return null;
 }
 
-/**
- * Phone: Pakistani mobile (03XX XXXXXXX / +92 3XX XXXXXXX), Pakistani landline
- * (0XX XXXXXXX), or an international number in + form. Spaces, dashes and
- * brackets are ignored. Empty is allowed (the field is optional).
- */
+/** Phone: a Pakistani mobile number, 11 digits starting with 03 (e.g. 0300 1234567). Spaces and
+ *  dashes are allowed between digits. Empty is allowed (the field is optional). Same rule on web, mobile and server. */
 export function phoneProblem(raw: unknown): string | null {
   const value = String(raw ?? '').trim();
   if (!value) return null;
-  if (/[^\d\s()+-]/.test(value)) return 'Phone number can only include digits, spaces, dashes, brackets and a leading +.';
-  const digits = value.replace(/[\s()-]/g, '');
-  if (/^(\+92|0092)/.test(digits)) {
-    return /^(\+92|0092)\d{9,10}$/.test(digits) ? null : 'Enter a valid Pakistani number, e.g. +92 300 1234567.';
-  }
-  if (digits.startsWith('03')) return /^03\d{9}$/.test(digits) ? null : 'A Pakistani mobile number has 11 digits, e.g. 0300 1234567.';
-  if (digits.startsWith('0')) return /^0\d{9,10}$/.test(digits) ? null : 'Enter a valid phone number, e.g. 0300 1234567 or 042 1234567.';
-  if (digits.startsWith('+')) return /^\+\d{8,15}$/.test(digits) ? null : 'Enter a valid international number, e.g. +44 20 1234 5678.';
-  return 'Start the number with 0 or a country code, e.g. 0300 1234567 or +92 300 1234567.';
+  if (/[^\d\s-]/.test(value)) return 'Phone number can only contain digits, e.g. 03001234567.';
+  const digits = value.replace(/[\s-]/g, '');
+  if (!digits.startsWith('03')) return 'Phone number must start with 03, e.g. 03001234567.';
+  if (digits.length !== 11) return `Phone number must be 11 digits (you entered ${digits.length}), e.g. 03001234567.`;
+  return null;
 }
 
 /** Percentage marks: empty, or a number from 0 to 100. */
