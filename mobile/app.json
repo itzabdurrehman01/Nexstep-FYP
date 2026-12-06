@@ -6,11 +6,6 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#050810"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "pk.edu.airuni.nexstep",
@@ -55,7 +50,8 @@
           "photosPermission": "NexStep needs access to your photos so you can attach a payment receipt screenshot.",
           "cameraPermission": false
         }
-      ]
+      ],
+      "expo-asset"
     ],
     "scheme": "nexstep",
     "experiments": {
