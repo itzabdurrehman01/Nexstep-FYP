@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSignIn } from '@clerk/expo';
-import { checkGmail, ensureAccountPassword } from '../../api/auth';
+import { checkGmail, GOOGLE_ONLY_ACCOUNT_MESSAGE } from '../../api/auth';
 import { clerkAuthError, emailProblem, parseGmail } from '../../auth/accountRules';
 import { Button } from '../../components/Button';
 import { GoogleGmailButton } from '../../components/GoogleGmailButton';
@@ -34,11 +34,10 @@ export function LoginScreen({ onNavigateRegister, onNavigateForgot }: Props) {
       if (!parsed.ok) throw new Error(parsed.error);
       const checked = await checkGmail(parsed.email, 'signin');
       if (!checked.ok) throw new Error(checked.error);
-      let passwordError: any = (await signIn.password({ identifier: checked.email, password })).error;
+      const passwordError: any = (await signIn.password({ identifier: checked.email, password })).error;
       const msg = String(passwordError?.message || passwordError?.errors?.[0]?.message || '');
       if (passwordError && (checked.passwordEnabled === false || /strategy is not valid|strategy_for_user_invalid/i.test(msg))) {
-        await ensureAccountPassword(checked.email, password);
-        passwordError = (await signIn.password({ identifier: checked.email, password })).error;
+        throw new Error(GOOGLE_ONLY_ACCOUNT_MESSAGE);
       }
       if (passwordError) throw passwordError;
       if (signIn.status === 'complete') {

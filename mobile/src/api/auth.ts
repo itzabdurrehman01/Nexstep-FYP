@@ -38,11 +38,9 @@ export async function checkGmail(email: string, purpose: 'signin' | 'signup' | '
   }
 }
 
-export async function ensureAccountPassword(email: string, password: string) {
-  const { data, status } = await apiClient.post('/api/auth/attach-password', { email, password }, { validateStatus: () => true });
-  if (status >= 400) throw new Error(data?.error || 'Could not sign in with this password.');
-  return data;
-}
+/** Accounts made with Continue with Gmail have no password; only the signed-in owner can add one (Settings). */
+export const GOOGLE_ONLY_ACCOUNT_MESSAGE =
+  'This account was created with Continue with Gmail, so it has no password yet. Use Continue with Gmail to sign in, then add a password in Settings if you want one.';
 
 export async function registerAccount(payload: { email: string; password: string; firstName?: string; lastName?: string }) {
   try {
