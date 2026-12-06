@@ -135,6 +135,7 @@ entryTestsRouter.post('/merit-cutoffs/calculator', async (req: Request, res: Res
         fscWeight:      fscW,
         testWeight:     testW,
         sourceUrl:      c.source_url || null,
+        estimate:       !!c.is_sample,
       };
     });
 
