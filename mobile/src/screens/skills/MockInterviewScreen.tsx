@@ -7,6 +7,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Switch } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 import * as Speech from 'expo-speech';
 import {
   Mic, Square, RotateCcw, Send, AlertCircle, CheckCircle2, Volume2, VolumeX, ChevronRight, ChevronLeft,
@@ -74,7 +75,7 @@ function QuestionStep({ index, total, question, hint, saved, autoRead, onSave, o
   const [seconds, setSeconds] = useState(saved?.durationSeconds || 0);
   const [transcript, setTranscript] = useState(saved?.transcript || '');
   const [speaking, setSpeaking] = useState(false);
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const readAloud = useCallback(() => {

@@ -131,7 +131,7 @@ export function MainNavigator() {
   if (role === 'STUDENT' && needsLevel) {
     return (
       <SafeAreaView style={[styles.root, { backgroundColor: c.bg }]}>
-        <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} backgroundColor={c.bg} />
+        <StatusBar barStyle={dark ? 'light-content' : 'dark-content'} />
         <RoleSelectScreen onSaved={(nextLevel) => {
           setLevel(nextLevel);
           setNeedsLevel(false);
@@ -147,7 +147,6 @@ export function MainNavigator() {
     <SafeAreaView style={[styles.root, { backgroundColor: c.bg }]}>
       <StatusBar
         barStyle={dark ? 'light-content' : 'dark-content'}
-        backgroundColor={c.bg}
       />
       <LiveAlertsWatcher enabled />
 

@@ -6,6 +6,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 import { Bot, Send, Sparkles, User, RefreshCw, Mic, WifiOff, AlertTriangle, MessageCircleQuestion } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
@@ -38,7 +39,7 @@ export function ChatbotScreen() {
   const [loading, setLoading] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const [isRateLimited, setIsRateLimited] = useState(false);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const displayName = profile?.name?.trim() || user?.name?.trim() || `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'Student';
   const makeWelcome = useCallback((): Msg => ({

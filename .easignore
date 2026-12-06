@@ -1,0 +1,40 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+build/
+generated/
+
+# Environment and secret files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs
+*.log
+
+# Python caches
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local data/state files
+.db_initialized
+*.db
+*.sqlite
+*.sqlite3
+
+# Local script outputs
+scripts/recommendation_validation_results.json
+scripts/staging_smoke_results.json
+
+# Port the running backend chose (read by the website and APK scripts)
+.nexstep-port
+
+# EAS builds the phone app from mobile/ and generates fresh native folders
+# from mobile/app.json (Continuous Native Generation).
+/mobile/android
+/mobile/ios

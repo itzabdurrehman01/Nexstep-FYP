@@ -7,6 +7,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Switch, ScrollView, TextInput } from 'react-native';
+import type { TextInputInstance } from 'react-native';
 import * as Speech from 'expo-speech';
 import { Mic, Volume2, VolumeX, Sparkles, Bot, User, RefreshCw, AlertCircle, Send } from 'lucide-react-native';
 import { FontWeight, Radius, Spacing } from '../utils/theme';
@@ -28,7 +29,7 @@ export function VoiceAssistant({ profile, name, lang = 'en', onClose }: { profil
   const [speechMuted, setSpeechMuted] = useState(false);
   const [voiceNotice, setVoiceNotice] = useState('');
   const [spoken, setSpoken] = useState('');
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const [wave, setWave] = useState(0);
   const conversationIdRef = useRef<string | null>(null);
   const mutedRef = useRef(speechMuted);
