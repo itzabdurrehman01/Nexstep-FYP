@@ -135,6 +135,14 @@ ensureErrorLogSchema().catch((err) => console.warn('[BOOTSTRAP] Error log schema
 const __dirname = process.cwd();
 
 const app  = express();
+// Behind proxies (Vercel's /api rewrite, then an ngrok tunnel) every request reaches
+// Express from the tunnel on localhost. TRUST_PROXY tells Express how many proxy hops
+// to trust in X-Forwarded-For, so rate limits count each visitor, not the tunnel.
+// Example: TRUST_PROXY=2 for browser -> Vercel -> ngrok -> this server.
+if (process.env.TRUST_PROXY) {
+  const hops = Number(process.env.TRUST_PROXY);
+  app.set('trust proxy', Number.isInteger(hops) ? hops : process.env.TRUST_PROXY === 'true');
+}
 // Keep the backend fallback aligned with the frontend proxy and Expo client.
 const PORT = Number(process.env.PORT) || 3001;
 
@@ -877,7 +885,7 @@ app.use((req, res, next) => {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,ngrok-skip-browser-warning');
     res.setHeader('Vary', 'Origin');
   }
   if (req.method === 'OPTIONS') return res.sendStatus(204);
