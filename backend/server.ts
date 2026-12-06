@@ -897,10 +897,25 @@ app.use((req, res, next) => {
 // and exposes it to getAuth(req). Route-level guards live in auth.middleware.ts.
 if (process.env.CLERK_SECRET_KEY?.trim() && process.env.CLERK_PUBLISHABLE_KEY?.trim()) {
   const authorizedParties = [...CONFIGURED_ORIGINS, ...(process.env.NODE_ENV === 'production' ? [] : ['http://localhost:5173', 'http://127.0.0.1:5173'])];
-  const clerk = clerkMiddleware(process.env.NODE_ENV === 'production' && authorizedParties.length ? { authorizedParties } : { debug: process.env.CLERK_DEBUG === 'true' });
+  const enforceParties = process.env.NODE_ENV === 'production' && authorizedParties.length > 0;
+  const clerk = clerkMiddleware(enforceParties ? { authorizedParties } : { debug: process.env.CLERK_DEBUG === 'true' });
+  // Tokens from the native mobile app carry no azp claim (there is no web
+  // origin), so the authorized-parties check would reject every one of them.
+  // Browser tokens always carry azp, and those are still checked.
+  const clerkNative = enforceParties ? clerkMiddleware() : clerk;
+  const tokenHasAzp = (req: express.Request): boolean => {
+    const bearer = req.headers.authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+    if (!bearer) return true;
+    try {
+      const payload = JSON.parse(Buffer.from(bearer.split('.')[1] ?? '', 'base64url').toString('utf8'));
+      return typeof payload?.azp === 'string' && payload.azp.length > 0;
+    } catch {
+      return true;
+    }
+  };
   app.use((req, res, next) => {
     if (req.path === '/health' || req.path === '/api/health') return next();
-    return clerk(req, res, next);
+    return (tokenHasAzp(req) ? clerk : clerkNative)(req, res, next);
   });
 } else {
   console.warn('[auth] CLERK_SECRET_KEY / CLERK_PUBLISHABLE_KEY missing in backend/.env — every protected route will return 401 until they are set.');
