@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Users, GraduationCap, UserCog, UserPlus, Mic, MessagesSquare, ArrowRight, Search, Building2, Award, BookOpen } from 'lucide-react';
-import { adminFetch, formatDate } from './adminApi.js';
+import { Users, GraduationCap, UserCog, UserPlus, Mic, MessagesSquare, ArrowRight, Search, Building2, Award, BookOpen, Activity } from 'lucide-react';
+import { adminFetch, formatDate, formatDateTime } from './adminApi.js';
 import { Card, Empty, Loading, Notice, PageHeader, Badge } from './AdminUi.jsx';
 
 function Stat({ icon: Icon, label, value, sub }) {
@@ -20,6 +20,7 @@ export function AdminOverview({ onNavigate }) {
   const [stats, setStats] = useState(null);
   const [activity, setActivity] = useState(null);
   const [usage, setUsage] = useState(null);
+  const [health, setHealth] = useState(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -27,8 +28,10 @@ export function AdminOverview({ onNavigate }) {
       adminFetch('/admin/stats'),
       adminFetch('/admin/activity').catch(() => null),
       adminFetch('/admin/usage-analytics').catch(() => null),
+      adminFetch('/admin-errors').catch(() => null),
     ])
-      .then(([s, a, u]) => {
+      .then(([s, a, u, h]) => {
+        setHealth(h);
         setStats(s?.data ?? null);
         setActivity(a?.data ?? a ?? null);
         setUsage(u?.data ?? null);
@@ -123,6 +126,28 @@ export function AdminOverview({ onNavigate }) {
               items={usage?.mostViewedCourses}
             />
           </div>
+          <Card title="System health" description="Server and website errors stored by NexStep's built-in error log (kept 30 days).">
+            {!health ? <Empty icon={Activity} title="Error log unavailable." /> : (
+              <div className="space-y-3">
+                <p className="text-sm text-slate-700 dark:text-slate-200">
+                  <span className="font-semibold">{n(health.last24h)}</span> errors in the last 24 hours · <span className="font-semibold">{n(health.last7d)}</span> in 7 days
+                </p>
+                {health.errors?.length ? (
+                  <ul className="divide-y divide-slate-100 dark:divide-slate-800 -my-2 max-h-72 overflow-y-auto">
+                    {health.errors.slice(0, 15).map((e) => (
+                      <li key={e.id} className="py-2 min-w-0">
+                        <div className="flex items-center gap-2 text-[11px] text-slate-400">
+                          <Badge tone={e.source === 'client' ? 'blue' : 'green'}>{e.source === 'client' ? 'Website' : 'Server'}</Badge>
+                          <span>{formatDateTime(e.createdAt)}</span>{e.path && <span className="truncate">{e.path}</span>}
+                        </div>
+                        <p className="mt-1 text-xs text-slate-700 dark:text-slate-300 break-words line-clamp-2">{e.message}</p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <Empty icon={Activity} title="No errors recorded." />}
+              </div>
+            )}
+          </Card>
           <p className="text-xs text-slate-500 dark:text-slate-400">All numbers count real accounts only. Demo accounts (@demo.nexstep.pk) are not counted.</p>
         </div>
       )}

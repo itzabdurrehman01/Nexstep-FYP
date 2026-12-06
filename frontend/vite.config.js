@@ -57,6 +57,8 @@ export default defineConfig(() => {
             'clerk-vendor': ['@clerk/react'],
             'ui-vendor': ['motion', 'lucide-react'],
             'chart-vendor': ['recharts'],
+            'router-vendor': ['react-router-dom'],
+            'i18n-vendor': ['i18next', 'react-i18next', 'i18next-browser-languagedetector'],
           },
         },
       },

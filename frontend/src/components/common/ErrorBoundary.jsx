@@ -24,6 +24,19 @@ export class ErrorBoundary extends Component {
     this.setState({ errorInfo });
     console.error('ErrorBoundary caught an error:', error);
     console.error('ErrorBoundary component stack:', errorInfo?.componentStack);
+    // Report the crash to the server's error log so admins can see it.
+    try {
+      fetch('/api/client-errors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify({
+          message: String(error?.message || error || 'Unknown error'),
+          stack: String(errorInfo?.componentStack || error?.stack || '').slice(0, 1200),
+          path: window.location.hash || window.location.pathname,
+        }),
+      }).catch(() => {});
+    } catch { /* reporting must never break the error screen */ }
   }
 
   handleRefresh = () => {

@@ -10,12 +10,12 @@
  * Switching back to English restores the original text exactly.
  *
  * ur.json holds Urdu for the app's built-in interface text (generated once, edit freely).
+ * It is about 290 KB, so it is loaded only the first time Urdu is switched on.
  * Opt out for an element (and its children) with  data-no-translate  or  translate="no".
  * Clerk's sign-in widgets (cl-*) are skipped.
  */
 import { translations } from '../data/translations.js';
 import { URDU_DICT } from '../utils/translator.js';
-import UR_UI from './ur.json';
 
 const CACHE_KEY = 'ns_ur_cache_v1';
 const ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
@@ -36,8 +36,18 @@ function flatten(en, ur) {
   }
 }
 try { flatten(translations.en, translations.ur); } catch { /* ignore */ }
-for (const [en, ur] of Object.entries(UR_UI)) dictionary.set(en, ur);
 for (const [en, ur] of Object.entries(URDU_DICT)) if (typeof ur === 'string') dictionary.set(en, ur);
+
+// ur.json entries rank below URDU_DICT, as before, so they never replace one of its entries.
+let uiDictionary = null;
+function loadUiDictionary() {
+  uiDictionary ||= import('./ur.json')
+    .then(({ default: ui }) => {
+      for (const [en, ur] of Object.entries(ui)) if (typeof URDU_DICT[en] !== 'string') dictionary.set(en, ur);
+    })
+    .catch(() => { uiDictionary = null; });
+  return uiDictionary;
+}
 
 let cache = {};
 try { cache = JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {}; } catch { cache = {}; }
@@ -230,9 +240,12 @@ export function setAutoTranslate(on) {
   if (on === active) return;
   active = on;
   if (on) {
-    scan(document.body);
-    observer = new MutationObserver(onMutations);
-    observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    loadUiDictionary().then(() => {
+      if (!active || observer) return;   // switched back to English, or already running
+      scan(document.body);
+      observer = new MutationObserver(onMutations);
+      observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+    });
     return;
   }
   observer?.disconnect();
