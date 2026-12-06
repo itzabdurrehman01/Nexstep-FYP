@@ -263,7 +263,7 @@ function Checkout({ plan, methods, instructions, email, onClose, onDone }: { pla
       let uploaded = false;
       if (res?.id) {
         const blob = await (await fetch(file.uri)).blob();
-        const up = await fetch(`${API_BASE_URL}/api/payments/manual/${res.id}/receipt`, { method: 'PUT', headers: { 'Content-Type': file.mimeType, ...(await authHeader()) }, body: blob }).catch(() => null);
+        const up = await fetch(`${API_BASE_URL}/api/payments/manual/${res.id}/receipt`, { method: 'PUT', headers: { 'Content-Type': file.mimeType, 'ngrok-skip-browser-warning': 'true', ...(await authHeader()) }, body: blob }).catch(() => null);
         uploaded = Boolean(up?.ok);
       }
       if (!uploaded) {

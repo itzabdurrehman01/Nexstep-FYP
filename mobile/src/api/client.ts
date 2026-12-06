@@ -16,6 +16,8 @@ export const apiClient = axios.create({
     'Content-Type': 'application/json',
     Accept: 'application/json',
     'X-Client': 'NexStep-Mobile/2.0',
+    // Skips the browser warning page of a free ngrok tunnel; harmless elsewhere.
+    'ngrok-skip-browser-warning': 'true',
   },
 });
 

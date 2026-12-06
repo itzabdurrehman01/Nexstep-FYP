@@ -53,7 +53,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const token = await getTokenRef.current();
     const base = process.env.EXPO_PUBLIC_API_URL ?? 'http://10.0.2.2:3001';
     const response = await fetch(`${base}/api/auth/me`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      headers: { 'ngrok-skip-browser-warning': 'true', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     });
     if (!response.ok) throw new Error(`NexStep account request failed (${response.status})`);
     return response.json() as Promise<User>;
