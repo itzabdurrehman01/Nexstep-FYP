@@ -15,8 +15,12 @@ const connectionString = process.env.DATABASE_URL?.trim();
 const useSsl = process.env.PG_SSL === 'true'
   || (process.env.NODE_ENV === 'production' && process.env.PG_SSL !== 'false');
 
+// Hosted databases cap connections (Supabase's free pooler allows about 15),
+// so PG_POOL_MAX can lower this there.
+const poolMax = Number(process.env.PG_POOL_MAX) > 0 ? Number(process.env.PG_POOL_MAX) : 25;
+
 const poolOptions = {
-  max: 25, // max pool connections
+  max: poolMax, // max pool connections
   idleTimeoutMillis: 60000,
   connectionTimeoutMillis: 20000,
   keepAlive: true,
