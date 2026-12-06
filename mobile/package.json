@@ -21,6 +21,7 @@
     "@react-navigation/native": "^7.0.14",
     "@react-navigation/stack": "^7.1.1",
     "axios": "^1.7.9",
+    "decode-uri-component": "file:./vendor/decode-uri-component",
     "expo": "~57.0.31",
     "expo-asset": "~57.0.22",
     "expo-audio": "~57.0.5",
@@ -65,6 +66,6 @@
     "@expo/fingerprint": {
       "minimatch": "11.0.10"
     },
-    "decode-uri-component": "file:./vendor/decode-uri-component"
+    "decode-uri-component": "$decode-uri-component"
   }
 }

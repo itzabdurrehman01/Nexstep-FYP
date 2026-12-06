@@ -18,7 +18,9 @@
       },
       "channel": "preview",
       "env": {
-        "EXPO_PUBLIC_ENV": "preview"
+        "EXPO_PUBLIC_ENV": "preview",
+        "EXPO_PUBLIC_API_URL": "https://hydrant-wharf-showman.ngrok-free.dev",
+        "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_test_c3RpcnJpbmctc2Vhc25haWwtNTUwNi5jbGVyay5hY2NvdW50cy5kZXYk"
       }
     },
     "production": {
