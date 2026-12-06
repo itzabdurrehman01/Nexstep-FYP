@@ -52,8 +52,10 @@ Every push to `main` redeploys the website automatically.
 
 ## Every time you go live
 
-From the repo root, with PostgreSQL running and the **development** backend
-stopped (both use port 3001):
+Double-click **`GO_LIVE.bat`** in the repo root. It checks that PostgreSQL is
+running, refuses to start if the **development** backend (`RUN_WEBSITE.bat` /
+`RUN_BACKEND.bat`) is holding port 3001, keeps a live backend or tunnel that is
+already running, and finishes by testing the public link. Or run it by hand:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File deploy\start-laptop.ps1 -NgrokDomain nexstep-fyp.ngrok-free.app -SiteUrl https://nexstep-fyp.vercel.app
