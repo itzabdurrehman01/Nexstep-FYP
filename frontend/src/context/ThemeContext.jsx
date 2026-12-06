@@ -16,17 +16,27 @@ function normalizeTheme(value) {
   return LEGACY_THEME_MAP[value] || null;
 }
 
+// Only a theme the student picked is remembered. The older 'nexstep_theme' key was also written
+// automatically from the device's dark-mode setting, so it is not trusted as a choice.
+const THEME_CHOICE_KEY = 'nexstep_theme_choice';
+
+/** NexStep always opens in light mode unless the student switched to dark themselves. */
 function getInitialTheme() {
   try {
-    const saved = normalizeTheme(localStorage.getItem('nexstep_theme'));
-    if (saved) return saved;
+    const chosen = normalizeTheme(localStorage.getItem(THEME_CHOICE_KEY));
+    if (chosen) return chosen;
   } catch (error) {
     console.warn('Unable to read the saved theme preference:', error);
   }
-  try {
-    if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) return 'dark';
-  } catch { /* ignore */ }
   return 'light';
+}
+
+function rememberChoice(theme) {
+  try {
+    localStorage.setItem(THEME_CHOICE_KEY, theme);
+  } catch (e) {
+    console.warn('LocalStorage error saving theme:', e);
+  }
 }
 
 const ThemeContext = createContext({
@@ -43,17 +53,18 @@ export function ThemeProvider({ children }) {
 
   const setTheme = (next) => {
     const normalized = normalizeTheme(next);
-    if (normalized) setThemeState(normalized);
+    if (!normalized) return;
+    rememberChoice(normalized);
+    setThemeState(normalized);
   };
 
-  const toggleTheme = () => setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  const toggleTheme = () => setThemeState((prev) => {
+    const next = prev === 'dark' ? 'light' : 'dark';
+    rememberChoice(next);
+    return next;
+  });
 
   useEffect(() => {
-    try {
-      localStorage.setItem('nexstep_theme', theme);
-    } catch (e) {
-      console.warn('LocalStorage error saving theme:', e);
-    }
     const root = document.documentElement;
     root.dataset.nexstepTheme = theme;
     root.dataset.themeMode = theme;
