@@ -29,12 +29,13 @@ async function lookupClerkGmail(email: string): Promise<{
   exists: boolean;
   passwordEnabled: boolean;
   hasGoogle: boolean;
+  createdAt: number;
 } | null> {
   try {
     const list: any = await clerkClient.users.getUserList({ emailAddress: [email], limit: 1 });
     const rows = Array.isArray(list?.data) ? list.data : Array.isArray(list) ? list : [];
     const user = rows[0];
-    if (!user) return { id: '', exists: false, passwordEnabled: false, hasGoogle: false };
+    if (!user) return { id: '', exists: false, passwordEnabled: false, hasGoogle: false, createdAt: 0 };
     const hasGoogle = Array.isArray(user.externalAccounts)
       ? user.externalAccounts.some((a: any) => String(a?.provider || '').includes('google'))
       : Array.isArray(user.external_accounts)
@@ -45,6 +46,7 @@ async function lookupClerkGmail(email: string): Promise<{
       exists: true,
       passwordEnabled: Boolean(user.passwordEnabled ?? user.password_enabled),
       hasGoogle,
+      createdAt: Number(user.createdAt ?? user.created_at) || 0,
     };
   } catch {
     return null;
@@ -59,11 +61,21 @@ async function localAccountExists(email: string): Promise<boolean> {
   return Boolean(local);
 }
 
-/** A deleted student row can leave the email on Clerk. Drop that leftover so the same address can register again. */
+/**
+ * A deleted student row can leave the email on Clerk. Drop that leftover so the same address can register again.
+ * This runs before sign-in, so it must not touch a sign-up that is still in progress (Clerk account made, NexStep
+ * row not yet created): only Clerk accounts older than a day are treated as leftovers.
+ */
+const ORPHAN_MIN_AGE_MS = 24 * 60 * 60 * 1000;
 async function releaseOrphanClerkUser(email: string): Promise<void> {
   if (await localAccountExists(email)) return;
   const clerk = await lookupClerkGmail(email);
   if (!clerk?.exists || !clerk.id) return;
+  if (!clerk.createdAt || Date.now() - clerk.createdAt < ORPHAN_MIN_AGE_MS) {
+    const err: any = new Error('A sign-up for this email is already in progress. Check your inbox for the verification code, or try again tomorrow.');
+    err.code = 'SIGNUP_IN_PROGRESS';
+    throw err;
+  }
   await clerkClient.users.deleteUser(clerk.id);
 }
 
@@ -109,44 +121,14 @@ router.post('/check-gmail', async (req: Request, res: Response) => {
   });
 });
 
-/** Saves a password on an existing Clerk account that was created with Google, then sign-in can use it. Existing passwords are not length-checked. */
-router.post('/attach-password', async (req: Request, res: Response) => {
-  const parsed = parseGmail(req.body?.email);
-  if ('error' in parsed) return res.status(400).json({ error: parsed.error, code: parsed.code });
-  const password = String(req.body?.password ?? '');
-  if (!password) return res.status(400).json({ error: 'Enter your password.', code: 'PASSWORD_REQUIRED' });
-
-  const clerk = await lookupClerkGmail(parsed.email);
-  if (!clerk?.exists || !clerk.id) {
-    return res.status(404).json({
-      error: 'This email is not registered on NexStep. Create an account first, or check the spelling.',
-      code: 'EMAIL_NOT_FOUND',
-    });
-  }
-  if (clerk.passwordEnabled) return res.json({ ok: true, already: true });
-
-  const local = await queryOne<{ id: string }>(
-    'SELECT id FROM users WHERE LOWER(email) = $1 LIMIT 1',
-    [parsed.email],
-  );
-  if (!local) {
-    return res.status(404).json({
-      error: 'This email is not registered on NexStep. Create an account first, or check the spelling.',
-      code: 'EMAIL_NOT_FOUND',
-    });
-  }
-
-  try {
-    await clerkClient.users.updateUser(clerk.id, {
-      password,
-      skipPasswordChecks: true,
-      signOutOfOtherSessions: false,
-    });
-    return res.json({ ok: true, attached: true });
-  } catch (err: any) {
-    const message = err?.errors?.[0]?.longMessage || err?.errors?.[0]?.message || err?.message || 'Could not save the password on this account.';
-    return res.status(400).json({ error: message, code: 'PASSWORD_ATTACH_FAILED' });
-  }
+// POST /api/auth/attach-password was removed: it set a password on any Google-only account from just its
+// email address, before sign-in, which let anyone take over that account. Students who joined with Google
+// add a password from Settings while signed in (Clerk's own updatePassword).
+router.post('/attach-password', (_req: Request, res: Response) => {
+  res.status(410).json({
+    error: 'This account was created with Continue with Gmail. Sign in with Continue with Gmail, then add a password in Settings.',
+    code: 'USE_GOOGLE_SIGNIN',
+  });
 });
 
 router.post('/register', async (req: Request, res: Response) => {

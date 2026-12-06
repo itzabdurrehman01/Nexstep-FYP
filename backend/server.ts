@@ -1923,7 +1923,7 @@ app.post('/api/career/explain', requireAuth(), aiLimiter, async (req, res) => {
 
 app.use('/api/feedback', feedbackRouter);
 app.use('/api/contact', contactRouter);
-app.use('/api/translate', translationRouter);
+app.use('/api/translate', translateLimiter, translationRouter);
 app.use('/api', entryTestsRouter);
 app.use('/api', publicDataRouter);
 app.use('/api', usageRouter);
@@ -1952,6 +1952,11 @@ app.use((err: any, _req: any, res: any, _next: any) => {
     error: isProd ? 'An unexpected error occurred. Please try again.' : err.message || 'Internal server error',
     code: err.code || 'INTERNAL_ERROR',
   });
+});
+
+// A stray rejected promise or thrown error outside a request should be logged, not silently lost.
+process.on('unhandledRejection', (reason: any) => {
+  console.error(`[${new Date().toISOString()}] Unhandled promise rejection:`, reason?.message || reason);
 });
 
 // The repo root (one level above backend/), where the website and APK scripts look for it.
