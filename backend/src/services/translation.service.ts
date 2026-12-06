@@ -150,41 +150,38 @@ export async function batchTranslate(
   // 2. Translate misses via API
   if (misses.length > 0) {
     let translated: string[] = [];
-    try {
-      if (GOOGLE_ENABLED) {
-        // Google supports up to 128 strings per request — chunk if needed
-        const CHUNK = 128;
-        for (let i = 0; i < misses.length; i += CHUNK) {
-          const chunk = misses.slice(i, i + CHUNK);
-          const results = await googleTranslateBatch(chunk, tgt);
-          translated.push(...results);
-        }
-        console.log(`[translate] Google: translated ${misses.length} strings`);
-      } else if (GEMINI_ENABLED) {
-        // Gemini handles smaller batches better — chunk at 40
-        const CHUNK = 40;
-        for (let i = 0; i < misses.length; i += CHUNK) {
-          const chunk = misses.slice(i, i + CHUNK);
-          const results = await geminiBatchTranslate(chunk, tgt);
-          translated.push(...results);
-        }
-        console.log(`[translate] Gemini: translated ${misses.length} strings`);
-      } else {
-        // No backend configured — return originals
-        translated = [...misses];
-        console.warn('[translate] No translation backend configured. Returning originals.');
-      }
-    } catch (err: any) {
-      console.error('[translate] API error:', err.message);
-      // Graceful degradation — return originals for misses
+    let ok = false;
+    const viaGoogle = async () => {
+      // Google supports up to 128 strings per request — chunk if needed
+      const out: string[] = [];
+      for (let i = 0; i < misses.length; i += 128) out.push(...await googleTranslateBatch(misses.slice(i, i + 128), tgt));
+      return out;
+    };
+    const viaGemini = async () => {
+      // Gemini handles smaller batches better — chunk at 40
+      const out: string[] = [];
+      for (let i = 0; i < misses.length; i += 40) out.push(...await geminiBatchTranslate(misses.slice(i, i + 40), tgt));
+      return out;
+    };
+    if (GOOGLE_ENABLED) {
+      try { translated = await viaGoogle(); ok = true; console.log(`[translate] Google: translated ${misses.length} strings`); }
+      catch (err: any) { console.error('[translate] Google error, trying Gemini:', err.message); }
+    }
+    if (!ok && GEMINI_ENABLED) {
+      try { translated = await viaGemini(); ok = true; console.log(`[translate] Gemini: translated ${misses.length} strings`); }
+      catch (err: any) { console.error('[translate] Gemini error:', err.message); }
+    }
+    if (!ok) {
+      // Graceful degradation — return originals, and do not cache them as translations
       translated = [...misses];
+      if (!GOOGLE_ENABLED && !GEMINI_ENABLED) console.warn('[translate] No translation backend configured. Returning originals.');
     }
 
     // Map results back
     misses.forEach((source, idx) => {
       const translatedText = translated[idx] ?? source;
       cached.set(source, translatedText);
-      toSave.push({ source, translated: translatedText });
+      if (ok) toSave.push({ source, translated: translatedText });
     });
 
     // 3. Persist to cache (fire-and-forget)

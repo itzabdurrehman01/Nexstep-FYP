@@ -283,8 +283,16 @@ function safeAiError(e: any): string {
   return s.replace(/AIza[0-9A-Za-z_-]{20,}|AQ\.[0-9A-Za-z_.-]{20,}/g, '[key]').replace(/\s+/g, ' ').slice(0, 300);
 }
 
-async function callAiModel(combo: AiCombo, prompt: string): Promise<string> {
-  const r = await aiClient(combo.mode).models.generateContent({ model: combo.model, contents: prompt });
+async function callAiModel(combo: AiCombo, prompt: string, fast = false): Promise<string> {
+  // fast: skip the model's "thinking" step. Much quicker for long structured output (e.g. the 30-question quiz).
+  const request = { model: combo.model, contents: prompt };
+  let r;
+  try {
+    r = await aiClient(combo.mode).models.generateContent(fast ? { ...request, config: { thinkingConfig: { thinkingBudget: 0 } } } : request);
+  } catch (err: any) {
+    if (!fast || !/thinking/i.test(String(err?.message))) throw err;
+    r = await aiClient(combo.mode).models.generateContent(request); // model does not accept the setting
+  }
   const candidate = (r as any)?.candidates?.[0];
   if ((candidate?.finishReason ?? '') === 'SAFETY') {
     throw Object.assign(new Error('SAFETY_BLOCKED'), { code: 'SAFETY_BLOCKED' });
@@ -385,7 +393,7 @@ function probeAi(force = false): Promise<boolean> {
   return aiProbe;
 }
 
-async function generateGeminiContent(prompt: string): Promise<string> {
+async function generateGeminiContent(prompt: string, opts: { fast?: boolean } = {}): Promise<string> {
   if (!_GEMINI_KEY_PRESENT) throw Object.assign(new Error('AI_UNAVAILABLE'), { code: 'AI_UNAVAILABLE' });
   if (!activeAiCombo && !(await probeAi())) throw Object.assign(new Error('AI_UNAVAILABLE'), { code: 'AI_UNAVAILABLE' });
 
@@ -397,7 +405,7 @@ async function generateGeminiContent(prompt: string): Promise<string> {
     attempt += 1;
     const combo = activeAiCombo!;
     try {
-      const text = await callAiModel(combo, prompt);
+      const text = await callAiModel(combo, prompt, !!opts.fast);
       if (AI_STATUS.state !== 'live') Object.assign(AI_STATUS, { state: 'live', error: undefined, checkedAt: new Date().toISOString() });
       return text;
     } catch (err: any) {
@@ -1091,7 +1099,7 @@ app.get('/api/degree-outcomes', (_req, res) => {
   });
 });
 app.use('/api/riasec', createRiasecRouter({
-  generate: generateGeminiContent,
+  generate: (prompt) => generateGeminiContent(prompt, { fast: true }),
   geminiEnabled,
   aiLimiter,
 }));
