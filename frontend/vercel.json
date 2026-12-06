@@ -2,7 +2,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://hydrant-wharf-showman.ngrok-free.dev/api/:path*"
+      "destination": "https://nexstep-api.vercel.app/api/:path*"
     },
     {
       "source": "/(.*)",
