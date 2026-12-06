@@ -177,7 +177,12 @@ export function MeritCalculatorTab({ profile, lang = 'en' }) {
                         <Icon className={`w-4 h-4 ${cfg.iconColor} shrink-0`} />
                         <h3 className="font-bold text-slate-800 dark:text-white text-sm">{r.universityName}</h3>
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{r.programName}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                        {r.programName}
+                        <span className={`ml-2 px-1.5 py-0.5 rounded text-[10px] font-semibold ${r.estimate ? 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'}`}>
+                          {r.estimate ? 'Estimate' : 'Verified'}
+                        </span>
+                      </p>
                     </div>
                     <span className={`font-black text-sm px-3 py-1 rounded-full border ${cfg.bg} ${cfg.color}`}>{cfg.label}</span>
                   </div>
@@ -200,7 +205,7 @@ export function MeritCalculatorTab({ profile, lang = 'en' }) {
                   {r.sourceUrl && (
                     <a href={r.sourceUrl} target="_blank" rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 mt-2 text-xs text-blue-600 hover:underline">
-                      <ExternalLink className="w-3 h-3" /> Official admissions page
+                      <ExternalLink className="w-3 h-3" /> Source
                     </a>
                   )}
                 </motion.div>
@@ -209,7 +214,7 @@ export function MeritCalculatorTab({ profile, lang = 'en' }) {
 
             <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span>Cutoff figures are from official admission notices ({results.year}). Actual merit varies each year. Always check the official university admissions portal before applying.</span>
+              <span>Verified cutoffs come from published merit lists (tap Source). Cutoffs marked Estimate are approximate, not official figures. Merit changes every year, so always check the official admissions portal before applying.</span>
             </div>
           </motion.div>
         )}
