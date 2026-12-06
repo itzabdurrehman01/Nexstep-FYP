@@ -64,6 +64,8 @@ import { careerAiRouter, ensureCareerAiSchema, careerToApi } from './src/routes/
 import { manualPaymentsRouter, ensureManualPaymentsSchema } from './src/routes/manualPayments.routes.js';
 import { ensureSampleData, ensureSampleSchema } from './src/services/sampleData.service.js';
 import { REAL_USER } from './src/services/usageAnalytics.js';
+import { evaluateAnswerOffline, explainCareerOffline } from './src/services/offlineCoach.js';
+import { ensureErrorLogSchema, installErrorCapture, recordError } from './src/services/errorLog.js';
 import { mockInterviewRouter, ensureMockInterviewSchema } from './src/routes/mockInterview.routes.js';
 import { pool, query, queryOne } from './src/routes/db.js';
 import { startBackgroundScheduler } from './src/services/scheduler.js';
@@ -122,6 +124,9 @@ ensureMentorshipSchema().then(() => ensureMockInterviewSchema()).catch((err) => 
 ensureMentorshipSchema().catch((err) => console.warn('[BOOTSTRAP] Mentorship schema note:', err?.message?.slice(0, 200)));
 ensureEducationSchema().catch((err) => console.warn('[BOOTSTRAP] Education schema note:', err?.message?.slice(0, 200)));
 ensureAdminSchema().catch((err) => console.warn('[BOOTSTRAP] Admin schema note:', err?.message?.slice(0, 200)));
+// Store server errors in error_logs so admins can see them in the admin portal.
+installErrorCapture();
+ensureErrorLogSchema().catch((err) => console.warn('[BOOTSTRAP] Error log schema note:', err?.message?.slice(0, 200)));
 // #endregion
 
 // `process.cwd()` is stable for both the TypeScript development server and
@@ -927,6 +932,33 @@ const writeLimiter = rateLimit({
   legacyHeaders: false,
 });
 app.use(['/api/forum', '/api/feedback'], writeLimiter);
+
+// Crash reports from the website's error boundary. Public (a crash can happen
+// before sign-in), so it is rate limited and only stores a trimmed message.
+const clientErrorLimiter = rateLimit({ windowMs: 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false,
+  message: { error: 'Too many error reports.' } });
+app.post('/api/client-errors', clientErrorLimiter, (req, res) => {
+  const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+  if (!message) return res.status(400).json({ error: 'message is required.' });
+  const stack = typeof req.body?.stack === 'string' ? `
+${req.body.stack.slice(0, 1200)}` : '';
+  recordError('client', message.slice(0, 500) + stack, typeof req.body?.path === 'string' ? req.body.path : null);
+  res.status(204).end();
+});
+
+// Recent errors for the admin portal's System health card.
+app.get('/api/admin-errors', requireAdmin, async (_req, res) => {
+  try {
+    const [recent, summary] = await Promise.all([
+      pool.query(`SELECT id, created_at AS "createdAt", source, message, path FROM error_logs ORDER BY created_at DESC LIMIT 50`),
+      pool.query(`SELECT COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '24 hours')::int AS "last24h",
+                         COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '7 days')::int AS "last7d" FROM error_logs`),
+    ]);
+    res.json({ ...summary.rows[0], errors: recent.rows });
+  } catch (err: any) {
+    res.status(500).json({ error: 'Could not load error logs.' });
+  }
+});
 
 const aiLimiter = rateLimit({
   windowMs: 60 * 1000,
@@ -1861,20 +1893,20 @@ app.get('/api/analytics', requireAdmin, async (_req, res) => {
 });
 
 app.post('/api/interview/evaluate', requireAuth(), aiLimiter, async (req, res) => {
+  const { question, answer, category = 'General', difficulty = 'Medium', profile } = req.body || {};
+  if (!question) return res.status(400).json({ error: 'question is required.' });
+  if (typeof answer !== 'string' || answer.trim().length < 5)
+    return res.status(400).json({ error: 'answer is required (min 5 chars).', isValid: false });
+  // Without Gemini (off, quota, bad reply) the offline checker still scores the answer.
+  const offline = () => res.json(evaluateAnswerOffline(String(question), answer, String(category)));
   try {
-    if (!geminiEnabled()) return sendAiUnavailable(res);
-    const { question, answer, category = 'General', difficulty = 'Medium', profile } = req.body;
-    if (!question) return res.status(400).json({ error: 'question is required.' });
-    if (!answer || answer.trim().length < 5)
-      return res.status(400).json({ error: 'answer is required (min 5 chars).', isValid: false });
+    if (!geminiEnabled()) return offline();
     const ctx = profile ? `CANDIDATE: ${profile.name}, ${profile.preferredStream}` : '';
     const prompt = `You are an expert interview coach for Pakistani students.\n${ctx}\nCategory: ${category}, Difficulty: ${difficulty}\nQuestion: "${question}"\nAnswer: "${answer}"\n\nReturn ONLY valid JSON (no markdown):\n{"score":<0-100>,"relevance":<0-100>,"clarity":<0-100>,"completeness":<0-100>,"strengths":["<s1>","<s2>"],"weaknesses":["<w1>","<w2>"],"feedback":"<2-3 sentences>","suggestedTopics":["<t1>","<t2>"],"improvedAnswer":"<one improvement>"}\n\nRules: 80-100=specific+examples, 60-79=adequate, 40-59=partial, 0-39=off-topic. Cap under-20-word answers at 55.`;
     const raw = (await generateGeminiContent(prompt)).trim()
       .replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim();
     let ev: any;
-    try { ev = JSON.parse(raw); } catch {
-      return res.status(502).json({ error: 'AI returned unparseable response. Please try again.' });
-    }
+    try { ev = JSON.parse(raw); } catch { return offline(); }
     const score = Math.max(0, Math.min(100, Number(ev.score) || 0));
     res.json({
       score,
@@ -1889,23 +1921,26 @@ app.post('/api/interview/evaluate', requireAuth(), aiLimiter, async (req, res) =
       isValid: true,
     });
   } catch (err: any) {
-    if (err.code === 'AI_UNAVAILABLE') return sendAiUnavailable(res);
-    { console.error('[api]', 'Interview evaluation failed.', err?.message); res.status(500).json({ error: 'Interview evaluation failed.' }); }
+    console.error('[api]', 'Interview AI evaluation failed; using offline checker.', err?.message);
+    return offline();
   }
 });
 
 app.post('/api/career/explain', requireAuth(), aiLimiter, async (req, res) => {
+  const { careerTitle, matchScore, factors, explanation, profile } = req.body || {};
+  if (!careerTitle) return res.status(400).json({ error: 'careerTitle is required.' });
+  // Without Gemini the explanation is built from the ranker's factors and the careers table.
+  const offline = async () => {
+    try { return res.json(await explainCareerOffline({ careerTitle: String(careerTitle), matchScore, factors, explanation, profile })); }
+    catch (e: any) { console.error('[api]', 'Offline career explanation failed.', e?.message); return res.status(500).json({ error: 'Career explanation failed.' }); }
+  };
   try {
-    if (!geminiEnabled()) return sendAiUnavailable(res);
-    const { careerTitle, matchScore, factors, explanation, profile } = req.body;
-    if (!careerTitle) return res.status(400).json({ error: 'careerTitle is required.' });
+    if (!geminiEnabled()) return offline();
     const prompt = `You are NexStep AI, career counselor for Pakistani students.\nStudent: ${profile?.name}, ${profile?.preferredStream}, Matric ${profile?.marks?.matricPct}%, FSc ${profile?.marks?.fscPct}%\nSkills: ${explanation?.matchingSkills?.join(', ') || 'none'}\nMissing: ${explanation?.missingSkills?.join(', ') || 'none'}\nCareer: ${careerTitle}, Score: ${matchScore}/100\nRIASEC: ${factors?.riasecScore}/30, Stream: ${factors?.streamScore}/25, Skills: ${factors?.skillsScore}/25, Marks: ${factors?.marksScore}/10, Demand: ${factors?.demandScore}/10\n\nReturn ONLY valid JSON:\n{"whyThisCareer":"<2-3 sentences>","personalStrengths":["<s1>","<s2>","<s3>"],"developmentAreas":["<d1>","<d2>"],"nextSteps":["<n1>","<n2>","<n3>"],"alternativeCareers":["<a1>","<a2>"],"pakistanSpecificAdvice":"<1-2 sentences>","estimatedTimeToEntry":"<e.g. 2-3 years after FSc>"}`;
     const raw = (await generateGeminiContent(prompt)).trim()
       .replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim();
     let result: any;
-    try { result = JSON.parse(raw); } catch {
-      return res.status(502).json({ error: 'AI returned unparseable response.' });
-    }
+    try { result = JSON.parse(raw); } catch { return offline(); }
     res.json({
       whyThisCareer: result.whyThisCareer || '',
       personalStrengths: Array.isArray(result.personalStrengths) ? result.personalStrengths : [],
@@ -1916,8 +1951,8 @@ app.post('/api/career/explain', requireAuth(), aiLimiter, async (req, res) => {
       estimatedTimeToEntry: result.estimatedTimeToEntry || '',
     });
   } catch (err: any) {
-    if (err.code === 'AI_UNAVAILABLE') return sendAiUnavailable(res);
-    { console.error('[api]', 'Career explanation failed.', err?.message); res.status(500).json({ error: 'Career explanation failed.' }); }
+    console.error('[api]', 'Career AI explanation failed; using offline explanation.', err?.message);
+    return offline();
   }
 });
 
