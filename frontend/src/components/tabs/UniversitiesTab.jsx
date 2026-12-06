@@ -426,9 +426,9 @@ export function UniversitiesTab({ profile, lang }) {
                             <MapPin className="w-3.5 h-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                             <span className="truncate">{uni.city}{uni.province ? `, ${uni.province}` : ''}</span>
                           </div>
-                          <span className="ns-badge ns-badge-match">
+                          <span className="ns-badge ns-badge-match max-w-full min-w-0">
                             <Check className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{uni.sourceName || 'HEC Pakistan Recognized'} • {uni.isSample ? 'SAMPLE' : 'VERIFIED'}{uni.verifiedYear ? ` • checked ${uni.verifiedYear}` : ''}</span>
+                            <span className="whitespace-normal break-words">{uni.sourceName || 'HEC Pakistan Recognized'} • {uni.isSample ? 'Unverified' : 'Verified'}{uni.verifiedYear ? ` • checked ${uni.verifiedYear}` : ''}</span>
                           </span>
                         </div>
                       </div>

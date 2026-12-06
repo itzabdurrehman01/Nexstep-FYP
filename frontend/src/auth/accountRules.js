@@ -138,18 +138,12 @@ function supportsFactor(signIn, strategy) {
   return factors.some((factor) => factor?.strategy === strategy);
 }
 
-/** If this existing account has no Clerk password yet, save the one the student just typed. */
-export async function ensureAccountPassword(email, password) {
-  const res = await fetch('/api/auth/attach-password', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'include',
-    body: JSON.stringify({ email, password }),
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Could not sign in with this password.');
-  return data;
-}
+/**
+ * Accounts created with Continue with Gmail have no password. A password can only be added by the
+ * signed-in owner (Settings), never from the sign-in form, so explain that instead.
+ */
+export const GOOGLE_ONLY_ACCOUNT_MESSAGE =
+  'This account was created with Continue with Gmail, so it has no password yet. Use Continue with Gmail to sign in, then add a password in Settings if you want one.';
 
 /** Start Clerk password-reset email OTP. Throws a clear error for Google-only accounts. */
 export async function startPasswordReset(signIn, email) {

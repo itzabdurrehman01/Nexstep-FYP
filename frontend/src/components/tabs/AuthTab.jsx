@@ -7,7 +7,7 @@ import {
   checkGmail,
   clerkAuthError,
   completePasswordSignIn,
-  ensureAccountPassword,
+  GOOGLE_ONLY_ACCOUNT_MESSAGE,
   completePasswordSignUp,
   parseGmail,
   emailProblem,
@@ -164,8 +164,7 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
         const noPassword = checked.passwordEnabled === false
           || /strategy is not valid|does not use a password|strategy_for_user_invalid/i.test(msg);
         if (!noPassword) throw err;
-        await ensureAccountPassword(checked.email, password);
-        result = await completePasswordSignIn(signIn, { email: checked.email, password });
+        throw new Error(GOOGLE_ONLY_ACCOUNT_MESSAGE);
       }
       if (result.next === 'trust_otp') {
         setStep('trust_otp');

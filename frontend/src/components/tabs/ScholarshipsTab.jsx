@@ -319,9 +319,9 @@ export function ScholarshipsTab({ profile = {}, lang }) {
                         </h3>
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm text-slate-500 dark:text-slate-400 truncate">{sch.provider}</span>
-                          <span className="ns-badge ns-badge-match">
+                          <span className="ns-badge ns-badge-match max-w-full min-w-0">
                             <CheckCircle2 className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{sch.sourceName || 'National Scholarship Fund'} • {sch.verificationStatus || (sch.isSample ? 'SAMPLE' : 'UNVERIFIED')}{sch.verifiedYear ? ` • checked ${sch.verifiedYear}` : ''}</span>
+                            <span className="whitespace-normal break-words">{sch.sourceName || 'National Scholarship Fund'} • {sch.verificationStatus === 'VERIFIED' ? 'Verified' : 'Unverified'}{sch.verifiedYear ? ` • checked ${sch.verifiedYear}` : ''}</span>
                           </span>
                         </div>
                       </div>
