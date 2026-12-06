@@ -140,7 +140,7 @@ export function MeritCalculatorScreen() {
                 <View style={[styles.row, { alignItems: 'flex-start' }]}>
                   <View style={{ flex: 1 }}>
                     <View style={styles.row}><cfg.icon size={15} color={cfg.iconColor} /><Text style={{ color: '#1e293b', fontWeight: FontWeight.bold, fontSize: FontSize.sm, flex: 1 }}>{r.universityName}</Text></View>
-                    <Text style={{ color: '#64748b', fontSize: FontSize.xs, marginTop: 2 }}>{r.programName}</Text>
+                    <Text style={{ color: '#64748b', fontSize: FontSize.xs, marginTop: 2 }}>{r.programName}  <Text style={{ fontWeight: '700', color: r.estimate ? '#64748b' : '#047857' }}>{r.estimate ? 'Estimate' : 'Verified'}</Text></Text>
                   </View>
                   <Text style={[styles.chance, { color: cfg.color, borderColor: cfg.border }]}>{cfg.label}</Text>
                 </View>
@@ -151,14 +151,14 @@ export function MeritCalculatorScreen() {
                   ))}
                 </View>
                 {!!r.sourceUrl && (
-                  <TouchableOpacity onPress={() => Linking.openURL(r.sourceUrl)} style={styles.row}><ExternalLink size={12} color="#2563eb" /><Text style={{ color: '#2563eb', fontSize: FontSize.xs }}>Official admissions page</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => Linking.openURL(r.sourceUrl)} style={styles.row}><ExternalLink size={12} color="#2563eb" /><Text style={{ color: '#2563eb', fontSize: FontSize.xs }}>Source</Text></TouchableOpacity>
                 )}
               </View>
             );
           })}
           <View style={[styles.row, styles.note]}>
             <AlertCircle size={15} color="#92400e" />
-            <Text style={{ color: '#92400e', fontSize: FontSize.xs, flex: 1, lineHeight: 17 }}>Cutoff figures are from official admission notices ({results.year}). Actual merit varies each year. Always check the official university admissions portal before applying.</Text>
+            <Text style={{ color: '#92400e', fontSize: FontSize.xs, flex: 1, lineHeight: 17 }}>Verified cutoffs come from published merit lists (tap Source). Cutoffs marked Estimate are approximate, not official figures. Merit changes every year, so always check the official admissions portal before applying.</Text>
           </View>
         </View>
       )}
