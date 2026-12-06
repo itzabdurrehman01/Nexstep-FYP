@@ -10,7 +10,7 @@
 
   Run from the repo root (PostgreSQL must already be running):
     powershell -ExecutionPolicy Bypass -File deploy\start-laptop.ps1 `
-      -NgrokDomain your-name.ngrok-free.app -SiteUrl https://your-project.vercel.app
+      -NgrokDomain hydrant-wharf-showman.ngrok-free.dev -SiteUrl https://your-project.vercel.app
 
   Keep both windows it opens running. Closing either one takes the site down.
 #>
