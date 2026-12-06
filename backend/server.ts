@@ -2048,4 +2048,8 @@ function listenOnFreePort(startPort: number, attemptsLeft = 20) {
   });
 }
 
-listenOnFreePort(PORT);
+// On Vercel the platform runs the app as a serverless function (see api/index.js),
+// so it must not open a port itself.
+if (!process.env.VERCEL) listenOnFreePort(PORT);
+
+export default app;

@@ -1,0 +1,9 @@
+# Never upload local secrets: production settings live in Vercel's encrypted
+# environment variables.
+.env
+.env.*
+# Not needed by the API at runtime.
+ml/
+dist/
+node_modules/
+*.log

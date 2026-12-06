@@ -1,87 +1,62 @@
-# Deploying NexStep to the cloud (Scope: Vercel + Render + Supabase)
-
-When this is done, the website and the phone app work with the laptop **off**.
+# NexStep in the cloud: Vercel + Supabase (laptop can be off)
 
 ```
-Browser ──► Vercel (website) ──/api──► Render (backend) ──► Supabase (PostgreSQL)
-Phone app ───────────────────────────► Render ──────────┘
+Browser ──► nexstep-fyp.vercel.app (website) ──/api──► nexstep-api.vercel.app (backend) ──► Supabase (PostgreSQL)
+Phone app ─────────────────────────────────────────►  nexstep-api.vercel.app ──────────┘
 ```
 
-All three are on free plans. Free Render services sleep after 15 minutes with
-no visitors; the first visit after that takes about 50 seconds to wake it.
+| Part | Where | Plan |
+|---|---|---|
+| Website | Vercel project `nexstep-fyp` (root `frontend`) | Hobby, free |
+| Backend | Vercel project `nexstep-api` (root `backend`), function region Singapore (`sin1`) | Hobby, free |
+| Database | Supabase project `nexstep`, Southeast Asia (Singapore) | Free |
 
-## 1. Supabase: the database (you, about 5 minutes)
+The Scope names Render for the backend. Render now requires a credit card even
+for free services, so the backend runs as a Vercel serverless function instead;
+it needs no card and sits in the same region as the database.
 
-1. Sign up at https://supabase.com and create a project:
-   - Name: `nexstep`
-   - Region: **Southeast Asia (Singapore)**
-   - Database password: choose a strong one and keep it safe.
-2. When the project is ready, click **Connect** (top of the page) and copy the
-   **Session pooler** connection string. It looks like:
-   `postgresql://postgres.<ref>:[YOUR-PASSWORD]@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres`
-   Use the session pooler, not "Direct connection": Render cannot reach the
-   direct address (it is IPv6-only).
-3. Create the file `backend\.env.supabase` (git ignores it) with one line, with
-   your real password in place of `[YOUR-PASSWORD]`:
+## How the backend runs on Vercel
 
-   ```
-   SUPABASE_DB_URL=postgresql://postgres.<ref>:<password>@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres
-   ```
+- `backend/api/index.js` loads the esbuild bundle (`dist/server.cjs`) and hands
+  every request to the Express app. `backend/vercel.json` builds it, routes all
+  paths to it, and pins it to Singapore.
+- `server.ts` does not open a port when `VERCEL` is set.
+- It connects through Supabase's **transaction pooler** (port 6543) with a pool
+  of 3 per instance (`PG_POOL_MAX`), which suits serverless.
+- `backend/.vercelignore` keeps `.env` files out of uploads.
+- Background timers (deadline alerts) only run while an instance is warm.
 
-## 2. Copy the data (script, about a minute)
+## Settings (Vercel → nexstep-api → Settings → Environment Variables)
 
-From the repo root:
+`NODE_ENV=production`, `PG_SSL=true`, `PG_POOL_MAX=3`, `TRUST_PROXY=1`,
+`CORS_ORIGINS` / `PUBLIC_APP_URL` / `APP_URL` = `https://nexstep-fyp.vercel.app`,
+`PG_HOST=aws-0-ap-southeast-1.pooler.supabase.com`, `PG_PORT=6543`,
+`PG_USER=postgres.dbilmvienkcbeqvohjjz`, `PG_DATABASE=postgres`,
+`GEMINI_MODEL`, `GEMINI_API_VERSION`, `CLERK_PUBLISHABLE_KEY`, and the secrets
+`PG_PASSWORD`, `CLERK_SECRET_KEY`, `GEMINI_API_KEY`, `GOOGLE_TRANSLATE_API_KEY`
+(stored as Sensitive).
 
-```powershell
-powershell -ExecutionPolicy Bypass -File deploy\migrate-to-supabase.ps1
-```
+## Deploying changes
 
-It reads the local database (never changes it), copies everything into
-Supabase, and compares the row count of every table on both sides. It refuses
-to run if the Supabase database already has tables.
+- Website: push to `main` (Vercel builds `frontend`).
+- Backend: from `backend\`, run `npx vercel deploy --prod`.
+- Phone app: `cd mobile` then `npx eas-cli build -p android --profile preview`
+  (`mobile/eas.json` already points at `https://nexstep-api.vercel.app`).
 
-## 3. Render: the backend (you, about 10 minutes)
+## Copying the database again
 
-1. Sign up at https://render.com with GitHub.
-2. **New → Blueprint**, pick the `Nexstep-FYP` repository. Render reads
-   `render.yaml` and creates the `nexstep-api` service.
-3. Render asks for the secret values. Fill them in:
+`deploy\migrate-to-supabase.ps1` copies the local database into an **empty**
+Supabase database and compares every table's row count. It reads the Supabase
+password from `backend\.env.supabase` (git ignores it).
 
-   | Key | Value |
-   |---|---|
-   | `PG_PASSWORD` | your Supabase database password (host, user and database are already set) |
-   | `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY` | from `backend\.env` |
-   | `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_API_VERSION` | from `backend\.env` |
-   | `GOOGLE_TRANSLATE_API_KEY` | from `backend\.env` (leave empty if it is empty there) |
+## Your data
 
-4. Click **Apply**. The first build takes a few minutes. Note the address, for
-   example `https://nexstep-api.onrender.com`, and check
-   `https://nexstep-api.onrender.com/api/health` shows `"status":"ok"` and
-   `"database":{"status":"connected"}`.
-
-## 4. Point the website and the app at Render
-
-- `frontend/vercel.json`: change the `/api` rewrite destination to the Render
-  address. Pushing to `main` redeploys the website.
-- `mobile/eas.json` → `build.preview.env.EXPO_PUBLIC_API_URL`: the Render
-  address. Then build a new APK:
-
-  ```powershell
-  cd mobile
-  npx eas-cli build -p android --profile preview
-  ```
-
-## Your data after the move
-
-The live data lives in **Supabase**. New sign-ups, profiles and saves go there,
-not into the PostgreSQL on this laptop, which stays as it was on the day of the
-copy. To look at live data:
-
-- Supabase dashboard → **Table Editor** (or **SQL Editor**), or
-- pgAdmin / any PostgreSQL client with the Session pooler details.
+Live data is in **Supabase**, not the PostgreSQL on this laptop. View it in the
+Supabase dashboard (Table Editor / SQL Editor) or connect pgAdmin with the
+Session pooler details (host above, port 5432, user above, database `postgres`).
 
 ## Going back to the laptop
 
-`GO_LIVE.bat` still works, but it serves the **local** database. Change the
-`/api` rewrite in `frontend/vercel.json` back to the ngrok domain first, and
-remember the local data is older than Supabase's.
+Point `/api` in `frontend/vercel.json` and `EXPO_PUBLIC_API_URL` in
+`mobile/eas.json` back to the ngrok domain, then run `GO_LIVE.bat`. The local
+data is older than Supabase's.
