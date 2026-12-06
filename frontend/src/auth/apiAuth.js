@@ -57,11 +57,15 @@ export function installApiAuth() {
 
   window.fetch = async (input, init = {}) => {
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input?.url;
-    if (!tokenGetter || !url || !isApiRequest(url)) return nativeFetch(input, init);
+    if (!url || !isApiRequest(url)) return nativeFetch(input, init);
 
     const method = String(init.method || (input instanceof Request ? input.method : 'GET') || 'GET').toUpperCase();
     const mutating = method !== 'GET' && method !== 'HEAD';
     const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
+    // When the API runs behind a free ngrok tunnel, this stops ngrok answering
+    // with its browser warning page instead of JSON. Harmless anywhere else.
+    headers.set('ngrok-skip-browser-warning', 'true');
+    if (!tokenGetter) return nativeFetch(input, { ...init, headers });
     const hadAuth = headers.has('Authorization');
 
     const applyToken = async (skipCache) => {
