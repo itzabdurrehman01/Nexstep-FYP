@@ -34,8 +34,14 @@ function Read-EnvFile([string]$path) {
 }
 
 $local = Read-EnvFile (Join-Path $backend '.env')
-$target = if ($TargetUrl) { $TargetUrl } else { (Read-EnvFile (Join-Path $backend '.env.supabase'))['SUPABASE_DB_URL'] }
+$supabaseEnv = Read-EnvFile (Join-Path $backend '.env.supabase')
+$target = if ($TargetUrl) { $TargetUrl } else { $supabaseEnv['SUPABASE_DB_URL'] }
 if (-not $target) { throw 'backend\.env.supabase is missing or has no SUPABASE_DB_URL line. See the top of this script.' }
+if ($target -match '\[YOUR-PASSWORD\]') {
+  # The password can sit on its own line, so special characters need no escaping.
+  if (-not $supabaseEnv['SUPABASE_DB_PASSWORD']) { throw 'Put your Supabase database password after SUPABASE_DB_PASSWORD= in backend\.env.supabase.' }
+  $target = $target.Replace('[YOUR-PASSWORD]', [uri]::EscapeDataString($supabaseEnv['SUPABASE_DB_PASSWORD']))
+}
 if (-not $TargetUrl -and $target -notmatch 'sslmode=') { $target += $(if ($target.Contains('?')) { '&' } else { '?' }) + 'sslmode=require' }
 
 $env:PGPASSWORD = $local['PG_PASSWORD']

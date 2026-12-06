@@ -34,7 +34,17 @@ services:
       - key: GEMINI_API_VERSION
         sync: false
       # Secrets: you type these in the Render dashboard. Never commit them.
-      - key: DATABASE_URL      # Supabase → Connect → Session pooler string
+      # Supabase → Connect → Session pooler. The password has its own field,
+      # so special characters need no URL escaping.
+      - key: PG_HOST
+        value: aws-0-ap-southeast-1.pooler.supabase.com
+      - key: PG_PORT
+        value: "5432"
+      - key: PG_USER
+        value: postgres.dbilmvienkcbeqvohjjz
+      - key: PG_DATABASE
+        value: postgres
+      - key: PG_PASSWORD
         sync: false
       - key: CLERK_SECRET_KEY
         sync: false

@@ -49,7 +49,7 @@ to run if the Supabase database already has tables.
 
    | Key | Value |
    |---|---|
-   | `DATABASE_URL` | the same Session pooler string as in `backend\.env.supabase` |
+   | `PG_PASSWORD` | your Supabase database password (host, user and database are already set) |
    | `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY` | from `backend\.env` |
    | `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_API_VERSION` | from `backend\.env` |
    | `GOOGLE_TRANSLATE_API_KEY` | from `backend\.env` (leave empty if it is empty there) |

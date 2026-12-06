@@ -36,6 +36,7 @@ const poolOptions = {
         user: process.env.PG_USER || 'postgres',
         password: process.env.PG_PASSWORD || 'password',
         database: process.env.PG_DATABASE || 'nexstep_db',
+        ssl: useSsl ? { rejectUnauthorized: false } : false,
       }),
 };
 
