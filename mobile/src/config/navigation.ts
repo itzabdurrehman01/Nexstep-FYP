@@ -30,7 +30,7 @@ export const NAV_ITEMS: Record<string, NavItem> = {
   quiz: { id: 'quiz', label: 'Interest Quiz', labelUr: 'دلچسپی کوئز', short: 'Quiz', shortUr: 'کوئز', desc: 'RIASEC interest assessment', icon: ListChecks },
   roadmap: { id: 'roadmap', label: 'Roadmap', labelUr: 'روڈ میپ', short: 'Roadmap', shortUr: 'روڈ میپ', desc: 'Milestones towards your goal', icon: Route },
   skillGap: { id: 'skillGap', label: 'Skill Gap', labelUr: 'مہارتوں کا فرق', short: 'Skills', shortUr: 'مہارتیں', desc: 'Skills to build next', icon: Target },
-  degreeCareer: { id: 'degreeCareer', label: 'Degree to Career', labelUr: 'ڈگری سے کیریئر', short: 'Degrees', shortUr: 'ڈگری', desc: 'Compare degrees and careers', icon: GraduationCap },
+  degreeCareer: { id: 'degreeCareer', label: 'Degree to Career', labelUr: 'ڈگری سے کیریئر', short: 'Degrees', shortUr: 'ڈگری', desc: 'Compare degrees, then see jobs in each field', icon: GraduationCap },
   universities: { id: 'universities', label: 'Universities', labelUr: 'یونیورسٹیاں', short: 'Unis', shortUr: 'یونیورسٹی', desc: 'Search and compare institutions', icon: Building2 },
   scholarships: { id: 'scholarships', label: 'Scholarships', labelUr: 'اسکالرشپس', short: 'Aid', shortUr: 'اسکالرشپ', desc: 'Funding opportunities', icon: GraduationCap },
   meritCalculator: { id: 'meritCalculator', label: 'Merit Calculator', labelUr: 'میرٹ کیلکولیٹر', short: 'Merit', shortUr: 'میرٹ', desc: 'Estimate your aggregate', icon: Calculator },

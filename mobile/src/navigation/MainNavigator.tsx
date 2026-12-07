@@ -296,7 +296,7 @@ export function MainNavigator() {
         {visibleTab === 'scholarships' && <ScholarshipsScreen />}
         {visibleTab === 'tevtaIt' && <TevtaItScreen />}
         {visibleTab === 'transnational' && <TransnationalScreen />}
-        {visibleTab === 'degreeCareer' && <DegreeCareerScreen />}
+        {visibleTab === 'degreeCareer' && <DegreeCareerScreen onNavigate={handleNavigate} />}
         {visibleTab === 'careerComparison' && <CareerComparisonScreen />}
         {visibleTab === 'quiz' && <AssessmentScreen forceStart={forceQuiz} onSaved={() => { setForceQuiz(false); setStage('done'); }} onNavigate={(r) => { setForceQuiz(false); handleNavigate(r); }} onDone={() => { setForceQuiz(false); handleNavigate(isPageAllowed('career', role, level) ? 'career' : 'home'); }} />}
         {visibleTab === 'skillGap' && <SkillGapScreen onNavigate={handleNavigate} />}
