@@ -81,7 +81,7 @@ export async function insertSampleData(): Promise<Record<string, number>> {
            official_website, admissions_url, programs, merit_cutoff_pct, has_hostel, description, education_levels, verification_status, is_sample)
          VALUES ($1,$2,$3,$4,$5,$6,TRUE,$7,$8,NULL,$9,$10,$11,$12,$13,'SAMPLE',TRUE)`,
         [u.name, u.shortName, u.city, u.province, u.type, u.hecRankTier, u.annualFeePkr, cleanUrl(u.websiteUrl),
-          JSON.stringify(u.programs || []), u.lastMeritCutoffPct, u.hasHostel, u.description, ['class11', 'class12', 'dae', 'university']]);
+          JSON.stringify(u.programs || []), u.lastMeritCutoffPct, u.hasHostel, u.description, ['dae', 'university']]);
       added.universities++;
     }
     for (const s of data.scholarships) {
