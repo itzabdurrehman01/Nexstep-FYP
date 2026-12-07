@@ -41,6 +41,8 @@ const errMsg = (e: any, fb: string) => e?.response?.data?.error || e?.errors?.[0
 
 /** Same rule as the website's nextSetupPage, with mobile page ids. */
 function nextSetupPage(p: any) {
+  const stage = p?.setupStage;
+  if (stage) return ({ class: 'pathway', onboarding: 'onboarding', riasec: 'quiz' } as Record<string, string>)[stage] || 'home';
   if (!p?.education?.level && !p?.educationLevel) return 'pathway';
   if (!p?.topRiasecCluster) return 'quiz';
   return 'home';
@@ -124,7 +126,9 @@ export function OnboardingScreen({ onNavigate }: { onNavigate?: (route: string) 
       setNotice({ tone: 'error', title: 'Check your details', message: 'Fix the highlighted name fields, then save again.' });
       return;
     }
-    const problem = phoneProblem(form.phone)
+    const problem = (!form.city.trim() && 'Enter your city.')
+      || (!normalizeProvince(form.province) && 'Select your province / region.')
+      || phoneProblem(form.phone)
       || percentProblem(form.matricPct, 'Matric percentage')
       || percentProblem(form.fscPct, 'FSc percentage')
       || amountProblem(form.monthlyIncome, 'Family monthly income', 10_000_000)
@@ -149,6 +153,8 @@ export function OnboardingScreen({ onNavigate }: { onNavigate?: (route: string) 
         marks: { matricPct: form.matricPct === '' ? null : Number(form.matricPct), fscPct: form.fscPct === '' ? null : Number(form.fscPct) },
         budgetAnnualPkr: form.budgetAnnualPkr === '' ? null : Number(form.budgetAnnualPkr),
         familyMonthlyIncomePkr: form.monthlyIncome === '' ? null : Number(form.monthlyIncome),
+        // Marks onboarding as finished (the server checks class, name, city and province).
+        completeOnboarding: true,
       };
       if (first) payload.firstName = first;
       if (last) payload.lastName = last;
@@ -231,8 +237,8 @@ export function OnboardingScreen({ onNavigate }: { onNavigate?: (route: string) 
         <Field label="Last Name" value={form.lastName} onChange={(v) => set('lastName', v)} error={errors.lastName} Icon={User} placeholder="e.g. Ali" />
         <Field label="Email Address" value={form.email} Icon={Mail} editable={false} help="Your sign-in email. Change it in Settings → Account." keyboard="email-address" />
         <Field label="Phone (Optional)" value={form.phone} onChange={(v) => set('phone', v)} Icon={Smartphone} placeholder="e.g. 0300 1234567" keyboard="phone-pad" />
-        <Field label="City" value={form.city} onChange={(v) => set('city', v)} Icon={MapPin} placeholder="e.g. Lahore" />
-        <SelectField label="Province / Region" value={form.province} onChange={(v) => set('province', normalizeProvince(v) || v)} options={provinceOptions} placeholder="Select a province" />
+        <Field label="City *" value={form.city} onChange={(v) => set('city', v)} Icon={MapPin} placeholder="e.g. Lahore" />
+        <SelectField label="Province / Region *" value={form.province} onChange={(v) => set('province', normalizeProvince(v) || v)} options={provinceOptions} placeholder="Select a province" />
       </View>
 
       <View style={card}>

@@ -34,6 +34,32 @@ import {
 
 const CrownIcon: any = Crown;
 
+/**
+ * First-time setup order for students (same as the website, stage comes from the server):
+ *   class → onboarding (profile form) → riasec (quiz) → done.
+ * Until 'done', only the current step's screen and the steps before it open.
+ */
+type SetupStage = 'class' | 'onboarding' | 'riasec' | 'done';
+const STAGE_ORDER: SetupStage[] = ['class', 'onboarding', 'riasec', 'done'];
+const SETUP_SCREENS: { stage: SetupStage; route: string; en: string; ur: string }[] = [
+  { stage: 'class', route: 'pathway', en: 'Choose class', ur: 'جماعت' },
+  { stage: 'onboarding', route: 'onboarding', en: 'Profile', ur: 'پروفائل' },
+  { stage: 'riasec', route: 'quiz', en: 'RIASEC quiz', ur: 'RIASEC کوئز' },
+];
+/** Screens open at any stage. */
+const ALWAYS_OPEN = new Set(['helpCenter', 'about', 'privacy', 'terms', 'contact', 'pricing']);
+function stageOf(profile: any): SetupStage {
+  const s = profile?.setupStage;
+  if (STAGE_ORDER.includes(s)) return s;
+  return profile?.education?.level ? 'done' : 'class';
+}
+function setupAllows(stage: SetupStage, route: string) {
+  if (stage === 'done' || ALWAYS_OPEN.has(route)) return true;
+  const at = STAGE_ORDER.indexOf(stage);
+  return SETUP_SCREENS.some((x) => x.route === route && x.stage !== 'class' && STAGE_ORDER.indexOf(x.stage) <= at);
+}
+const setupRouteFor = (stage: SetupStage) => SETUP_SCREENS.find((x) => x.stage === stage)?.route || 'home';
+
 export function MainNavigator() {
   const { user, logout } = useAuth();
   const role = getAppRole(user?.role);
@@ -43,6 +69,7 @@ export function MainNavigator() {
   const [level, setLevel] = useState<string | null>(null);
   const [levelReady, setLevelReady] = useState(role !== 'STUDENT');
   const [needsLevel, setNeedsLevel] = useState(false);
+  const [stage, setStage] = useState<SetupStage>('done');
   const [forceQuiz, setForceQuiz] = useState(false);
   const homeTab = role === 'MENTOR' ? 'mentorPortal' : 'home';
   const [activeTab, setActiveTab] = useState<string>(homeTab);
@@ -67,8 +94,16 @@ export function MainNavigator() {
     fetchProfile().then((profile) => {
       if (cancelled) return;
       const nextLevel = profile?.education?.level || null;
+      const nextStage = stageOf(profile);
       setLevel(nextLevel);
+      setStage(nextStage);
       setNeedsLevel(!nextLevel);
+      if (nextStage !== 'done' && nextStage !== 'class') {
+        const route = setupRouteFor(nextStage);
+        if (route === 'quiz') setForceQuiz(true);
+        setActiveTab(route);
+        setNavHistory([route]);
+      }
     }).catch(() => {
       if (cancelled) return;
       setLevel(null);
@@ -79,7 +114,9 @@ export function MainNavigator() {
     return () => { cancelled = true; };
   }, [role]);
 
-  const visibleTab = isPageAllowed(activeTab, role, level) || activeTab === 'services' ? activeTab : homeTab;
+  const inSetup = role === 'STUDENT' && stage !== 'done';
+  const pageOpen = (route: string) => isPageAllowed(route, role, level) && (!inSetup || setupAllows(stage, route));
+  const visibleTab = pageOpen(activeTab) || (!inSetup && activeTab === 'services') ? activeTab : inSetup ? setupRouteFor(stage) : homeTab;
 
   const pages = useMemo(() => menuGroups(role, level, pageQuery, language), [role, level, pageQuery, language]);
   const mainTabs = useMemo(() => new Set(primaryTabs(role, level).map((tab) => tab.id)), [role, level]);
@@ -89,11 +126,23 @@ export function MainNavigator() {
       setIsServicesOpen(true);
       return;
     }
+    const open = (r: string) => {
+      setIsServicesOpen(false);
+      setPageQuery('');
+      setNavHistory(prev => [...prev, r]);
+      setActiveTab(r);
+    };
     if (!isPageAllowed(route, role, level)) return;
-    setIsServicesOpen(false);
-    setPageQuery('');
-    setNavHistory(prev => [...prev, route]);
-    setActiveTab(route);
+    if (!inSetup || setupAllows(stage, route)) { open(route); return; }
+    // A setup step may have just been saved: read the stage again, then open the page or the next step.
+    fetchProfile().then((profile) => {
+      const next = stageOf(profile);
+      setStage(next);
+      if (next === 'done' || setupAllows(next, route)) { open(route); return; }
+      const step = setupRouteFor(next);
+      if (step === 'quiz') setForceQuiz(true);
+      open(step);
+    }).catch(() => {});
   };
 
   const handleBack = () => {
@@ -102,7 +151,7 @@ export function MainNavigator() {
       nextHistory.pop();
       const prevRoute = nextHistory[nextHistory.length - 1];
       setNavHistory(nextHistory);
-      setActiveTab(isPageAllowed(prevRoute, role, level) ? prevRoute : homeTab);
+      setActiveTab(pageOpen(prevRoute) ? prevRoute : inSetup ? setupRouteFor(stage) : homeTab);
     } else {
       setActiveTab(homeTab);
     }
@@ -145,6 +194,9 @@ export function MainNavigator() {
           setForceQuiz(true);
           setActiveTab('onboarding');
           setNavHistory(['onboarding']);
+          // Next step is the profile form unless it was finished before.
+          fetchProfile().then((p) => setStage(stageOf(p))).catch(() => setStage('onboarding'));
+          setStage((cur) => (cur === 'class' || cur === 'done' ? 'onboarding' : cur));
         }} />
       </SafeAreaView>
     );
@@ -166,9 +218,11 @@ export function MainNavigator() {
           <Text style={[styles.headerTitle, { color: c.text }]}>
             {NAV_ITEMS[visibleTab] ? labelOf(NAV_ITEMS[visibleTab], language) : visibleTab}
           </Text>
-          <TouchableOpacity onPress={() => setIsServicesOpen(true)} style={styles.menuBtn}>
-            <SearchIcon size={20} color={Colors.primary} />
-          </TouchableOpacity>
+          {!inSetup ? (
+            <TouchableOpacity onPress={() => setIsServicesOpen(true)} style={styles.menuBtn}>
+              <SearchIcon size={20} color={Colors.primary} />
+            </TouchableOpacity>
+          ) : <View style={styles.menuBtn} />}
         </View>
       )}
 
@@ -176,6 +230,26 @@ export function MainNavigator() {
           no longer shrinks for the keyboard: lift the screens above it here, once for all. */}
       <KeyboardAvoidingView style={styles.content} behavior={Platform.OS === 'android' ? 'padding' : undefined}>
       <View style={styles.content}>
+        {inSetup && (
+          <View style={[styles.setupBar, { backgroundColor: c.surface, borderBottomColor: c.border }]}>
+            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{language === 'ur' ? 'باقی صفحات کھولنے کے لیے یہ قدم مکمل کریں' : 'Finish these steps to unlock the rest of NexStep'}</Text>
+            <View style={styles.setupSteps}>
+              {SETUP_SCREENS.map((x, i) => {
+                const idx = STAGE_ORDER.indexOf(x.stage);
+                const at = STAGE_ORDER.indexOf(stage);
+                const done = idx < at;
+                const current = idx === at;
+                return (
+                  <View key={x.stage} style={[styles.setupStep, { backgroundColor: current ? Colors.primary : done ? Colors.primary + '22' : c.surface2 }]}>
+                    <Text style={{ color: current ? '#fff' : done ? '#047857' : c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>
+                      {done ? '✓ ' : `${i + 1}. `}{language === 'ur' ? x.ur : x.en}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        )}
         {visibleTab === 'home' && <DashboardScreen onNavigate={handleNavigate} />}
         {visibleTab === 'workspace' && <MentorPortalScreen />}
         {visibleTab === 'career' && <CareerAIScreen onNavigate={handleNavigate} />}
@@ -222,7 +296,7 @@ export function MainNavigator() {
       </View>
 
       {/* Bottom Dock Navigation (hidden while typing so the text box has room) */}
-      {!keyboardOpen && <TabBar activeTab={visibleTab} onTabPress={handleNavigate} dark={dark} role={role} level={level} moreOpen={isServicesOpen} />}
+      {!keyboardOpen && !inSetup && <TabBar activeTab={visibleTab} onTabPress={handleNavigate} dark={dark} role={role} level={level} moreOpen={isServicesOpen} />}
       </KeyboardAvoidingView>
 
       {/* All Services Quick Launcher Drawer Modal */}
@@ -307,6 +381,9 @@ export function MainNavigator() {
 }
 
 const styles = StyleSheet.create({
+  setupBar: { paddingHorizontal: Spacing.md, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, gap: 6 },
+  setupSteps: { flexDirection: 'row', gap: 6 },
+  setupStep: { flex: 1, alignItems: 'center', paddingVertical: 6, paddingHorizontal: 4, borderRadius: Radius.md },
   root: { flex: 1 },
   headerBar: { height: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: Spacing.md, borderBottomWidth: 1 },
   backBtn: { padding: Spacing.xs },
