@@ -13,7 +13,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { fetchProfile } from '../../api/careers';
-import { fetchAiStatus, fetchConversationMessages, fetchConversations, sendChat } from '../../api/features';
+import { fetchAiAllowance, fetchAiStatus, fetchConversationMessages, fetchConversations, sendChat } from '../../api/features';
 import { chatPromptsForLevel } from '../../config/classSuggestions';
 import { ChatText } from '../../components/ChatText';
 import { VoiceAssistant } from '../../components/VoiceAssistant';
@@ -39,6 +39,8 @@ export function ChatbotScreen() {
   const [loading, setLoading] = useState(false);
   const [isOffline, setIsOffline] = useState(false);
   const [isRateLimited, setIsRateLimited] = useState(false);
+  // Today's AI allowance, as on the website.
+  const [aiLeft, setAiLeft] = useState<{ remaining: number; limit: number } | null>(null);
   const scrollRef = useRef<ScrollViewInstance>(null);
 
   const displayName = profile?.name?.trim() || user?.name?.trim() || `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'Student';
@@ -53,6 +55,7 @@ export function ChatbotScreen() {
 
   useEffect(() => {
     fetchProfile().then(setProfile).catch(() => {});
+    fetchAiAllowance().then((a) => { if (a) setAiLeft(a); }).catch(() => {});
     // Is Gemini actually connected?
     fetchAiStatus().then((j) => { if (j?.data) setIsOffline(['offline', 'no-key'].includes(j.data.state)); }).catch(() => {});
     // Load the latest saved conversation.
@@ -82,6 +85,7 @@ export function ChatbotScreen() {
     const history = messages.filter((m) => m.id !== 1).slice(-8).map((m) => ({ role: m.sender === 'user' ? 'user' : 'assistant', content: m.text }));
     try {
       const data = await sendChat({ message: query, conversationId, language: lang, profile, history });
+      if (data?.aiLeft) setAiLeft(data.aiLeft);
       if (data?.reply) {
         if (data.conversationId) setConversationId(data.conversationId);
         // 'nexstep-counselor-engine' = saved offline answers (Gemini was not reachable)
@@ -103,6 +107,7 @@ export function ChatbotScreen() {
         const code = res.data?.code;
         const offline = code === 'AI_UNAVAILABLE' || code === 'AI_TEMPORARILY_UNAVAILABLE' || res.status >= 500;
         const rateLimited = code === 'RATE_LIMITED' || res.status === 429;
+        if (code === 'AI_DAILY_LIMIT' && res.data?.usage) setAiLeft({ remaining: 0, limit: Number(res.data.usage.limit) });
         if (rateLimited) setIsRateLimited(true);
         if (offline) setIsOffline(true);
         addMsg({
@@ -157,6 +162,11 @@ export function ChatbotScreen() {
               )}
             </View>
             <Text style={{ color: c.muted, fontSize: 11 }}>{lang === 'ur' ? 'اپنے کیریئر کے بارے میں فوری رہنمائی حاصل کریں' : 'Get immediate guidance for your academic and career journey.'}</Text>
+            {aiLeft && (
+              <Text style={{ color: aiLeft.remaining === 0 ? '#d97706' : c.muted, fontSize: 11, fontWeight: FontWeight.medium }}>
+                {lang === 'ur' ? `آج کی AI درخواستیں باقی: ${aiLeft.remaining} / ${aiLeft.limit}` : `AI requests left today: ${aiLeft.remaining} of ${aiLeft.limit}`}
+              </Text>
+            )}
             <Text style={{ color: c.muted, fontSize: 11 }}>{lang === 'ur' ? 'جواب منتخب زبان میں آتا ہے، اور یہ گفتگو یاد رکھی جاتی ہے۔' : 'Replies follow Urdu or English, and this chat remembers the conversation.'}</Text>
           </View>
           <View style={{ gap: 6, alignItems: 'flex-end' }}>

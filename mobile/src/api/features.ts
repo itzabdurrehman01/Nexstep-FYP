@@ -87,8 +87,19 @@ export async function fetchConversationMessages(id: string) {
 }
 
 export async function sendChat(payload: { message: string; profile?: any; language?: string; conversationId?: string; history?: { role: string; content: string }[] }) {
-  const { data } = await apiClient.post('/api/chat', payload, { timeout: 60_000 });
-  return data;
+  const res = await apiClient.post('/api/chat', payload, { timeout: 60_000 });
+  // Today's AI allowance, sent by the server on every reply (same as the website).
+  const left = res.headers?.['x-ai-remaining'];
+  const cap = res.headers?.['x-ai-limit'];
+  const aiLeft = left != null && cap != null ? { remaining: Number(left), limit: Number(cap) } : null;
+  return { ...res.data, aiLeft };
+}
+
+/** Today's AI allowance { remaining, limit } from /api/payments/me, or null. */
+export async function fetchAiAllowance(): Promise<{ remaining: number; limit: number } | null> {
+  const { data } = await apiClient.get('/api/payments/me');
+  const u = data?.data?.aiUsage;
+  return u ? { remaining: Number(u.remaining), limit: Number(u.limit) } : null;
 }
 
 export async function fetchAiStatus() {
