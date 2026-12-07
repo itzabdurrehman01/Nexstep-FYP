@@ -447,15 +447,6 @@ export function AnalyticsTab({ profile, lang, onNavigate }) {
                 <Download className="w-4 h-4" aria-hidden="true" />
                 Export data
               </button>
-              <button
-                onClick={() => window.print()}
-                className="px-4 py-2.5 rounded-2xl bg-slate-800/70 hover:bg-slate-700 text-slate-200 border border-slate-700/60 font-bold text-xs flex items-center gap-2 cursor-pointer transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-800"
-                title="Print or save this page as PDF"
-                aria-label="Print analytics report or save as PDF"
-              >
-                <FileText className="w-4 h-4" aria-hidden="true" />
-                PDF
-              </button>
             </div>
           </div>
         </div>
