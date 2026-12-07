@@ -85,7 +85,7 @@ export function FaqAccordion({ lang = 'en', onNavigate }) {
       id: 8,
       category: 'pricing',
       question: 'What is included in the NexStep Free Tier versus Premium?',
-      answer: 'Free (PKR 0) gives you your top 3 Career AI matches, Skill Gap for those matches, the interest quiz, universities, scholarships, calendar alerts, mentor sessions and 2 mock interviews a month reviewed by your mentor. Premium (PKR 999 a month or PKR 9,990 a year) adds all Career AI matches, side-by-side career comparison, the full Skill Gap learning plan for any career and unlimited mentor-reviewed mock interviews.'
+      answer: 'Free (PKR 0) gives you your top 3 Career AI matches, Skill Gap for those matches, the interest quiz, universities, scholarships, merit lists, calendar alerts, mentor sessions and 20 AI requests a day. Premium (PKR 999 a month or PKR 9,990 a year) adds all Career AI matches, side-by-side career comparison, the full Skill Gap learning plan for any career, mock interviews reviewed by your mentor and 200 AI requests a day.'
     },
     {
       id: 9,

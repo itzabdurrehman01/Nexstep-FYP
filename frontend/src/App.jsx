@@ -497,7 +497,7 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
                   <Route path="/skill-gap" element={<ProtectedRoute><SkillGapTab profile={profile} onNavigate={handleSelectTab} lang={lang} /></ProtectedRoute>} />
                   <Route path="/career-roadmap" element={<ProtectedRoute><CareerRoadmapTab profile={profile} onNavigate={handleSelectTab} lang={lang} /></ProtectedRoute>} />
                   <Route path="/resume" element={<ProtectedRoute><ResumeTab profile={profile} lang={lang} /></ProtectedRoute>} />
-                  <Route path="/mock-interview" element={<ProtectedRoute><MockInterviewTab profile={profile} lang={lang} /></ProtectedRoute>} />
+                  <Route path="/mock-interview" element={<ProtectedRoute><MockInterviewTab profile={profile} lang={lang} onNavigate={handleSelectTab} /></ProtectedRoute>} />
                   <Route path="/analytics" element={<ProtectedRoute><AnalyticsTab profile={profile} lang={lang} onNavigate={handleSelectTab} /></ProtectedRoute>} />
                   <Route path="/settings" element={<ProtectedRoute><SettingsSubTab profile={profile} onProfileSaved={(fresh) => setProfile((p) => ({ ...p, ...fresh }))} lang={lang} setLang={setLang} onNavigate={handleSelectTab} /></ProtectedRoute>} />
                   <Route path="/portal/admin" element={<Navigate to="/admin" replace />} />

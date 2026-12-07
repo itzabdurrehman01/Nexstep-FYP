@@ -200,7 +200,7 @@ export function PricingTab({ onNavigate }) {
     <div className="space-y-6 w-full">
       <header>
         <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white inline-flex items-center gap-2"><Crown className="w-6 h-6 text-amber-500" aria-hidden="true" />Plans</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Start free. Upgrade to Premium for every career match, full skill plans and unlimited mentor-reviewed interviews.</p>
+        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Start free. Upgrade to Premium for every career match, full skill plans, mentor-reviewed mock interviews and more AI each day.</p>
       </header>
 
       {notice && <p role="status" className="flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"><CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />{notice}</p>}
@@ -231,6 +231,7 @@ export function PricingTab({ onNavigate }) {
             ))}
             {sub?.transactionId && <div className="col-span-2 sm:col-span-3"><dt className="text-xs text-slate-500 dark:text-slate-400">Transaction ID</dt><dd className="font-mono text-sm text-slate-900 dark:text-white" data-no-translate>{sub.transactionId}</dd></div>}
           </dl>
+          {me.aiUsage && <p className="text-sm text-slate-700 dark:text-slate-200">AI requests today: <b>{me.aiUsage.used}</b> of {me.aiUsage.limit} used</p>}
           <p className="text-xs text-slate-500 dark:text-slate-400">All Premium features are unlocked. Paying again before it ends adds time to your plan.</p>
         </section>
       )}
@@ -240,7 +241,7 @@ export function PricingTab({ onNavigate }) {
           <span className="w-10 h-10 rounded-xl flex items-center justify-center bg-slate-100 text-slate-500 dark:bg-slate-800"><Crown className="w-5 h-5" /></span>
           <div>
             <p className="text-sm font-semibold text-slate-900 dark:text-white">Free plan</p>
-            <p className="text-xs text-slate-500">You are on the Free plan.</p>
+            <p className="text-xs text-slate-500">You are on the Free plan.{me.aiUsage ? ` AI requests today: ${me.aiUsage.used} of ${me.aiUsage.limit} used.` : ''}</p>
           </div>
         </section>
       )}
@@ -259,25 +260,33 @@ export function PricingTab({ onNavigate }) {
           {plans.map((p) => {
             const paid = Number(p.price_pkr) > 0;
             const saving = p.billing_period === 'ANNUAL' && monthly ? monthly.price_pkr * 12 - p.price_pkr : 0;
-            const highlight = p.slug === 'premium';
+            const current = premium ? p.slug === me?.planSlug : (signedIn && me && !paid);
+            const highlight = premium ? current : p.slug === 'premium';
             return (
-              <article key={p.id} className={`${card} p-5 flex flex-col ${highlight ? 'ring-2 ring-emerald-500' : ''}`}>
+              <article key={p.id} className={`${card} p-5 flex flex-col ${current && paid ? 'ring-2 ring-amber-400' : highlight ? 'ring-2 ring-emerald-500' : ''}`}>
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-base font-semibold text-slate-900 dark:text-white">{p.name}</h2>
-                  {saving > 0 && <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">Save {rs(saving)}</span>}
+                  {current && paid
+                    ? <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200"><Crown className="w-3 h-3" />Your plan</span>
+                    : saving > 0 && <span className="px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">Save {rs(saving)}</span>}
                 </div>
                 <p className="mt-2"><span className="text-3xl font-bold text-slate-900 dark:text-white">{paid ? rs(p.price_pkr) : 'Free'}</span>{paid && <span className="text-sm text-slate-500"> {PERIOD[p.billing_period] || ''}</span>}</p>
                 {p.description && <p className="mt-2 text-sm text-slate-500">{p.description}</p>}
                 <ul className="mt-4 space-y-2 flex-1">
-                  {(p.features || []).map((f) => <li key={f} className="flex gap-2 text-sm text-slate-700 dark:text-slate-200"><Check className="w-4 h-4 mt-0.5 text-emerald-600 shrink-0" />{f}</li>)}
+                  {(p.features || []).map((f) => <li key={f} className="flex gap-2 text-sm text-slate-700 dark:text-slate-200"><Check className={`w-4 h-4 mt-0.5 shrink-0 ${current && paid ? 'text-amber-500' : 'text-emerald-600'}`} />{f}</li>)}
                 </ul>
-                <div className="mt-5">
+                <div className="mt-5 space-y-2">
                   {!paid ? (
-                    <p className="h-10 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-sm text-slate-600 dark:text-slate-300">{premium ? 'Included' : signedIn ? 'Your current plan' : 'Free forever'}</p>
+                    <p className="h-10 flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 text-sm text-slate-600 dark:text-slate-300">{premium ? 'Basic plan' : signedIn ? 'Your current plan' : 'Free forever'}</p>
                   ) : !signedIn ? (
                     <button type="button" onClick={() => choose(p)} className={`${btnPrimary} w-full`}><LogIn className="w-4 h-4" />Sign in to upgrade</button>
+                  ) : current ? (
+                    <>
+                      <p className="h-10 flex items-center justify-center gap-2 rounded-xl bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 text-sm font-semibold"><CheckCircle2 className="w-4 h-4" />Active{me?.expiresAt ? ` until ${fmtDate(me.expiresAt)}` : ''}</p>
+                      <button type="button" onClick={() => choose(p)} disabled={!!pending || methods.length === 0} className={`${btnGhost} w-full h-9`}>Extend this plan</button>
+                    </>
                   ) : (
-                    <button type="button" onClick={() => choose(p)} disabled={!!pending || methods.length === 0} className={`${btnPrimary} w-full`}><Crown className="w-4 h-4" />{premium ? 'Extend Premium' : 'Get Premium'}</button>
+                    <button type="button" onClick={() => choose(p)} disabled={!!pending || methods.length === 0} className={`${btnPrimary} w-full`}><Crown className="w-4 h-4" />{premium ? 'Add time with this plan' : 'Get Premium'}</button>
                   )}
                 </div>
               </article>

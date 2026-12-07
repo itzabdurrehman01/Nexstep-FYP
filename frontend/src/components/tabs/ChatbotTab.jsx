@@ -78,6 +78,12 @@ export function ChatbotTab({ profile = {}, lang }) {
     return () => { alive = false; };
   }, []);
   const [isRateLimited, setIsRateLimited] = useState(false);
+  // Today's AI allowance: { remaining, limit } from /api/payments/me, then from each reply.
+  const [aiLeft, setAiLeft] = useState(null);
+  useEffect(() => {
+    fetch('/api/payments/me', { credentials: 'include' }).then((r) => (r.ok ? r.json() : null))
+      .then((d) => { const u = d?.data?.aiUsage; if (u) setAiLeft({ remaining: u.remaining, limit: u.limit }); }).catch(() => {});
+  }, []);
 
   // msgsBoxRef scrolls ONLY the message container — NOT the whole page
   const msgsBoxRef = useRef(null);
@@ -157,6 +163,9 @@ export function ChatbotTab({ profile = {}, lang }) {
       });
 
       const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const left = res.headers.get('X-AI-Remaining');
+      const cap = res.headers.get('X-AI-Limit');
+      if (left != null && cap != null) setAiLeft({ remaining: Number(left), limit: Number(cap) });
       let data = null;
       try { data = await res.json(); } catch { data = null; }
 
@@ -174,6 +183,7 @@ export function ChatbotTab({ profile = {}, lang }) {
       const code = data?.code;
       const offlineCodes = new Set(['AI_UNAVAILABLE', 'AI_TEMPORARILY_UNAVAILABLE']);
       const rateLimited = code === 'RATE_LIMITED' || res.status === 429;
+      if (code === 'AI_DAILY_LIMIT' && data?.usage) setAiLeft({ remaining: 0, limit: data.usage.limit });
       if (rateLimited) setIsRateLimited(true);
       if (offlineCodes.has(code) || res.status >= 500) {
         setIsOffline(true);
@@ -280,6 +290,11 @@ export function ChatbotTab({ profile = {}, lang }) {
                     )}
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{chatbotCopy.subtitle}</p>
+                  {aiLeft && (
+                    <p className={`text-[11px] font-medium truncate ${aiLeft.remaining === 0 ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>
+                      {lang === 'ur' ? `آج کی AI درخواستیں باقی: ${aiLeft.remaining} / ${aiLeft.limit}` : `AI requests left today: ${aiLeft.remaining} of ${aiLeft.limit}`}
+                    </p>
+                  )}
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                     {lang === 'ur'
                       ? 'جواب منتخب زبان میں آتا ہے، اور یہ گفتگو یاد رکھی جاتی ہے۔'

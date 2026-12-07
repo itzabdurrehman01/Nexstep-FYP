@@ -9,6 +9,7 @@ import {
   speak, stopSpeaking, recognitionErrorMessage,
 } from '../../voice/speech.js';
 import { miApi, fmtDate, fmtSecs, MI_STATUS, scoreTone } from '../mockInterview/shared.jsx';
+import { usePlan, PlanBadge, UpgradeCard } from '../premium/premium.jsx';
 
 const MAX_SECONDS = 180;
 
@@ -313,7 +314,8 @@ function HistoryList({ onOpen }) {
 }
 
 // ── Main tab ──────────────────────────────────────────────────────────────────
-export function MockInterviewTab({ profile, lang }) {
+export function MockInterviewTab({ profile, lang, onNavigate }) {
+  const { plan, isPremium } = usePlan();
   const [view, setView] = useState('practice'); // practice | history
   const [openId, setOpenId] = useState(null);
 
@@ -395,6 +397,8 @@ export function MockInterviewTab({ profile, lang }) {
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Mock interview</h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Answer out loud — your words are written down as you speak — then send the answers to your mentor for a score and feedback.</p>
         </div>
+        <div className="flex items-center gap-2">
+        <PlanBadge plan={plan} />
         <div role="tablist" className="flex gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/70">
           {[{ id: 'practice', label: 'Practice', icon: Mic }, { id: 'history', label: 'My results', icon: History }].map((t) => (
             <button key={t.id} role="tab" type="button" aria-selected={view === t.id} onClick={() => { setView(t.id); setOpenId(null); }}
@@ -403,10 +407,17 @@ export function MockInterviewTab({ profile, lang }) {
             </button>
           ))}
         </div>
+        </div>
       </header>
 
       {view === 'history' ? (
         openId ? <InterviewDetail id={openId} onBack={() => setOpenId(null)} onDeleted={() => setOpenId(null)} /> : <HistoryList onOpen={setOpenId} />
+      ) : !plan ? (
+        <div className="py-12 flex justify-center"><Loader2 className="w-5 h-5 animate-spin text-slate-400" /></div>
+      ) : !isPremium ? (
+        <UpgradeCard title="Mock interview is a Premium feature"
+          text="Upgrade to Premium to practise interviews out loud and get a score and feedback from your mentor. Your earlier results stay under My results."
+          onUpgrade={() => onNavigate?.('pricing')} />
       ) : phase === 'setup' ? (
         <section className={`${card} p-5 sm:p-6 space-y-5`}>
           {!recognitionSupported && <Notice tone="warn">Voice typing is not available in this browser. You can still type your answers — to speak them, use Chrome or Edge.</Notice>}
