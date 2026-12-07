@@ -15,7 +15,8 @@ const LEVEL_NAME = Object.fromEntries(LEVELS);
 const TYPES = {
   universities: {
     label: 'Universities', singular: 'university', icon: Building2, titleKey: 'name', subtitle: (r) => [r.city, r.province, r.type].filter(Boolean).join(' · '),
-    defaultLevels: ['class11', 'class12', 'dae', 'university'],
+    defaultLevels: ['dae', 'university'],
+    levels: ['dae', 'university'], // universities do not teach Class 11 or 12
     fields: [
       ['name', 'Name', 'text', true], ['shortName', 'Short name', 'text'], ['city', 'City', 'text', true], ['province', 'Province', 'select', true, ['Punjab', 'Sindh', 'Khyber Pakhtunkhwa', 'Balochistan', 'Islamabad Capital Territory', 'Gilgit-Baltistan', 'Azad Jammu & Kashmir']],
       ['type', 'Sector', 'select', false, ['Public', 'Private']], ['hecRankTier', 'HEC category', 'text'], ['isHecRecognized', 'HEC recognised', 'bool'],
@@ -96,7 +97,7 @@ function ItemForm({ def, initial, onCancel, onSave, busy }) {
         <legend className="text-sm font-medium text-slate-700 dark:text-slate-200">Show to students in</legend>
         <p className="text-xs text-slate-500 mb-2">Leave all unticked to show it to every level.</p>
         <div className="flex flex-wrap gap-2">
-          {LEVELS.map(([id, name]) => {
+          {LEVELS.filter(([id]) => !def.levels || def.levels.includes(id)).map(([id, name]) => {
             const on = form.educationLevels.includes(id);
             return (
               <button key={id} type="button" onClick={() => toggleLevel(id)} aria-pressed={on}
