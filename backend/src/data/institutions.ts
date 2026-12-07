@@ -4,6 +4,8 @@
  * Universities come from the universities table, so they are not listed here.
  */
 
+import { MORE_COLLEGES, MORE_POLYTECHNICS, MORE_SCHOOLS, MORE_UNIVERSITIES, mergeUnique } from './pakistanInstitutions.js';
+
 export type InstitutionStage = 'school' | 'college' | 'polytechnic' | 'university';
 
 export interface InstitutionOption { name: string; hint?: string }
@@ -90,10 +92,15 @@ export function stageForLevel(level: unknown): InstitutionStage {
 }
 
 export const STAGE_LISTS: Record<Exclude<InstitutionStage, 'university'>, InstitutionOption[]> = {
-  school: SCHOOLS,
-  college: COLLEGES,
-  polytechnic: POLYTECHNICS,
+  school: mergeUnique(SCHOOLS, MORE_SCHOOLS),
+  college: mergeUnique(COLLEGES, MORE_COLLEGES),
+  polytechnic: mergeUnique(POLYTECHNICS, MORE_POLYTECHNICS),
 };
+
+/** Universities for the dropdown: the detailed table first, then every other HEC-recognised name. */
+export function universityOptions(fromTable: InstitutionOption[]): InstitutionOption[] {
+  return mergeUnique(fromTable, MORE_UNIVERSITIES);
+}
 
 export const STAGE_LABELS: Record<InstitutionStage, string> = {
   school: 'school',

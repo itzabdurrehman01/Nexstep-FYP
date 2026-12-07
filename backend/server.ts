@@ -70,7 +70,7 @@ import { mockInterviewRouter, ensureMockInterviewSchema } from './src/routes/moc
 import { pool, query, queryOne } from './src/routes/db.js';
 import { startBackgroundScheduler } from './src/services/scheduler.js';
 import { generateCounselingResponse } from './src/services/aiCounselorEngine.js';
-import { STAGE_LABELS, STAGE_LISTS, stageForLevel } from './src/data/institutions.js';
+import { STAGE_LABELS, STAGE_LISTS, stageForLevel, universityOptions } from './src/data/institutions.js';
 
 dotenv.config();
 
@@ -1037,7 +1037,7 @@ app.get('/api/institutions', optionalAuth(), async (req, res) => {
     if (stage === 'university') {
       await ensureSampleSchema();
       const { rows } = await pool.query(`SELECT name, city, type FROM universities ORDER BY name ASC`);
-      return res.json({ stage, label: STAGE_LABELS[stage], data: rows.map((u: any) => ({ name: u.name, hint: [u.city, u.type].filter(Boolean).join(' · ') })) });
+      return res.json({ stage, label: STAGE_LABELS[stage], data: universityOptions(rows.map((u: any) => ({ name: u.name, hint: [u.city, u.type].filter(Boolean).join(' · ') }))) });
     }
     res.json({ stage, label: STAGE_LABELS[stage], data: STAGE_LISTS[stage] });
   } catch (err: any) {
