@@ -227,7 +227,9 @@ export function MainNavigator() {
 
       {/* All Services Quick Launcher Drawer Modal */}
       {/* onRequestClose: Android Back closes the menu through our state, so More can reopen it. */}
-      <Modal visible={isServicesOpen} animationType="slide" transparent onRequestClose={() => setIsServicesOpen(false)}>
+      <Modal visible={isServicesOpen} animationType="slide" transparent statusBarTranslucent onRequestClose={() => setIsServicesOpen(false)}>
+        {/* The menu is its own window, so it lifts itself above the keyboard too. */}
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: c.surface }]}>
             <View style={styles.modalHeader}>
@@ -276,13 +278,13 @@ export function MainNavigator() {
                 </View>
               ))}
             </ScrollView>
-            {role === 'STUDENT' && (
+            {role === 'STUDENT' && !keyboardOpen && (
               <TouchableOpacity onPress={() => handleNavigate('pricing')} style={[styles.upgradeBtn, { backgroundColor: Colors.primary + '14' }]}>
                 <CrownIcon size={16} color={Colors.primary} />
                 <Text style={{ color: Colors.primary, fontWeight: FontWeight.semibold }}>{language === 'ur' ? 'اپ گریڈ' : 'Upgrade to Premium'}</Text>
               </TouchableOpacity>
             )}
-            <View style={styles.sheetActions}>
+            {!keyboardOpen && <View style={styles.sheetActions}>
               <TouchableOpacity onPress={() => setPreference(dark ? 'light' : 'dark')} style={[styles.sheetBtn, { backgroundColor: c.surface2 }]}>
                 {dark ? <SunIcon size={16} color={c.text} /> : <MoonIcon size={16} color={c.text} />}
                 <Text style={{ color: c.text, fontWeight: FontWeight.semibold }}>{dark ? (language === 'ur' ? 'روشن' : 'Light') : (language === 'ur' ? 'تاریک' : 'Dark')}</Text>
@@ -295,9 +297,10 @@ export function MainNavigator() {
                 <LogOutIcon size={16} color={Colors.danger} />
                 <Text style={{ color: Colors.danger, fontWeight: FontWeight.semibold }}>{language === 'ur' ? 'سائن آؤٹ' : 'Sign out'}</Text>
               </TouchableOpacity>
-            </View>
+            </View>}
           </View>
         </View>
+        </KeyboardAvoidingView>
       </Modal>
     </SafeAreaView>
   );
