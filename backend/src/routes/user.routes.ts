@@ -75,12 +75,20 @@ export function setupStageOf(p: { role?: string | null; level?: string | null; o
 const STAGE_ORDER: SetupStage[] = ['class', 'riasec', 'done'];
 export const stageReached = (stage: SetupStage, needed: SetupStage) => STAGE_ORDER.indexOf(stage) >= STAGE_ORDER.indexOf(needed);
 
-/** The signed-in user's setup stage, read fresh from the database. */
+/** Students known to have finished setup (it never goes back), so the gate skips the database for them. */
+const setupDoneUsers = new Set<string>();
+
+/** The signed-in user's setup stage, read from the database until it is 'done'. */
 export async function loadSetupStage(uid: string, role?: string | null): Promise<SetupStage> {
+  if (setupDoneUsers.has(uid)) return 'done';
   await ensureProfileExtras();
-  const row = await queryOne<any>(`SELECT onboarded_at, top_riasec_cluster FROM profiles WHERE user_id = $1`, [uid]);
-  const education = await loadEducation(uid).catch(() => null);
-  return setupStageOf({ role, level: education?.level ?? null, onboarded: !!row?.onboarded_at, riasec: row?.top_riasec_cluster });
+  const [row, education] = await Promise.all([
+    queryOne<any>(`SELECT top_riasec_cluster FROM profiles WHERE user_id = $1`, [uid]),
+    loadEducation(uid).catch(() => null),
+  ]);
+  const stage = setupStageOf({ role, level: education?.level ?? null, riasec: row?.top_riasec_cluster });
+  if (stage === 'done') setupDoneUsers.add(uid);
+  return stage;
 }
 
 const SETUP_MESSAGE: Record<SetupStage, string> = {
