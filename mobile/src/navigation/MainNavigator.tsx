@@ -36,14 +36,14 @@ const CrownIcon: any = Crown;
 
 /**
  * First-time setup order for students (same as the website, stage comes from the server):
- *   class → onboarding (profile form) → riasec (quiz) → done.
- * Until 'done', only the current step's screen and the steps before it open.
+ *   class → riasec (quiz) → done.
+ * Until 'done', only the current step's screen and the steps before it open. The profile form
+ * (onboarding) is optional and opens with every other screen once setup is done.
  */
-type SetupStage = 'class' | 'onboarding' | 'riasec' | 'done';
-const STAGE_ORDER: SetupStage[] = ['class', 'onboarding', 'riasec', 'done'];
+type SetupStage = 'class' | 'riasec' | 'done';
+const STAGE_ORDER: SetupStage[] = ['class', 'riasec', 'done'];
 const SETUP_SCREENS: { stage: SetupStage; route: string; en: string; ur: string }[] = [
   { stage: 'class', route: 'pathway', en: 'Choose class', ur: 'جماعت' },
-  { stage: 'onboarding', route: 'onboarding', en: 'Profile', ur: 'پروفائل' },
   { stage: 'riasec', route: 'quiz', en: 'RIASEC quiz', ur: 'RIASEC کوئز' },
 ];
 /** Screens open at any stage. */
@@ -51,7 +51,8 @@ const ALWAYS_OPEN = new Set(['helpCenter', 'about', 'privacy', 'terms', 'contact
 function stageOf(profile: any): SetupStage {
   const s = profile?.setupStage;
   if (STAGE_ORDER.includes(s)) return s;
-  return profile?.education?.level ? 'done' : 'class';
+  if (!profile?.education?.level) return 'class';
+  return String(profile?.topRiasecCluster || '').trim() ? 'done' : 'riasec';
 }
 function setupAllows(stage: SetupStage, route: string) {
   if (stage === 'done' || ALWAYS_OPEN.has(route)) return true;
@@ -191,12 +192,16 @@ export function MainNavigator() {
         <RoleSelectScreen onSaved={(nextLevel) => {
           setLevel(nextLevel);
           setNeedsLevel(false);
+          // Class chosen: the RIASEC quiz is next (skipped if it was taken before).
+          setStage('riasec');
           setForceQuiz(true);
-          setActiveTab('onboarding');
-          setNavHistory(['onboarding']);
-          // Next step is the profile form unless it was finished before.
-          fetchProfile().then((p) => setStage(stageOf(p))).catch(() => setStage('onboarding'));
-          setStage((cur) => (cur === 'class' || cur === 'done' ? 'onboarding' : cur));
+          setActiveTab('quiz');
+          setNavHistory(['quiz']);
+          fetchProfile().then((p) => {
+            const next = stageOf(p);
+            setStage(next);
+            if (next === 'done') { setForceQuiz(false); setActiveTab(homeTab); setNavHistory([homeTab]); }
+          }).catch(() => {});
         }} />
       </SafeAreaView>
     );
@@ -232,7 +237,7 @@ export function MainNavigator() {
       <View style={styles.content}>
         {inSetup && (
           <View style={[styles.setupBar, { backgroundColor: c.surface, borderBottomColor: c.border }]}>
-            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{language === 'ur' ? 'باقی صفحات کھولنے کے لیے یہ قدم مکمل کریں' : 'Finish these steps to unlock the rest of NexStep'}</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{language === 'ur' ? 'پہلے جماعت منتخب کریں، پھر RIASEC کوئز دیں' : 'Choose your class, then take the RIASEC quiz, to unlock the rest of NexStep'}</Text>
             <View style={styles.setupSteps}>
               {SETUP_SCREENS.map((x, i) => {
                 const idx = STAGE_ORDER.indexOf(x.stage);

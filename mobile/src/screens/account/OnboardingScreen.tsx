@@ -42,7 +42,7 @@ const errMsg = (e: any, fb: string) => e?.response?.data?.error || e?.errors?.[0
 /** Same rule as the website's nextSetupPage, with mobile page ids. */
 function nextSetupPage(p: any) {
   const stage = p?.setupStage;
-  if (stage) return ({ class: 'pathway', onboarding: 'onboarding', riasec: 'quiz' } as Record<string, string>)[stage] || 'home';
+  if (stage) return ({ class: 'pathway', riasec: 'quiz' } as Record<string, string>)[stage] || 'home';
   if (!p?.education?.level && !p?.educationLevel) return 'pathway';
   if (!p?.topRiasecCluster) return 'quiz';
   return 'home';
