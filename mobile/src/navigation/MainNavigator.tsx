@@ -200,7 +200,7 @@ export function MainNavigator() {
         {visibleTab === 'skillGap' && <SkillGapScreen onNavigate={handleNavigate} />}
         {visibleTab === 'resume' && <ResumeScreen />}
         {visibleTab === 'courses' && <CoursesScreen />}
-        {visibleTab === 'mockInterview' && <MockInterviewScreen />}
+        {visibleTab === 'mockInterview' && <MockInterviewScreen onNavigate={handleNavigate} />}
         {visibleTab === 'chatbot' && <ChatbotScreen />}
         {visibleTab === 'voiceAssistant' && <VoiceAssistantScreen />}
         {visibleTab === 'community' && <CommunityScreen />}

@@ -88,7 +88,7 @@ export function PricingScreen() {
           <Crown size={24} color={GREEN} />
           <Text style={{ color: c.text, fontSize: FontSize['2xl'], fontWeight: FontWeight.bold }}>Plans</Text>
         </View>
-        <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>Start free. Upgrade to Premium for every career match, full skill plans and unlimited mentor-reviewed interviews.</Text>
+        <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>Start free. Upgrade to Premium for every career match, full skill plans, mentor-reviewed mock interviews and more AI each day.</Text>
       </View>
 
       {!!notice && <View style={[styles.banner, styles.bannerOk]}><CheckCircle2 size={16} color="#047857" /><Text style={{ color: '#047857', flex: 1, fontSize: FontSize.sm }}>{notice}</Text></View>}
@@ -125,6 +125,7 @@ export function PricingScreen() {
               <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' }}>{sub.transactionId}</Text>
             </View>
           )}
+          {!!me.aiUsage && <Text style={{ color: c.text, fontSize: FontSize.sm }}>AI requests today: <Text style={{ fontWeight: FontWeight.bold }}>{me.aiUsage.used}</Text> of {me.aiUsage.limit} used</Text>}
           <Text style={{ color: c.muted, fontSize: FontSize.xs }}>All Premium features are unlocked. Paying again before it ends adds time to your plan.</Text>
         </View>
       )}
@@ -134,7 +135,7 @@ export function PricingScreen() {
           <View style={[styles.crownBox, { backgroundColor: c.surface2 }]}><Crown size={20} color={c.muted} /></View>
           <View style={{ flex: 1 }}>
             <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.base }}>Free plan</Text>
-            <Text style={{ color: c.muted, fontSize: FontSize.sm }}>You are on the Free plan.</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.sm }}>You are on the Free plan.{me.aiUsage ? ` AI requests today: ${me.aiUsage.used} of ${me.aiUsage.limit} used.` : ''}</Text>
           </View>
         </View>
       )}
@@ -154,26 +155,42 @@ export function PricingScreen() {
       {!plans ? <ActivityIndicator color={GREEN} style={{ marginVertical: Spacing.xl }} /> : plans.map((p) => {
         const paid = Number(p.price_pkr) > 0;
         const saving = p.billing_period === 'ANNUAL' && monthly ? monthly.price_pkr * 12 - p.price_pkr : 0;
-        const highlight = p.slug === 'premium';
+        const current = premium ? p.slug === me?.planSlug : !paid;
+        const mine = current && paid;
+        const highlight = premium ? mine : p.slug === 'premium';
+        const choose = () => { setNotice(''); setError(''); setCheckoutPlan(p); };
+        const blocked = !!pending || methods.length === 0;
         return (
-          <View key={p.id} style={[card, { gap: Spacing.sm }, highlight && { borderColor: '#10b981', borderWidth: 2 }]}>
+          <View key={p.id} style={[card, { gap: Spacing.sm }, highlight && { borderColor: mine ? '#f59e0b' : '#10b981', borderWidth: 2 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <Text style={{ color: c.text, fontSize: FontSize.lg, fontWeight: FontWeight.bold, flex: 1 }}>{p.name}</Text>
-              {saving > 0 && <View style={styles.saveBadge}><Text style={{ color: '#047857', fontSize: 11, fontWeight: FontWeight.bold }}>Save {rs(saving)}</Text></View>}
+              {mine
+                ? <View style={[styles.saveBadge, { backgroundColor: '#fef3c7', flexDirection: 'row', alignItems: 'center', gap: 4 }]}><Crown size={11} color="#92400e" /><Text style={{ color: '#92400e', fontSize: 11, fontWeight: FontWeight.bold }}>Your plan</Text></View>
+                : saving > 0 && <View style={styles.saveBadge}><Text style={{ color: '#047857', fontSize: 11, fontWeight: FontWeight.bold }}>Save {rs(saving)}</Text></View>}
             </View>
             <Text><Text style={{ color: c.text, fontSize: FontSize['3xl'], fontWeight: FontWeight.bold }}>{paid ? rs(p.price_pkr) : 'Free'}</Text>{paid && <Text style={{ color: c.muted, fontSize: FontSize.sm }}> {PERIOD[p.billing_period] || ''}</Text>}</Text>
             {!!p.description && <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{p.description}</Text>}
             <View style={{ gap: 6, marginVertical: 4 }}>
               {(p.features || []).map((f) => (
-                <View key={f} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}><Check size={16} color={GREEN} style={{ marginTop: 2 }} /><Text style={{ color: c.text, fontSize: FontSize.sm, flex: 1 }}>{f}</Text></View>
+                <View key={f} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}><Check size={16} color={mine ? '#f59e0b' : GREEN} style={{ marginTop: 2 }} /><Text style={{ color: c.text, fontSize: FontSize.sm, flex: 1 }}>{f}</Text></View>
               ))}
             </View>
             {!paid ? (
-              <Text style={{ color: c.muted, fontSize: FontSize.sm, textAlign: 'center', paddingVertical: 8 }}>{premium ? 'Included' : 'Your current plan'}</Text>
+              <Text style={{ color: c.muted, fontSize: FontSize.sm, textAlign: 'center', paddingVertical: 8 }}>{premium ? 'Basic plan' : 'Your current plan'}</Text>
+            ) : mine ? (
+              <View style={{ gap: 6 }}>
+                <View style={[styles.activePill, { alignSelf: 'stretch', justifyContent: 'center', paddingVertical: 10 }]}>
+                  <CheckCircle2 size={15} color="#047857" />
+                  <Text style={{ color: '#047857', fontSize: FontSize.sm, fontWeight: FontWeight.bold }}>Active{me?.expiresAt ? ` until ${fmtDate(me.expiresAt)}` : ''}</Text>
+                </View>
+                <TouchableOpacity onPress={choose} disabled={blocked} style={[styles.btnGhost, { borderColor: c.border, justifyContent: 'center' }, blocked && { opacity: 0.5 }]} accessibilityRole="button">
+                  <Text style={{ color: c.text, fontWeight: FontWeight.medium, fontSize: FontSize.sm }}>Extend this plan</Text>
+                </TouchableOpacity>
+              </View>
             ) : (
-              <TouchableOpacity onPress={() => { setNotice(''); setError(''); setCheckoutPlan(p); }} disabled={!!pending || methods.length === 0}
-                style={[styles.btnPrimary, (!!pending || methods.length === 0) && { opacity: 0.5 }]} accessibilityRole="button">
-                <Crown size={16} color="#fff" /><Text style={styles.btnPrimaryText}>{premium ? 'Extend Premium' : 'Get Premium'}</Text>
+              <TouchableOpacity onPress={choose} disabled={blocked}
+                style={[styles.btnPrimary, blocked && { opacity: 0.5 }]} accessibilityRole="button">
+                <Crown size={16} color="#fff" /><Text style={styles.btnPrimaryText}>{premium ? 'Add time with this plan' : 'Get Premium'}</Text>
               </TouchableOpacity>
             )}
           </View>

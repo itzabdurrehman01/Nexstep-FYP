@@ -17,6 +17,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { SelectField } from '../../components/SelectField';
 import { apiClient } from '../../api/client';
+import { PlanBadge, UpgradeCard, usePlan } from '../../components/Premium';
 import { fetchProfile } from '../../api/careers';
 import { getQuestionsForCategory, INTERVIEW_CATEGORIES, interviewCategoriesFor } from '../../config/interviewQuestions';
 
@@ -273,8 +274,9 @@ function HistoryList({ onOpen, c }: { onOpen: (id: string) => void; c: any }) {
 }
 
 // ── Main screen ───────────────────────────────────────────────────────────────
-export function MockInterviewScreen() {
+export function MockInterviewScreen({ onNavigate }: { onNavigate?: (route: string) => void }) {
   const { colors: c } = useTheme();
+  const { plan, isPremium } = usePlan();
   const [view, setView] = useState<'practice' | 'history'>('practice');
   const [openId, setOpenId] = useState<string | null>(null);
 
@@ -371,6 +373,15 @@ export function MockInterviewScreen() {
 
       {view === 'history' ? (
         openId ? <InterviewDetail id={openId} onBack={() => setOpenId(null)} onDeleted={() => setOpenId(null)} c={c} /> : <HistoryList onOpen={setOpenId} c={c} />
+      ) : !plan ? (
+        <ActivityIndicator style={{ marginVertical: Spacing.xl }} />
+      ) : !isPremium ? (
+        <View style={{ gap: Spacing.sm }}>
+          <PlanBadge plan={plan} />
+          <UpgradeCard title="Mock interview is a Premium feature"
+            text="Upgrade to Premium to practise interviews out loud and get a score and feedback from your mentor. Your earlier results stay under My results."
+            onUpgrade={() => onNavigate?.('pricing')} />
+        </View>
       ) : phase === 'setup' ? (
         <View style={[styles.box, { borderColor: c.border, backgroundColor: c.surface, gap: Spacing.md }]}>
           {noMentor && <Notice tone="warn">No mentor is assigned to you yet, so you can practise but not send your interview for review. An admin assigns mentors.</Notice>}
