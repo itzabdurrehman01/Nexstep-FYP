@@ -2,7 +2,7 @@ import React from 'react';
 import { Check, GraduationCap, ListChecks } from 'lucide-react';
 
 /**
- * First-time setup order for students. The server sends profile.setupStage:
+ * First-time setup order for students:
  *   class → riasec → done
  * Until it is 'done', only the page for the current step (and the steps before it) can be opened.
  * The profile form (onboarding) is optional and opens with every other page once setup is done.
@@ -12,6 +12,22 @@ export const SETUP_STEPS = [
   { stage: 'riasec', path: '/quiz', icon: ListChecks, en: 'Take the RIASEC quiz', ur: 'RIASEC کوئز دیں' },
 ];
 const ORDER = ['class', 'riasec', 'done'];
+
+/** Setup stage from the saved class and quiz result (same rule as the server). */
+export function profileStage(profile) {
+  if (!profile?.education?.level) return 'class';
+  if (!String(profile?.topRiasecCluster || '').trim()) return 'riasec';
+  return 'done';
+}
+
+/** Setup is finished once per account: remembered so later reloads never lock pages again. */
+const doneKey = (userId) => `ns_setup_done_${userId}`;
+export function setupDoneFor(userId) {
+  try { return localStorage.getItem(doneKey(userId)) === '1'; } catch { return false; }
+}
+export function rememberSetupDone(userId) {
+  try { localStorage.setItem(doneKey(userId), '1'); } catch { /* storage blocked: the profile still decides */ }
+}
 
 /** Page a student at this stage is sent to. */
 export const setupPathFor = (stage) => SETUP_STEPS.find((s) => s.stage === stage)?.path || '/dashboard';

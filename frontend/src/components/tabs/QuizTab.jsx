@@ -257,8 +257,10 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
     const topArea = AREAS[r.ranked[0]].en;
     const rec = RECOMMENDATIONS[recommendationGroup(level)][r.ranked[0]];
     const interest = `${r.code} - ${r.code.split('').map((l) => RIASEC_TYPES[l].en).join(', ')}`;
+    // Unlock the rest of NexStep right away (the profile save runs alongside the result save).
+    const profileSave = Promise.resolve(onUpdateProfile?.({ topRiasecCluster: interest })).catch(() => null);
     try {
-      await fetch('/api/quiz-results', {
+      const saved = await fetch('/api/quiz-results', {
         method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           code: r.code,
@@ -267,7 +269,8 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
           fullScores: { version: 2, level, stream, source: packSource, seed: pack.seed, result: r, answers: { riasec: riasecAnswers, subject: subjectAnswers } },
         }),
       });
-      onUpdateProfile?.({ topRiasecCluster: interest });
+      if (!saved.ok) throw new Error('Quiz result not saved');
+      await profileSave;
       setAttempt((n) => n + 1);
       setSavedAt(new Date().toISOString());
       try { localStorage.removeItem(draftKey(userId, attempt)); } catch { /* ignore */ }

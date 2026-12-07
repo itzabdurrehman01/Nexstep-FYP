@@ -10,7 +10,7 @@ import { CookieConsentBanner } from './components/cookies/CookieConsentBanner.js
 import { ToastContainer } from './components/notifications/ToastContainer.jsx';
 import { LiveAlertsWatcher } from './components/notifications/LiveAlertsWatcher.jsx';
 import { PromotionBanner } from './components/onboarding/PromotionBanner.jsx';
-import { SetupSteps, SETUP_STEPS, setupAllows, setupPathFor } from './components/onboarding/SetupSteps.jsx';
+import { SetupSteps, SETUP_STEPS, setupAllows, setupPathFor, profileStage, setupDoneFor, rememberSetupDone } from './components/onboarding/SetupSteps.jsx';
 import { isPageAllowedForLevel } from './config/educationLevels.js';
 import { setAutoTranslate } from './i18n/autoTranslate.js';
 import './portal-redesign.css';
@@ -303,21 +303,28 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
   const mentorBlocked = isMentor && !MENTOR_ALLOWED_PATHS.has(location.pathname);
   // Students only open pages meant for their class / level (Pakistani education system).
   const studentLevel = authStatus === 'authenticated' && !isMentor ? (profile?.education?.level || null) : null;
-  // First-time setup: class → RIASEC quiz, then every other page (stage comes from the server).
+  // First-time setup: class → RIASEC quiz, then every other page.
+  // The stage is worked out here from the class and quiz result already in the profile, so it changes
+  // the moment either is saved (no waiting for a reload). Once setup is done for this account it stays
+  // done, so a slow or stale reload can never send the student back to the class or quiz page.
   const [profileLoaded, setProfileLoaded] = useState(false);
-  const setupStage = authStatus === 'authenticated' && !isMentor && profileLoaded ? (profile?.setupStage || null) : null;
+  const [profileFailed, setProfileFailed] = useState(false);
+  const userId = user?.id || user?.userId || '';
+  const derivedStage = profileStage(profile);
+  const setupDone = Boolean(userId) && (derivedStage === 'done' || setupDoneFor(userId));
+  useEffect(() => { if (userId && derivedStage === 'done') rememberSetupDone(userId); }, [userId, derivedStage]);
+  const setupStage = authStatus === 'authenticated' && !isMentor && profileLoaded ? (setupDone ? 'done' : derivedStage) : null;
   const setupBlocked = Boolean(setupStage) && !setupAllows(setupStage, location.pathname);
   const onSetupPage = SETUP_STEPS.some((s) => s.path === location.pathname);
   // Signed-in student whose saved profile is still loading: wait before opening a gated page.
-  const setupPending = authStatus === 'authenticated' && !isMentor && !profileLoaded && !setupAllows('class', location.pathname);
+  // (Skipped once setup is known to be done, so returning students never wait on it.)
+  const setupPending = authStatus === 'authenticated' && !isMentor && !profileLoaded && !profileFailed && !setupDone && !setupAllows('class', location.pathname);
   const levelBlocked = Boolean(studentLevel) && Boolean(PATH_TO_TAB[location.pathname]) && !PUBLIC_INFO_TABS.has(PATH_TO_TAB[location.pathname]) && !isPageAllowedForLevel(PATH_TO_TAB[location.pathname], studentLevel);
 
   const handleEducationSaved = (state) => {
     const stream = state?.stream || '';
     setProfile((p) => ({
       ...p,
-      // Class chosen: the RIASEC quiz opens next (or everything, if the quiz was taken before).
-      setupStage: p.setupStage === 'class' ? (!p.topRiasecCluster ? 'riasec' : 'done') : p.setupStage,
       education: { ...state, stream: stream || state?.stream || null, institution: state?.institution || p.institution || null },
       gradeLevel: state?.levelLabel || p.gradeLevel,
       preferredStream: stream || p.preferredStream,
@@ -388,11 +395,29 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
 
     if (user?.fullProfile) applyProfile(user.fullProfile);
 
-    fetch('/api/profile', { credentials: 'include' })
-      .then(res => res.ok ? res.json() : null)
-      .then(resData => { if (resData?.data) applyProfile(resData.data); })
-      .catch(err => console.log('Profile fetch note:', err))
-      .finally(() => setProfileLoaded(true));
+    // The setup gate opens only on a real saved profile: a failed load (expired token, network blip)
+    // must not look like "no class yet". Retry a few times; if it still fails, do not lock pages.
+    let cancelled = false;
+    let timer = null;
+    const load = (attempt) => {
+      fetch('/api/profile', { credentials: 'include' })
+        .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
+        .then((resData) => {
+          if (cancelled) return;
+          if (!resData?.data) throw new Error('No profile');
+          applyProfile(resData.data);
+          setProfileFailed(false);
+          setProfileLoaded(true);
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          console.log('Profile fetch note:', err?.message || err);
+          if (attempt < 3) timer = setTimeout(() => load(attempt + 1), 800 * (attempt + 1));
+          else setProfileFailed(true);
+        });
+    };
+    load(0);
+    return () => { cancelled = true; if (timer) clearTimeout(timer); };
   }, [authStatus, user?.id, user?.fullProfile]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the profile live: reload it after any save, when the tab is shown again,
