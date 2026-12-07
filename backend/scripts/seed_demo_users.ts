@@ -439,7 +439,31 @@ async function existingDemoUsers() {
   };
 }
 
+/** --add=N: keep every existing account and add N more demo students (with full activity). */
+async function addStudents(count: number) {
+  const { mentors } = await existingDemoUsers();
+  const cat = await loadCatalog();
+  const { rows } = await pool.query(`SELECT email FROM users WHERE email LIKE $1`, [`%@${DEMO_DOMAIN}`]);
+  const used = rows.map((r) => Number(String(r.email).match(/\.(\d+)@/)?.[1]) || 0);
+  let n = Math.max(100, ...used) + 1;
+  seed = (Date.now() ^ 0x5eed) >>> 0;
+  const added: string[] = [];
+  for (let k = 0; k < count; k++) added.push(await seedStudent(n++, cat, mentors));
+  const { rows: jobs } = await pool.query(
+    `SELECT rj.id FROM recruiter_jobs rj JOIN users u ON u.id = rj.recruiter_id WHERE u.email LIKE $1`, [`%@${DEMO_DOMAIN}`]);
+  for (const { id: jobId } of jobs) {
+    for (const s of sample(added, int(1, 3))) {
+      await pool.query(`INSERT INTO recruiter_applications (job_id, student_id, status, applied_at) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
+        [jobId, s, pick(['Applied', 'Applied', 'Shortlisted', 'Interview']), recentSince(daysAgo(20))]);
+    }
+  }
+  const { rows: total } = await pool.query(`SELECT COUNT(*)::int AS c FROM users`);
+  console.log(`✓ Added ${added.length} demo students. Users in database: ${total[0].c}.`);
+}
+
 async function main() {
+  const addArg = process.argv.find((a) => a.startsWith('--add='));
+  if (addArg) return addStudents(Math.max(1, Number(addArg.split('=')[1]) || 10));
   // Live mode keeps the population (and the history it has built up) when one exists.
   const existing = LIVE ? await existingDemoUsers() : { students: [], mentors: [] };
   const { cat, students, mentors } = existing.students.length
