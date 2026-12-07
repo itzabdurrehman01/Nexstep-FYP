@@ -18,6 +18,7 @@ import path from 'path';
 import { Router } from 'express';
 import { pool, query, queryOne } from '../routes/db.js';
 import { ensureEducationSchema } from '../routes/education.routes.js';
+import { canonicalProgram } from './merit.service.js';
 
 const DATA_FILE = path.resolve(process.cwd(), 'src/data/sample/sampleData.json');
 const SEED_KEY = 'sample_data_v1';
@@ -121,8 +122,9 @@ export async function insertSampleData(): Promise<Record<string, number>> {
         await client.query(
           `INSERT INTO merit_cutoffs (university_id, university_name, program_name, degree_type, entry_test, academic_year, merit_pct,
              fsc_weight, test_weight, city, verification_status, is_sample)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'SAMPLE',TRUE)`,
-          [uniIds.get(m.university.toLowerCase()) || null, m.university, m.program, m.program.split(' ')[0].slice(0, 50), m.test, m.year, m.merit,
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'SAMPLE',TRUE)
+           ON CONFLICT DO NOTHING`,
+          [uniIds.get(m.university.toLowerCase()) || null, m.university, canonicalProgram(m.program), m.program.split(' ')[0].slice(0, 50), m.test, m.year, m.merit,
             m.fscWeight, m.testWeight, m.city]);
         added.merit_cutoffs++;
       }

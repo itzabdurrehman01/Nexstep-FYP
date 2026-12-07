@@ -5,6 +5,7 @@
  * Public:
  *   GET  /api/entry-test/questions        — questions (filter by test_type, subject)
  *   GET  /api/merit-cutoffs               — merit cutoffs (filter by program, year)
+ *   GET  /api/merit-lists                 — merit grouped by institution (type, search, program)
  *   POST /api/merit-cutoffs/calculator    — "Will I get in?" calculator
  *
  * Authenticated:
@@ -37,6 +38,7 @@ import { requireAuth, optionalAuth } from './auth.middleware.js';
 import { isLevel } from './education.routes.js';
 import { classClause, ensureClassScopeSchema, requestClass } from '../services/classScope.js';
 import { entryTestsFor, placementOption, placementTestId } from '../data/mockTests.js';
+import { aggregateFor, canonicalProgram, chanceFor, ensureMeritSchema, institutionType, rowWeights } from '../services/merit.service.js';
 
 export const entryTestsRouter = Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -77,12 +79,21 @@ entryTestsRouter.get('/entry-test/questions', async (req: Request, res: Response
 // MERIT CUTOFFS (public)
 // ════════════════════════════════════════════════════════════
 
+/** 0–100, or null when blank / not a number. */
+const markOrNull = (v: unknown) => {
+  if (v === undefined || v === null || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
+};
+
 entryTestsRouter.get('/merit-cutoffs', async (req: Request, res: Response) => {
   try {
+    await ensureMeritSchema();
     const program = (req.query.program || '').toString().toLowerCase();
     const year    = (req.query.year    || '').toString();
     const params: any[] = [];
     let where = 'WHERE 1=1';
+    if (req.query.type) { params.push(institutionType(req.query.type)); where += ` AND institution_type = $${params.length}`; }
     if (program) { params.push(`%${program}%`); where += ` AND LOWER(program_name) LIKE $${params.length}`; }
     if (year)    { params.push(year); where += ` AND academic_year = $${params.length}`; }
     const rows = await query<any>(`SELECT * FROM merit_cutoffs ${where} ORDER BY merit_pct DESC`, params);
@@ -92,62 +103,129 @@ entryTestsRouter.get('/merit-cutoffs', async (req: Request, res: Response) => {
   }
 });
 
+/**
+ * Merit lists grouped by institution: each institution once, each programme once with its
+ * latest merit and the year before. Filters: type, search (institution or city), program.
+ */
+entryTestsRouter.get('/merit-lists', async (req: Request, res: Response) => {
+  try {
+    await ensureMeritSchema();
+    const type = institutionType(req.query.type);
+    const search = String(req.query.search || '').trim().toLowerCase().slice(0, 100);
+    const program = String(req.query.program || '').trim().toLowerCase().slice(0, 150);
+    const params: any[] = [type];
+    let where = 'WHERE institution_type = $1';
+    if (search) { params.push(`%${search}%`); where += ` AND (LOWER(university_name) LIKE $${params.length} OR LOWER(COALESCE(city, '')) LIKE $${params.length})`; }
+    if (program) { params.push(`%${program}%`); where += ` AND LOWER(program_name) LIKE $${params.length}`; }
+    const rows = await query<any>(
+      `SELECT * FROM merit_cutoffs ${where} ORDER BY LOWER(university_name), LOWER(program_name), academic_year DESC`, params);
+
+    const institutions = new Map<string, any>();
+    for (const r of rows) {
+      const key = r.university_name.toLowerCase();
+      if (!institutions.has(key)) institutions.set(key, { name: r.university_name, type, city: r.city || null, programs: new Map<string, any>() });
+      const inst = institutions.get(key);
+      if (!inst.city && r.city) inst.city = r.city;
+      const pk = r.program_name.toLowerCase();
+      const merit = { academicYear: r.academic_year, meritPct: Number(r.merit_pct) };
+      const existing = inst.programs.get(pk);
+      if (!existing) {
+        const w = rowWeights(r);
+        inst.programs.set(pk, {
+          programName: r.program_name, entryTest: r.entry_test || null,
+          weights: { matric: w.matric, inter: w.inter, test: w.test },
+          latest: merit, previous: null, history: [merit],
+          estimate: r.is_sample === true, sourceUrl: r.source_url || null,
+        });
+      } else {
+        if (!existing.previous) existing.previous = merit;
+        if (existing.history.length < 6) existing.history.push(merit);
+      }
+    }
+    const data = [...institutions.values()].map((i) => ({
+      ...i,
+      programs: [...i.programs.values()].sort((a: any, b: any) => a.programName.localeCompare(b.programName)),
+    }));
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 60));
+    res.json({ type, data: data.slice(0, limit), total: data.length });
+  } catch (err: any) {
+    console.error('[api] merit lists', err?.message);
+    res.status(500).json({ error: 'Could not load merit lists.' });
+  }
+});
+
 entryTestsRouter.post('/merit-cutoffs/calculator', async (req: Request, res: Response) => {
   try {
-    const { fscPct, entryTestScore, programKeyword, year } = req.body;
-    const fsc  = parseFloat(fscPct)        || 0;
-    const test = parseFloat(entryTestScore) || 0;
-    const prog = (programKeyword || '').toString().toLowerCase();
-    const yr   = (year || '2024-25').toString();
+    await ensureMeritSchema();
+    const { programKeyword } = req.body ?? {};
+    const type = institutionType(req.body?.institutionType);
+    const marks = {
+      matricPct: markOrNull(req.body?.matricPct),
+      fscPct: markOrNull(req.body?.fscPct),
+      testPct: markOrNull(req.body?.entryTestScore ?? req.body?.testPct),
+    };
+    if (marks.matricPct == null && marks.fscPct == null && marks.testPct == null) {
+      return res.status(400).json({ error: 'Enter your marks (0–100) first.' });
+    }
+    const prog = canonicalProgram(programKeyword);
+    if (!prog) return res.status(400).json({ error: 'Choose a programme.' });
+    // "latest" (or blank) = each institution's most recent merit.
+    const yr = String(req.body?.year || 'latest').trim();
+    const latest = !yr || yr === 'latest';
 
-    // Fetch cutoffs for the requested program
-    const cutoffs = await query<any>(
-      `SELECT * FROM merit_cutoffs
-       WHERE LOWER(program_name) LIKE $1 AND academic_year = $2
-       ORDER BY merit_pct ASC`,
-      [`%${prog}%`, yr]
-    );
+    // One entry per institution: exact programme first, then a looser match.
+    const pick = async (exact: boolean) => query<any>(
+      `SELECT DISTINCT ON (LOWER(university_name)) * FROM merit_cutoffs
+       WHERE institution_type = $1 AND ${exact ? 'LOWER(program_name) = LOWER($2)' : 'LOWER(program_name) LIKE $2'}
+         ${latest ? '' : 'AND academic_year = $3'}
+       ORDER BY LOWER(university_name), academic_year DESC, LENGTH(program_name) ASC`,
+      latest ? [type, exact ? prog : `%${prog.toLowerCase()}%`] : [type, exact ? prog : `%${prog.toLowerCase()}%`, yr]);
+    let cutoffs = await pick(true);
+    if (!cutoffs.length) cutoffs = await pick(false);
 
     if (!cutoffs.length) {
       return res.json({
-        aggregate: null,
-        results: [],
-        message: `No merit cutoff data found for "${programKeyword}" in ${yr}. Try a broader search.`,
+        aggregate: null, results: [], programSearched: prog, year: latest ? 'latest' : yr, institutionType: type,
+        message: `No merit has been published for "${prog}"${latest ? '' : ` in ${yr}`} yet.`,
       });
     }
 
     const results = cutoffs.map((c: any) => {
-      // Calculate aggregate using each university's weighting
-      const fscW  = Number(c.fsc_weight)  || 50;
-      const testW = Number(c.test_weight) || 50;
-      const aggregate = Math.round(((fsc * fscW / 100) + (test * testW / 100)) * 10) / 10;
-      const gap = aggregate - Number(c.merit_pct);
+      const { aggregate, weights, missing } = aggregateFor(c, marks);
+      const cutoff = Number(c.merit_pct);
+      const gap = aggregate == null ? null : Math.round((aggregate - cutoff) * 100) / 100;
       return {
         universityName: c.university_name,
+        institutionName: c.university_name,
+        institutionType: type,
+        city:           c.city || null,
         programName:    c.program_name,
-        meritCutoff:    Number(c.merit_pct),
+        academicYear:   c.academic_year,
+        meritCutoff:    cutoff,
         yourAggregate:  aggregate,
-        gap:            Math.round(gap * 10) / 10,
-        chance:         gap >= 2  ? 'LIKELY'
-                      : gap >= 0  ? 'BORDERLINE'
-                      : gap >= -5 ? 'UNLIKELY'
-                      :             'VERY_UNLIKELY',
-        fscWeight:      fscW,
-        testWeight:     testW,
+        gap,
+        chance:         gap == null ? 'NEEDS_INPUT' : chanceFor(gap),
+        needs:          missing,
+        weights,
+        // Older clients read these two.
+        fscWeight:      weights.inter,
+        testWeight:     weights.test,
+        entryTest:      c.entry_test || null,
         sourceUrl:      c.source_url || null,
         estimate:       !!c.is_sample,
       };
     });
 
-    // Sort: likely first
-    const order: Record<string,number> = { LIKELY:0, BORDERLINE:1, UNLIKELY:2, VERY_UNLIKELY:3 };
-    results.sort((a: any, b: any) => (order[a.chance] || 0) - (order[b.chance] || 0));
+    const order: Record<string, number> = { LIKELY: 0, BORDERLINE: 1, UNLIKELY: 2, VERY_UNLIKELY: 3, NEEDS_INPUT: 4 };
+    results.sort((a: any, b: any) => (order[a.chance] - order[b.chance]) || ((b.gap ?? -999) - (a.gap ?? -999)));
 
     res.json({
-      yourFscPct:       fsc,
-      yourTestScore:    test,
-      programSearched:  programKeyword,
-      year:             yr,
+      yourMatricPct:    marks.matricPct,
+      yourFscPct:       marks.fscPct,
+      yourTestScore:    marks.testPct,
+      programSearched:  prog,
+      institutionType:  type,
+      year:             latest ? 'latest' : yr,
       results,
     });
   } catch (err: any) {
