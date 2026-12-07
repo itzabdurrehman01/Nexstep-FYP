@@ -6,7 +6,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Linking, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { WebView } from 'react-native-webview';
-import { AlertTriangle, Bookmark, Building2, Check, DollarSign, ExternalLink, Globe, GraduationCap, Layers, MapPin, Minus, Plus, Search, X } from 'lucide-react-native';
+import { AlertTriangle, Bookmark, Building2, Check, ChevronDown, ChevronUp, DollarSign, ExternalLink, Globe, GraduationCap, Layers, MapPin, Minus, Plus, Search, X } from 'lucide-react-native';
+import { apiClient } from '../../api/client';
 import { fetchProfile, fetchUniversities } from '../../api/careers';
 import { addBookmark, fetchBookmarks, removeBookmark } from '../../api/features';
 import { SampleDataNotice, SelectField } from '../../components/SelectField';
@@ -16,6 +17,7 @@ import { FIELD_GROUPS, fieldsForPrograms } from '../../utils/fieldOfStudy';
 import { matchesStream, profileStream } from '../../utils/streamMatch';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { trackUsage } from '../../utils/usageTracker';
+import { buildMeritIndex, degreeOptions, degreesFor, formatPct, formatRange, meritForDegree, meritRange, type DegreeMerit, type MeritIndex } from '../../utils/degreeMerit';
 
 type Uni = {
   id: string; name: string; shortName?: string; city: string; province: string; type: string; hecRankTier: string;
@@ -61,6 +63,10 @@ export function UniversitiesScreen() {
   const [limitWarn, setLimitWarn] = useState(false);
   const [view, setView] = useState<'grid' | 'map'>('grid');
   const [mapCity, setMapCity] = useState<string | null>(null);
+  // Merit per degree at each university (e.g. CS 98%, Botany 97% at the same university).
+  const [meritIndex, setMeritIndex] = useState<MeritIndex>(() => new Map());
+  const [degree, setDegree] = useState('All');
+  const [openMerit, setOpenMerit] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     fetchUniversities({ limit: '100' })
@@ -69,6 +75,9 @@ export function UniversitiesScreen() {
       .finally(() => setLoading(false));
     fetchBookmarks().then((rows) => setBookmarked(rows.map((b: any) => String(b.id)))).catch(() => {});
     fetchProfile().then(setProfile).catch(() => {});
+    apiClient.get('/api/merit-lists', { params: { type: 'university', limit: 200 } })
+      .then(({ data }) => { if (Array.isArray(data?.data)) setMeritIndex(buildMeritIndex(data.data)); })
+      .catch(() => {});
   }, []);
 
   const countBy = (key: keyof Uni) => allUnis.reduce((m, u) => { const k = u[key] as string; if (k) m.set(k, (m.get(k) || 0) + 1); return m; }, new Map<string, number>());
@@ -101,10 +110,22 @@ export function UniversitiesScreen() {
       }
       return true;
     });
+    // A chosen degree shows only universities that publish merit for it, highest merit first.
+    if (degree !== 'All') {
+      return base
+        .map((u) => ({ u, m: meritForDegree(degreesFor(meritIndex, u), degree) }))
+        .filter((x): x is { u: Uni; m: DegreeMerit } => Boolean(x.m))
+        .sort((a, b) => b.m.meritPct - a.m.meritPct)
+        .map((x) => x.u);
+    }
     if (!studentStream) return base;
     const matched = base.filter((u) => matchesStream(`${u.name} ${u.programs.join(' ')} ${u.description || ''}`, studentStream));
     return matched.length ? matched : base;
-  }, [allUnis, search, city, type, tier, field, maxFee, studentStream]);
+  }, [allUnis, search, city, type, tier, field, maxFee, studentStream, degree, meritIndex]);
+
+  const meritDegreeOptions = useMemo(() => degreeOptions(meritIndex)
+    .map((d) => ({ value: d.name, label: d.name, hint: plural(d.n) })), [meritIndex]);
+  const toggleMeritList = (id: string) => setOpenMerit((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
   const recommended = useMemo(() => {
     const marks = Number(profile?.marks?.fscPct || profile?.marks?.matricPct || 0);
@@ -112,10 +133,18 @@ export function UniversitiesScreen() {
     const home = profileCity.toLowerCase();
     return [...allUnis]
       .filter((u) => !budget || !u.annualFeePkr || u.annualFeePkr <= budget)
-      .filter((u) => !marks || !u.lastMeritCutoffPct || marks + 8 >= u.lastMeritCutoffPct)
+      .filter((u) => {
+        if (!marks) return true;
+        // Within reach if the marks are near the merit of the chosen degree, or of any degree it offers.
+        const degrees = degreesFor(meritIndex, u);
+        if (degree !== 'All') { const m = meritForDegree(degrees, degree); return Boolean(m) && marks + 8 >= (m as DegreeMerit).meritPct; }
+        const range = meritRange(degrees);
+        const bar = range ? range.low : u.lastMeritCutoffPct;
+        return !bar || marks + 8 >= bar;
+      })
       .sort((a, b) => (home && a.city.toLowerCase() === home ? -1 : 0) - (home && b.city.toLowerCase() === home ? -1 : 0))
       .slice(0, 3);
-  }, [allUnis, profile, profileCity]);
+  }, [allUnis, profile, profileCity, meritIndex, degree]);
 
   // the map always shows every university, whatever the list filters are
   const cityGroups = useMemo(() => sortCitiesNear(groupUniversitiesByCity(allUnis), profileCity), [allUnis, profileCity]);
@@ -137,7 +166,13 @@ export function UniversitiesScreen() {
     else if (compare.length < 3) { trackUsage('university_view', u.id); setCompare([...compare, u]); setLimitWarn(false); }
     else { setLimitWarn(true); setTimeout(() => setLimitWarn(false), 4000); }
   };
-  const resetFilters = () => { setSearch(''); setCity('All'); setType('All'); setTier('All'); setField('All'); setMaxFee(1500000); };
+  const resetFilters = () => { setSearch(''); setCity('All'); setType('All'); setTier('All'); setField('All'); setDegree('All'); setMaxFee(1500000); };
+  const meritLabel = (u: Uni) => {
+    const ds = degreesFor(meritIndex, u);
+    if (degree !== 'All') { const m = meritForDegree(ds, degree); return m ? formatPct(m.meritPct) : 'Not published'; }
+    const r = meritRange(ds);
+    return r ? formatRange(r) : `${u.lastMeritCutoffPct}%`;
+  };
   const card = [styles.card, { backgroundColor: c.surface, borderColor: c.border }];
 
   return (
@@ -181,6 +216,7 @@ export function UniversitiesScreen() {
         <SelectField value={type} onChange={setType} options={typeOptions} allLabel="All Sectors" searchPlaceholder="Search sector…" label="Sector" />
         <SelectField value={tier} onChange={setTier} options={tierOptions} allLabel="All Tiers" searchPlaceholder="Search tier…" label="HEC tier" />
         <SelectField value={field} onChange={setField} options={fieldOptions} allLabel="All fields of study" searchPlaceholder="Search field…" label="Field of study" />
+        <SelectField value={degree} onChange={setDegree} options={meritDegreeOptions} allLabel="All degrees" searchPlaceholder="Search a degree, e.g. Computer Science…" label="Merit for a degree" />
         <SelectField label="Compare universities (up to 3)" value="" options={uniOptions.filter((o) => !compare.some((x) => x.id === o.value))}
           onChange={(id) => { const u = allUnis.find((x) => x.id === id); if (u) toggleCompare(u); }}
           placeholder={compare.length ? `${compare.length} selected — add another…` : 'Pick a university to compare…'} searchPlaceholder="Search by name, city…" />
@@ -231,6 +267,21 @@ export function UniversitiesScreen() {
           {unis.map((u) => {
             const sel = compare.some((x) => x.id === u.id);
             const saved = bookmarked.includes(u.id);
+            const degrees = degreesFor(meritIndex, u);
+            const range = meritRange(degrees);
+            const chosen = degree !== 'All' ? meritForDegree(degrees, degree) : null;
+            const q = search.trim().toLowerCase();
+            // Degrees the student searched for or picked come first, then the rest by merit.
+            const ordered = q || chosen
+              ? [...degrees].sort((a, b) => {
+                  const hit = (d: DegreeMerit) => ((chosen && d === chosen) || (q && d.programName.toLowerCase().includes(q)) ? 1 : 0);
+                  return hit(b) - hit(a);
+                })
+              : degrees;
+            const meritOpen = openMerit.has(u.id);
+            const shown = meritOpen ? ordered : ordered.slice(0, 4);
+            const meritTitle = chosen ? `MERIT · ${chosen.programName.toUpperCase()}` : range ? 'MERIT BY DEGREE' : 'LAST MERIT CUTOFF';
+            const meritValue = chosen ? `${formatPct(chosen.meritPct)} (${chosen.academicYear})` : range ? `${formatRange(range)} · ${range.count} ${range.count === 1 ? 'degree' : 'degrees'}` : `${u.lastMeritCutoffPct}%`;
             return (
               <View key={u.id} style={card}>
                 <View style={[styles.row, { alignItems: 'flex-start' }]}>
@@ -246,13 +297,33 @@ export function UniversitiesScreen() {
                   <Text style={[styles.badge, { backgroundColor: u.type === 'Public' ? '#eff6ff' : '#f5f3ff', color: u.type === 'Public' ? '#1d4ed8' : '#6d28d9', fontSize: 11, fontWeight: FontWeight.bold }]}>{u.type}</Text>
                 </View>
                 <View style={[styles.stats, { backgroundColor: c.surface2, borderColor: c.border }]}>
-                  {([['LAST MERIT CUTOFF', `${u.lastMeritCutoffPct}%`, '#047857'], ['ANNUAL FEE', `PKR ${(u.annualFeePkr / 1000).toFixed(0)}k/yr`, c.text], ['HEC RANKING', u.hecRankTier, c.text], ['HOSTEL', u.hasHostel ? 'Available' : 'Not listed', c.text]] as [string, string, string][]).map(([l, v, col]) => (
+                  {([[meritTitle, meritValue, '#047857'], ['ANNUAL FEE', `PKR ${(u.annualFeePkr / 1000).toFixed(0)}k/yr`, c.text], ['HEC RANKING', u.hecRankTier, c.text], ['HOSTEL', u.hasHostel ? 'Available' : 'Not listed', c.text]] as [string, string, string][]).map(([l, v, col]) => (
                     <View key={l} style={{ width: '50%', paddingVertical: 4 }}>
                       <Text style={{ color: c.muted, fontSize: 10, fontWeight: FontWeight.extrabold }}>{l}</Text>
                       <Text style={{ color: col, fontWeight: FontWeight.bold }}>{v}</Text>
                     </View>
                   ))}
                 </View>
+                {degrees.length > 0 && (
+                  <View style={{ gap: 6 }} accessibilityLabel={`Merit by degree at ${u.name}`}>
+                    <Text style={{ color: c.muted, fontSize: 10, fontWeight: FontWeight.extrabold }}>MERIT BY DEGREE</Text>
+                    <View style={[styles.meritList, { borderColor: c.border }]}>
+                      {shown.map((d, i) => (
+                        <View key={d.programName} style={[styles.meritRow, i > 0 && { borderTopWidth: 1, borderColor: c.border }, chosen === d && { backgroundColor: '#ecfdf5' }]}>
+                          <Text style={{ color: chosen === d ? '#0f172a' : c.text, fontSize: FontSize.xs, flex: 1 }} numberOfLines={1}>{d.programName}</Text>
+                          <Text style={{ color: '#047857', fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{formatPct(d.meritPct)}</Text>
+                          <Text style={{ color: c.muted, fontSize: 10 }}>{d.academicYear}</Text>
+                        </View>
+                      ))}
+                    </View>
+                    {degrees.length > 4 && (
+                      <TouchableOpacity onPress={() => toggleMeritList(u.id)} accessibilityState={{ expanded: meritOpen }} style={styles.row}>
+                        <Text style={{ color: '#047857', fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>{meritOpen ? 'Show fewer' : `Show all ${degrees.length} degrees`}</Text>
+                        {meritOpen ? <ChevronUp size={14} color="#047857" /> : <ChevronDown size={14} color="#047857" />}
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                )}
                 <Text style={{ color: c.muted, fontSize: 10, fontWeight: FontWeight.extrabold }}>POPULAR PROGRAMS</Text>
                 <View style={[styles.row, { flexWrap: 'wrap', gap: 6 }]}>
                   {u.programs.slice(0, 4).map((p, i) => <Text key={`${i}-${p}`} style={[styles.chip, { backgroundColor: c.surface2, color: c.text }]}>{p}</Text>)}
@@ -288,8 +359,15 @@ export function UniversitiesScreen() {
               {compare.map((u) => (
                 <View key={u.id} style={card}>
                   <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>{u.name}</Text>
-                  {([['City:', u.city], ['Sector:', u.type], ['HEC Rank:', u.hecRankTier], ['Annual Fee:', `PKR ${u.annualFeePkr.toLocaleString()}`], ['Merit Cutoff:', `${u.lastMeritCutoffPct}%`], ['Hostel:', u.hasHostel ? 'Available' : 'No']] as [string, string][]).map(([l, v]) => (
+                  {([['City:', u.city], ['Sector:', u.type], ['HEC Rank:', u.hecRankTier], ['Annual Fee:', `PKR ${u.annualFeePkr.toLocaleString()}`], [degree !== 'All' ? 'Merit (chosen degree):' : 'Merit range:', meritLabel(u)], ['Hostel:', u.hasHostel ? 'Available' : 'No']] as [string, string][]).map(([l, v]) => (
                     <View key={l} style={[styles.row, { justifyContent: 'space-between' }]}><Text style={{ color: c.muted, fontSize: FontSize.sm }}>{l}</Text><Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>{v}</Text></View>
+                  ))}
+                  {degreesFor(meritIndex, u).length > 0 && <Text style={{ color: c.muted, fontSize: 10, fontWeight: FontWeight.extrabold }}>MERIT BY DEGREE</Text>}
+                  {degreesFor(meritIndex, u).map((d) => (
+                    <View key={d.programName} style={[styles.row, { justifyContent: 'space-between' }]}>
+                      <Text style={{ color: c.muted, fontSize: FontSize.sm, flex: 1 }} numberOfLines={1}>{d.programName}</Text>
+                      <Text style={{ color: '#047857', fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>{formatPct(d.meritPct)}</Text>
+                    </View>
                   ))}
                   <Text style={{ color: c.muted, fontSize: 10, fontWeight: FontWeight.extrabold }}>PROGRAMS OFFERED</Text>
                   {u.programs.map((p, i) => <Text key={`${i}-${p}`} style={{ color: c.muted, fontSize: FontSize.sm }}>• {p}</Text>)}
@@ -325,6 +403,8 @@ const styles = StyleSheet.create({
   badge:     { paddingHorizontal: 8, paddingVertical: 3, borderRadius: Radius.md, overflow: 'hidden', alignSelf: 'flex-start', gap: 4 },
   bookmark:  { padding: 6, borderRadius: Radius.md, borderWidth: 1 },
   stats:     { flexDirection: 'row', flexWrap: 'wrap', padding: Spacing.md, borderRadius: Radius.lg, borderWidth: 1 },
+  meritList: { borderWidth: 1, borderRadius: Radius.lg, overflow: 'hidden' },
+  meritRow:  { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, paddingVertical: 6 },
   chip:      { paddingHorizontal: 8, paddingVertical: 4, borderRadius: Radius.md, fontSize: FontSize.xs, overflow: 'hidden' },
   smallBtn:  { flexDirection: 'row', alignItems: 'center', gap: 5, height: 34, paddingHorizontal: 10, borderRadius: Radius.lg, borderWidth: 1 },
   backdrop:  { flex: 1, backgroundColor: 'rgba(15,23,42,0.6)', justifyContent: 'center', padding: Spacing.lg },
