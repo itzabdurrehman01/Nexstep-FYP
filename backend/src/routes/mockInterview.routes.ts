@@ -1,7 +1,7 @@
 /**
  * mockInterview.routes.ts
  * ─────────────────────────────────────────────────────────────────────────────
- * Students answer mock-interview questions out loud; speech is turned into text
+ * Premium students answer mock-interview questions out loud; speech is turned into text
  * on their device and only the transcript is sent. No audio is uploaded, stored,
  * played back or downloaded. An assigned mentor reads, scores and comments.
  *
@@ -17,7 +17,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { pool, query, queryOne } from './db.js';
 import { requireAuth } from './auth.middleware.js';
 import { notifyUser } from '../services/notify.service.js';
-import { getUserPlan, FREE_LIMITS } from '../services/plan.service.js';
+import { requirePremium } from '../services/plan.service.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_ANSWERS = 10;
@@ -104,7 +104,8 @@ mockInterviewRouter.use(requireAuth(), (_req: Request, res: Response, next: Next
   ensureMockInterviewSchema().then(() => next()).catch(() => res.status(503).json({ error: 'Database not ready.' }));
 });
 
-mockInterviewRouter.post('/', async (req, res) => {
+// Sending a new interview is Premium only; past interviews and reviews stay readable.
+mockInterviewRouter.post('/', requirePremium('Mock interview'), async (req, res) => {
   if (req.user!.role !== 'STUDENT') return res.status(403).json({ error: 'Only students can submit mock interviews.' });
   const { mentorId, category, answers } = req.body ?? {};
   if (!UUID_RE.test(String(mentorId))) return res.status(400).json({ error: 'Choose a mentor to review your interview.' });
@@ -112,12 +113,6 @@ mockInterviewRouter.post('/', async (req, res) => {
     `SELECT 1 FROM mentor_assignments a JOIN users u ON u.id = a.mentor_id AND u.role = 'MENTOR' AND u.is_active
       WHERE a.student_id = $1 AND a.mentor_id = $2`, [req.user!.id, mentorId]).catch(() => null);
   if (!assigned) return res.status(403).json({ error: 'You can only send interviews to a mentor assigned to you.' });
-  const plan = await getUserPlan(req.user!.id);
-  if (plan.tier !== 'premium') {
-    const used = await queryOne<any>(`SELECT COUNT(*)::int AS n FROM mock_interviews WHERE student_id = $1 AND submitted_at >= date_trunc('month', NOW())`, [req.user!.id]);
-    if ((used?.n ?? 0) >= FREE_LIMITS.mockInterviewsPerMonth)
-      return res.status(402).json({ error: `The Free plan includes ${FREE_LIMITS.mockInterviewsPerMonth} mentor-reviewed interviews a month. Upgrade to Premium for unlimited reviews.`, code: 'PREMIUM_REQUIRED' });
-  }
   if (!Array.isArray(answers) || answers.length === 0 || answers.length > MAX_ANSWERS)
     return res.status(400).json({ error: `Answer between 1 and ${MAX_ANSWERS} questions.` });
 
@@ -154,7 +149,7 @@ mockInterviewRouter.all('/:id/answers/:pos/audio', (_req, res) => {
 });
 
 /** Called by the student after all uploads finished: lets the mentor know. */
-mockInterviewRouter.post('/:id/submit', async (req, res) => {
+mockInterviewRouter.post('/:id/submit', requirePremium('Mock interview'), async (req, res) => {
   const access = await loadAccessible(req, req.params.id);
   if (!access || access.as !== 'student') return res.status(404).json({ error: 'Interview not found.' });
   if (access.row.mentor_id) {

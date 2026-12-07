@@ -18,6 +18,8 @@ export type RiasecAiDeps = {
   generate: (prompt: string) => Promise<string>;
   geminiEnabled: () => boolean;
   aiLimiter?: (req: Request, res: Response, next: NextFunction) => void;
+  /** Counts the request against the user's daily AI allowance. */
+  aiQuota?: (req: Request, res: Response, next: NextFunction) => void;
 };
 
 function readInt(value: unknown, fallback = 0) {
@@ -67,6 +69,7 @@ function publicQuestion(q: RiasecQuestion) {
 export function createRiasecRouter(deps: RiasecAiDeps) {
   const router = Router();
   const limit = deps.aiLimiter || ((_req, _res, next) => next());
+  const quota = deps.aiQuota || ((_req, _res, next) => next());
 
   /** Personalized RIASEC statements for the student's class and interest. */
   router.get('/questions', optionalAuth(), async (req, res) => {
@@ -112,7 +115,7 @@ export function createRiasecRouter(deps: RiasecAiDeps) {
   });
 
   /** Force a Gemini-generated pack for a given class / interest. */
-  router.post('/generate', requireAuth(), limit, async (req, res) => {
+  router.post('/generate', requireAuth(), limit, quota, async (req, res) => {
     if (!deps.geminiEnabled()) {
       return res.status(503).json({
         error: 'AI features are currently unavailable.',

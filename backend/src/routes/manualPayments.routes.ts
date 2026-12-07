@@ -25,7 +25,7 @@ import express, { Router, Request, Response, NextFunction } from 'express';
 import { pool, query, queryOne } from './db.js';
 import { requireAuth } from './auth.middleware.js';
 import { activateSubscription } from './payments.routes.js';
-import { getUserPlan, FREE_LIMITS } from '../services/plan.service.js';
+import { getUserPlan, getAiUsage, FREE_LIMITS, AI_DAILY_LIMITS } from '../services/plan.service.js';
 import { notifyUser } from '../services/notify.service.js';
 import { phoneProblem } from '../utils/accountValidation.js';
 
@@ -36,10 +36,19 @@ const METHOD_LABEL: Record<Method, string> = { JAZZCASH: 'JazzCash', EASYPAISA: 
 const RECEIPT_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
 
 const PREMIUM_FEATURES = [
+  'Everything in Free',
   'All Career AI matches (Free shows your top 3)',
   'Compare careers side by side',
   'Full Skill Gap learning plan for any career',
-  'Unlimited mock interviews reviewed by your mentor (Free: 2 a month)',
+  'Mock interviews reviewed by your mentor',
+  `${AI_DAILY_LIMITS.premium} AI requests a day (Free: ${AI_DAILY_LIMITS.free})`,
+];
+const FREE_FEATURES = [
+  'Career AI — your top 3 matches',
+  'Skill Gap for your top matches',
+  'Interest quiz, universities, scholarships and merit lists',
+  'Calendar alerts and mentor sessions',
+  `${AI_DAILY_LIMITS.free} AI requests a day (AI chat, career explanations)`,
 ];
 
 let ready: Promise<void> | null = null;
@@ -66,8 +75,8 @@ export function ensureManualPaymentsSchema(): Promise<void> {
       const done = await queryOne<any>(`SELECT 1 FROM content_seeds WHERE key = 'plans_v2'`);
       if (!done) {
         await pool.query(`UPDATE plans SET features = $1, description = 'Everything you need to plan your path, at no cost.', updated_at = NOW() WHERE slug = 'free'`,
-          [JSON.stringify(['Career AI — your top 3 matches', 'Skill Gap for your top matches', 'Interest quiz, universities & scholarships', 'Calendar alerts and mentor sessions', '2 mock interviews a month reviewed by your mentor'])]);
-        await pool.query(`UPDATE plans SET name = 'Premium (monthly)', features = $1, description = 'Unlock every career match, full skill plans and unlimited mentor-reviewed interviews.', updated_at = NOW() WHERE slug = 'premium'`,
+          [JSON.stringify(FREE_FEATURES)]);
+        await pool.query(`UPDATE plans SET name = 'Premium (monthly)', features = $1, description = 'Every career match, full skill plans, mentor-reviewed mock interviews and more AI each day.', updated_at = NOW() WHERE slug = 'premium'`,
           [JSON.stringify(PREMIUM_FEATURES)]);
         await pool.query(`UPDATE plans SET is_active = FALSE, updated_at = NOW() WHERE slug = 'pro'`);
         await pool.query(
@@ -75,6 +84,14 @@ export function ensureManualPaymentsSchema(): Promise<void> {
            VALUES ('premium-yearly', 'Premium (yearly)', 'Premium for 12 months at a lower price.', 9990, 'ANNUAL', $1, 3, TRUE)
            ON CONFLICT (slug) DO NOTHING`, [JSON.stringify(PREMIUM_FEATURES)]);
         await pool.query(`INSERT INTO content_seeds (key) VALUES ('plans_v2') ON CONFLICT DO NOTHING`);
+      }
+      // v3: mock interviews are Premium only and AI use has a daily allowance per plan.
+      const v3 = await queryOne<any>(`SELECT 1 FROM content_seeds WHERE key = 'plans_v3'`);
+      if (!v3) {
+        await pool.query(`UPDATE plans SET features = $1, updated_at = NOW() WHERE slug = 'free'`, [JSON.stringify(FREE_FEATURES)]);
+        await pool.query(`UPDATE plans SET features = $1, description = 'Every career match, full skill plans, mentor-reviewed mock interviews and more AI each day.', updated_at = NOW() WHERE slug IN ('premium', 'premium-yearly')`,
+          [JSON.stringify(PREMIUM_FEATURES)]);
+        await pool.query(`INSERT INTO content_seeds (key) VALUES ('plans_v3') ON CONFLICT DO NOTHING`);
       }
     })().catch((err) => { ready = null; throw err; });
   }
@@ -138,7 +155,8 @@ manualPaymentsRouter.get('/me', async (req, res) => {
         WHERE s.user_id = $1 AND s.status = 'ACTIVE'
         ORDER BY s.expires_at DESC NULLS LAST LIMIT 1`, [req.user!.id]).catch(() => null);
   }
-  res.json({ data: { ...plan, limits: FREE_LIMITS, pending: pending || null, subscription } });
+  const aiUsage = await getAiUsage(req.user!.id, req.user!.role).catch(() => null);
+  res.json({ data: { ...plan, limits: { ...FREE_LIMITS, aiPerDay: AI_DAILY_LIMITS }, aiUsage, pending: pending || null, subscription } });
 });
 
 manualPaymentsRouter.get('/manual-methods', async (_req, res) => {

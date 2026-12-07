@@ -67,6 +67,7 @@ import { REAL_USER } from './src/services/usageAnalytics.js';
 import { evaluateAnswerOffline, explainCareerOffline } from './src/services/offlineCoach.js';
 import { ensureErrorLogSchema, installErrorCapture, recordError } from './src/services/errorLog.js';
 import { mockInterviewRouter, ensureMockInterviewSchema } from './src/routes/mockInterview.routes.js';
+import { aiQuota, requirePremium } from './src/services/plan.service.js';
 import { pool, query, queryOne } from './src/routes/db.js';
 import { startBackgroundScheduler } from './src/services/scheduler.js';
 import { generateCounselingResponse } from './src/services/aiCounselorEngine.js';
@@ -1157,6 +1158,7 @@ app.use('/api/riasec', createRiasecRouter({
   generate: (prompt) => generateGeminiContent(prompt, { fast: true }),
   geminiEnabled,
   aiLimiter,
+  aiQuota: aiQuota(),
 }));
 app.get('/api/tevta-it', (_req, res) => res.json({ tevta: TEVTA_COURSES, freeIt: FREE_IT_COURSES }));
 app.get('/api/transnational', (_req, res) => res.json({ data: TRANSNATIONAL_PATHWAYS }));
@@ -1745,7 +1747,7 @@ app.get('/api/chat/test', requireAdmin, async (_req, res) => {
   }
 });
 
-app.post('/api/chat', requireAuth(), aiLimiter, async (req, res) => {
+app.post('/api/chat', requireAuth(), aiLimiter, aiQuota(), async (req, res) => {
   const { message, conversationId, language = 'en', profile: clientProfile, history = [] } = req.body;
   if (!message?.trim()) return res.status(400).json({ error: 'message is required.' });
   if (message.trim().length > 4000) return res.status(413).json({ error: 'message must be 4000 characters or fewer.' });
@@ -1915,7 +1917,7 @@ app.get('/api/analytics', requireAdmin, async (_req, res) => {
   });
 });
 
-app.post('/api/interview/evaluate', requireAuth(), aiLimiter, async (req, res) => {
+app.post('/api/interview/evaluate', requireAuth(), aiLimiter, requirePremium('Mock interview feedback'), aiQuota(), async (req, res) => {
   const { question, answer, category = 'General', difficulty = 'Medium', profile } = req.body || {};
   if (!question) return res.status(400).json({ error: 'question is required.' });
   if (typeof answer !== 'string' || answer.trim().length < 5)
@@ -1949,7 +1951,7 @@ app.post('/api/interview/evaluate', requireAuth(), aiLimiter, async (req, res) =
   }
 });
 
-app.post('/api/career/explain', requireAuth(), aiLimiter, async (req, res) => {
+app.post('/api/career/explain', requireAuth(), aiLimiter, aiQuota(), async (req, res) => {
   const { careerTitle, matchScore, factors, explanation, profile } = req.body || {};
   if (!careerTitle) return res.status(400).json({ error: 'careerTitle is required.' });
   // Without Gemini the explanation is built from the ranker's factors and the careers table.
