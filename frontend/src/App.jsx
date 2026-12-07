@@ -303,7 +303,7 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
   const mentorBlocked = isMentor && !MENTOR_ALLOWED_PATHS.has(location.pathname);
   // Students only open pages meant for their class / level (Pakistani education system).
   const studentLevel = authStatus === 'authenticated' && !isMentor ? (profile?.education?.level || null) : null;
-  // First-time setup: class → onboarding → RIASEC quiz, then every other page (stage comes from the server).
+  // First-time setup: class → RIASEC quiz, then every other page (stage comes from the server).
   const [profileLoaded, setProfileLoaded] = useState(false);
   const setupStage = authStatus === 'authenticated' && !isMentor && profileLoaded ? (profile?.setupStage || null) : null;
   const setupBlocked = Boolean(setupStage) && !setupAllows(setupStage, location.pathname);
@@ -316,8 +316,8 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
     const stream = state?.stream || '';
     setProfile((p) => ({
       ...p,
-      // Class chosen: move on to the next setup step now, so the gate lets the student continue.
-      setupStage: p.setupStage === 'class' ? (!p.onboarded ? 'onboarding' : !p.topRiasecCluster ? 'riasec' : 'done') : p.setupStage,
+      // Class chosen: the RIASEC quiz opens next (or everything, if the quiz was taken before).
+      setupStage: p.setupStage === 'class' ? (!p.topRiasecCluster ? 'riasec' : 'done') : p.setupStage,
       education: { ...state, stream: stream || state?.stream || null, institution: state?.institution || p.institution || null },
       gradeLevel: state?.levelLabel || p.gradeLevel,
       preferredStream: stream || p.preferredStream,
@@ -497,6 +497,7 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
                         }}
                         initialMarks={profile?.marks}
                         onNavigate={handleSelectTab}
+                        nextPage={profile?.topRiasecCluster ? 'dashboard' : 'quiz'}
                         onComplete={handleEducationSaved}
                       />
                     </ProtectedRoute>

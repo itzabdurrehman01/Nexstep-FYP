@@ -68,10 +68,10 @@ export function skillNames(list) {
   return list.map((s) => (typeof s === 'string' ? s : s?.name)).filter(Boolean);
 }
 
-/** Next page after a setup save: class → profile → quiz → dashboard. */
+/** Next page after a setup save: class → quiz → dashboard. */
 export function nextSetupPage(profile) {
   const stage = profile?.setupStage;
-  if (stage) return { class: 'roleSelect', onboarding: 'onboarding', riasec: 'quiz' }[stage] || 'dashboard';
+  if (stage) return { class: 'roleSelect', riasec: 'quiz' }[stage] || 'dashboard';
   if (!profile?.education?.level && !profile?.educationLevel) return 'roleSelect';
   if (!profile?.topRiasecCluster) return 'quiz';
   return 'dashboard';

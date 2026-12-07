@@ -8,7 +8,7 @@ import React from 'react';
 import { GraduationCap } from 'lucide-react';
 import { EducationLevelForm } from './EducationLevelForm.jsx';
 
-export function RolePortalSelector({ lang = 'en', onComplete, onNavigate, initial, initialMarks }) {
+export function RolePortalSelector({ lang = 'en', onComplete, onNavigate, initial, initialMarks, nextPage = 'quiz' }) {
   return (
     <div className="max-w-4xl mx-auto py-4 sm:py-8">
       <div className="flex items-start gap-3 mb-6">
@@ -33,9 +33,10 @@ export function RolePortalSelector({ lang = 'en', onComplete, onNavigate, initia
           lang={lang}
           submitLabel={lang === 'ur' ? 'آگے بڑھیں' : 'Continue'}
           onSaved={(state) => {
-            try { sessionStorage.setItem('ns_start_quiz', '1'); } catch { /* ignore */ }
+            // Class chosen: the RIASEC quiz is the next setup step (starts right away).
+            if (nextPage === 'quiz') { try { sessionStorage.setItem('ns_start_quiz', '1'); } catch { /* ignore */ } }
             onComplete?.(state);
-            onNavigate?.('onboarding');
+            onNavigate?.(nextPage);
           }}
         />
       </div>
