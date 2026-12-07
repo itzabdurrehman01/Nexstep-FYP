@@ -24,7 +24,7 @@ export const NAV_ITEMS = {
   quiz:            { label: 'Interest Quiz',      labelUr: 'دلچسپی کوئز',          icon: ListChecks,      desc: 'RIASEC interest assessment' },
   careerRoadmap:   { label: 'Roadmap',            labelUr: 'روڈ میپ',              icon: Route,           desc: 'Milestones towards your goal' },
   skillGap:        { label: 'Skill Gap',          labelUr: 'مہارتوں کا فرق',        icon: Target,          desc: 'Skills to build next' },
-  degreeCareer:    { label: 'Degree to Career',   labelUr: 'ڈگری سے کیریئر',       icon: GitCompareArrows, desc: 'Compare degrees and careers' },
+  degreeCareer:    { label: 'Degree to Career',   labelUr: 'ڈگری سے کیریئر',       icon: GitCompareArrows, desc: 'Compare degrees, then see jobs in each field' },
 
   universities:    { label: 'Universities',       labelUr: 'یونیورسٹیاں',          icon: Building2,       desc: 'Search and compare institutions' },
   scholarships:    { label: 'Scholarships',       labelUr: 'اسکالرشپس',            icon: GraduationCap,   desc: 'Funding opportunities' },

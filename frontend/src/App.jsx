@@ -545,7 +545,7 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
                   <Route path="/job-portal" element={<Navigate to="/jobs" replace />} />
                   <Route path="/tevta-it" element={<TevtaItTab lang={lang} />} />
                   <Route path="/transnational" element={<TransnationalTab lang={lang} />} />
-                  <Route path="/degree-career" element={<DegreeCareerTab profile={profile} lang={lang} />} />
+                  <Route path="/degree-career" element={<DegreeCareerTab profile={profile} lang={lang} onNavigate={handleSelectTab} />} />
                   <Route path="/career-comparison" element={<CareerComparisonTab lang={lang} />} />
                   <Route path="/courses" element={<CoursesTab lang={lang} />} />
                   <Route path="/voice-assistant" element={<ProtectedRoute><VoiceAssistantTab profile={profile} lang={lang} /></ProtectedRoute>} />
