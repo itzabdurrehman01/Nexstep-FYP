@@ -231,6 +231,24 @@ async function cutoffValues(body: any) {
 
 type CutoffValues = Awaited<ReturnType<typeof cutoffValues>>;
 
+/**
+ * A university's headline merit follows its degrees: the highest of each degree's latest merit.
+ * Called after any merit change so the directory and the per-degree list never disagree.
+ */
+async function syncUniversityMerit(universityId: string | null | undefined, db: { query: (s: string, p?: any[]) => Promise<any> } = pool) {
+  if (!universityId) return;
+  await db.query(`
+    UPDATE universities SET merit_cutoff_pct = sub.top, updated_at = NOW()
+    FROM (
+      SELECT MAX(merit_pct) AS top FROM (
+        SELECT DISTINCT ON (LOWER(program_name)) merit_pct FROM merit_cutoffs
+        WHERE institution_type = 'university' AND university_id = $1
+        ORDER BY LOWER(program_name), academic_year DESC
+      ) latest
+    ) sub
+    WHERE universities.id = $1 AND sub.top IS NOT NULL`, [universityId]);
+}
+
 /** Insert, or update the existing entry for the same institution + programme + year. */
 async function upsertCutoff(v: CutoffValues, db: { query: (s: string, p?: any[]) => Promise<any> } = pool) {
   const { rows } = await db.query(`
@@ -277,7 +295,9 @@ adminScopeRouter.get('/cutoffs', async (req, res) => {
 
 adminScopeRouter.post('/cutoffs', async (req, res) => {
   try {
-    const row = await upsertCutoff(await cutoffValues(req.body ?? {}));
+    const v = await cutoffValues(req.body ?? {});
+    const row = await upsertCutoff(v);
+    if (v.type === 'university') await syncUniversityMerit(v.universityId);
     res.status(row.inserted ? 201 : 200).json({ data: cutoffToApi(row), updatedExisting: !row.inserted });
   } catch (err: any) { sendError(res, err, 'create'); }
 });
@@ -313,14 +333,17 @@ adminScopeRouter.put('/cutoffs/:id', async (req, res) => {
       WHERE id=$1 RETURNING *
     `, [req.params.id, v.type, v.universityId, v.institutionName, v.programName, v.degreeType, v.entryTest,
       v.academicYear, v.meritPct, v.weights.matric, v.weights.inter, v.weights.test, v.city, v.sourceUrl, v.verifiedYear]);
+    if (current.institution_type === 'university') await syncUniversityMerit(current.university_id);
+    if (v.type === 'university' && v.universityId !== current.university_id) await syncUniversityMerit(v.universityId);
     res.json({ data: cutoffToApi(row) });
   } catch (err: any) { sendError(res, err, 'update'); }
 });
 
 adminScopeRouter.delete('/cutoffs/:id', async (req, res) => {
   if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Cut-off not found.' });
-  const rows = await query<any>(`DELETE FROM merit_cutoffs WHERE id = $1 RETURNING id`, [req.params.id]);
+  const rows = await query<any>(`DELETE FROM merit_cutoffs WHERE id = $1 RETURNING id, university_id, institution_type`, [req.params.id]);
   if (!rows.length) return res.status(404).json({ error: 'Cut-off not found.' });
+  if (rows[0].institution_type === 'university') await syncUniversityMerit(rows[0].university_id);
   res.json({ success: true });
 });
 
@@ -425,6 +448,7 @@ adminScopeRouter.put('/merit/programs', async (req, res) => {
            AND LOWER(program_name) = ANY($4::text[])`,
         [type, inst.name, year, removals.map((p) => p.toLowerCase())])).rowCount;
     }
+    if (type === 'university') await syncUniversityMerit(inst.universityId, client);
     await client.query('COMMIT');
     res.json({ data: await programSheet(type, inst.name, year), saved: writes.length, removed });
   } catch (err: any) {

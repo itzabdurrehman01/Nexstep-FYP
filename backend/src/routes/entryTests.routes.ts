@@ -123,9 +123,10 @@ entryTestsRouter.get('/merit-lists', async (req: Request, res: Response) => {
     const institutions = new Map<string, any>();
     for (const r of rows) {
       const key = r.university_name.toLowerCase();
-      if (!institutions.has(key)) institutions.set(key, { name: r.university_name, type, city: r.city || null, programs: new Map<string, any>() });
+      if (!institutions.has(key)) institutions.set(key, { name: r.university_name, universityId: r.university_id || null, type, city: r.city || null, programs: new Map<string, any>() });
       const inst = institutions.get(key);
       if (!inst.city && r.city) inst.city = r.city;
+      if (!inst.universityId && r.university_id) inst.universityId = r.university_id;
       const pk = r.program_name.toLowerCase();
       const merit = { academicYear: r.academic_year, meritPct: Number(r.merit_pct) };
       const existing = inst.programs.get(pk);
