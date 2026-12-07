@@ -162,13 +162,20 @@ export function requireAuth() {
   return async (req: Request, res: Response, next: NextFunction) => {
     const clerkUserId = clerkUserIdFrom(req);
     if (!clerkUserId) {
-      if (process.env.NODE_ENV !== 'production' && (req.headers.authorization || req.cookies?.__session)) {
+      if (req.headers.authorization || req.cookies?.__session) {
         let reason = '';
         try { const a: any = getAuth(req); reason = a?.reason || a?.debug?.()?.reason || ''; } catch { /* ignore */ }
         const path = req.originalUrl || req.url || '';
         const poll = /\/api\/(alerts\/due|notifications)(?:\?|$)/.test(path);
         if (!poll || !/session-token-expired/i.test(reason)) {
-          console.warn(`[auth] 401 ${req.method} ${path} — a session token was sent but Clerk rejected it${reason ? ` (${reason})` : ''}. bearer=${Boolean(req.headers.authorization)} cookie=${Boolean(req.cookies?.__session)}`);
+          // Only non-secret claims are logged (who issued it, which app it is for, expiry).
+          let claims = '';
+          try {
+            const tok = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '') || String(req.cookies?.__session || '');
+            const p = JSON.parse(Buffer.from(tok.split('.')[1] || '', 'base64url').toString('utf8'));
+            claims = ` azp=${p.azp ?? '-'} exp_in=${p.exp ? p.exp - Math.floor(Date.now() / 1000) : '-'}s nbf_in=${p.nbf ? p.nbf - Math.floor(Date.now() / 1000) : '-'}s`;
+          } catch { /* not a JWT */ }
+          console.warn(`[auth] 401 ${req.method} ${path} — a session token was sent but Clerk rejected it${reason ? ` (${reason})` : ''}. bearer=${Boolean(req.headers.authorization)} cookie=${Boolean(req.cookies?.__session)}${claims}`);
         }
       }
       return res.status(401).json({ error: 'Authentication required.', code: 'UNAUTHENTICATED' });

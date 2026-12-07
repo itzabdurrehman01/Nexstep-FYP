@@ -124,7 +124,21 @@ manualPaymentsRouter.get('/me', async (req, res) => {
     `SELECT pay.id, pay.amount_pkr, pay.provider, pay.initiated_at, pay.manual_details, p.name AS plan_name
        FROM payments pay JOIN plans p ON p.id = pay.plan_id
       WHERE pay.user_id = $1 AND pay.status = 'PROCESSING' ORDER BY pay.created_at DESC LIMIT 1`, [req.user!.id]);
-  res.json({ data: { ...plan, limits: FREE_LIMITS, pending: pending || null } });
+  // Details for the "Your subscription" card: when it started and the payment that paid for it.
+  let subscription: any = null;
+  if (plan.tier === 'premium') {
+    subscription = await queryOne<any>(
+      `SELECT s.started_at AS "startedAt", s.expires_at AS "expiresAt", s.status,
+              pay.amount_pkr AS "amountPkr", pay.provider, pay.completed_at AS "paidAt", pay.reviewed_at AS "approvedAt",
+              COALESCE(pay.manual_details->>'transactionId', pay.provider_txn_id, pay.provider_order_id) AS "transactionId"
+         FROM subscriptions s
+         LEFT JOIN LATERAL (
+           SELECT * FROM payments p2 WHERE p2.user_id = s.user_id AND p2.status = 'COMPLETED' ORDER BY p2.completed_at DESC NULLS LAST LIMIT 1
+         ) pay ON TRUE
+        WHERE s.user_id = $1 AND s.status = 'ACTIVE'
+        ORDER BY s.expires_at DESC NULLS LAST LIMIT 1`, [req.user!.id]).catch(() => null);
+  }
+  res.json({ data: { ...plan, limits: FREE_LIMITS, pending: pending || null, subscription } });
 });
 
 manualPaymentsRouter.get('/manual-methods', async (_req, res) => {
