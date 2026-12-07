@@ -193,6 +193,9 @@ export function PricingTab({ onNavigate }) {
     setCheckoutPlan(plan);
   };
 
+  const sub = me?.subscription || null;
+  const daysLeft = me?.expiresAt ? Math.max(0, Math.ceil((new Date(me.expiresAt).getTime() - Date.now()) / 86_400_000)) : null;
+
   return (
     <div className="space-y-6 w-full">
       <header>
@@ -203,14 +206,41 @@ export function PricingTab({ onNavigate }) {
       {notice && <p role="status" className="flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"><CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />{notice}</p>}
       {error && <p role="alert" className="flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />{error}</p>}
 
-      {signedIn && me && (
-        <section className={`${card} p-5 flex flex-wrap items-center justify-between gap-4`}>
-          <div className="flex items-center gap-3">
-            <span className={`w-10 h-10 rounded-xl flex items-center justify-center ${premium ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800'}`}><Crown className="w-5 h-5" /></span>
-            <div>
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">{premium ? me.planName : 'Free plan'}</p>
-              <p className="text-xs text-slate-500">{premium ? `Active until ${fmtDate(me.expiresAt)}. Paying again adds time to your plan.` : 'You are on the Free plan.'}</p>
+      {signedIn && me && premium && (
+        <section className="rounded-2xl border border-amber-200 dark:border-amber-900/60 bg-gradient-to-br from-amber-50 to-white dark:from-amber-950/30 dark:to-slate-900 p-5 space-y-4" aria-label="Your subscription">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="w-11 h-11 rounded-xl flex items-center justify-center bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300"><Crown className="w-5 h-5" /></span>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-300">Your subscription</p>
+                <p className="text-base font-semibold text-slate-900 dark:text-white">{me.planName}</p>
+              </div>
             </div>
+            <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200"><CheckCircle2 className="w-3.5 h-3.5" />Active</span>
+          </div>
+          <dl className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-3 text-sm">
+            {[
+              ['Started', fmtDate(sub?.startedAt)],
+              ['Valid until', fmtDate(me.expiresAt)],
+              ['Days left', daysLeft != null ? `${daysLeft} day${daysLeft === 1 ? '' : 's'}` : ''],
+              ['Amount paid', sub?.amountPkr != null ? rs(sub.amountPkr) : ''],
+              ['Paid with', METHOD_LABEL[sub?.provider] || sub?.provider || ''],
+              ['Approved on', fmtDate(sub?.approvedAt || sub?.paidAt)],
+            ].filter(([, v]) => v).map(([k, v]) => (
+              <div key={k}><dt className="text-xs text-slate-500 dark:text-slate-400">{k}</dt><dd className="font-medium text-slate-900 dark:text-white">{v}</dd></div>
+            ))}
+            {sub?.transactionId && <div className="col-span-2 sm:col-span-3"><dt className="text-xs text-slate-500 dark:text-slate-400">Transaction ID</dt><dd className="font-mono text-sm text-slate-900 dark:text-white" data-no-translate>{sub.transactionId}</dd></div>}
+          </dl>
+          <p className="text-xs text-slate-500 dark:text-slate-400">All Premium features are unlocked. Paying again before it ends adds time to your plan.</p>
+        </section>
+      )}
+
+      {signedIn && me && !premium && (
+        <section className={`${card} p-5 flex items-center gap-3`}>
+          <span className="w-10 h-10 rounded-xl flex items-center justify-center bg-slate-100 text-slate-500 dark:bg-slate-800"><Crown className="w-5 h-5" /></span>
+          <div>
+            <p className="text-sm font-semibold text-slate-900 dark:text-white">Free plan</p>
+            <p className="text-xs text-slate-500">You are on the Free plan.</p>
           </div>
         </section>
       )}
