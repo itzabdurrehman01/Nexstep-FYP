@@ -28,9 +28,9 @@ function Bar({ value, color = '#10b981' }: { value: number; color?: string }) {
   return <View style={{ height: 8, borderRadius: 4, backgroundColor: c.surface2, overflow: 'hidden' }}><View style={{ height: '100%', width: `${value}%`, backgroundColor: color }} /></View>;
 }
 
-interface Props { onDone: () => void; forceStart?: boolean; onNavigate?: (route: string) => void }
+interface Props { onDone: () => void; forceStart?: boolean; onNavigate?: (route: string) => void; /** Called once the result is saved (unlocks the rest of the app). */ onSaved?: () => void }
 
-export function AssessmentScreen({ onDone, forceStart, onNavigate }: Props) {
+export function AssessmentScreen({ onDone, forceStart, onNavigate, onSaved }: Props) {
   const { colors: c } = useTheme();
   const { language } = useLanguage();
   const ur = language === 'ur';
@@ -112,6 +112,7 @@ export function AssessmentScreen({ onDone, forceStart, onNavigate }: Props) {
         fullScores: { version: 2, level, stream: quizOpts(profile).stream, source: 'api', result: r, answers: { riasec: answers, subject: {} } },
       });
       await updateProfile({ topRiasecCluster: interest });
+      onSaved?.();
       setAttempt((n) => n + 1);
       setSavedAt(new Date().toISOString());
     } catch { setError(ur ? 'نتیجہ محفوظ نہیں ہو سکا۔' : 'Your result could not be saved. It is shown below — try again later.'); }

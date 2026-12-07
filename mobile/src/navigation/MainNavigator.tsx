@@ -9,6 +9,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { labelOf, menuGroups, NAV_ITEMS, primaryTabs } from '../config/navigation';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../utils/theme';
 import { fetchProfile } from '../api/careers';
+import { onDataChanged } from '../utils/liveData';
 import { getAppRole, isPageAllowed } from '../config/access';
 import { RoleSelectScreen } from '../screens/account/RoleSelectScreen';
 import { LiveAlertsWatcher } from '../components/LiveAlertsWatcher';
@@ -70,7 +71,14 @@ export function MainNavigator() {
   const [level, setLevel] = useState<string | null>(null);
   const [levelReady, setLevelReady] = useState(role !== 'STUDENT');
   const [needsLevel, setNeedsLevel] = useState(false);
-  const [stage, setStage] = useState<SetupStage>('done');
+  const [stage, setStageRaw] = useState<SetupStage>('done');
+  // Setup only moves forward: once done it stays done, so a slow or stale reload can never
+  // send the student back to the class or quiz screen.
+  const setupDoneRef = useRef(false);
+  const setStage = (next: SetupStage) => {
+    if (next === 'done') setupDoneRef.current = true;
+    setStageRaw(setupDoneRef.current ? 'done' : next);
+  };
   const [forceQuiz, setForceQuiz] = useState(false);
   const homeTab = role === 'MENTOR' ? 'mentorPortal' : 'home';
   const [activeTab, setActiveTab] = useState<string>(homeTab);
@@ -92,8 +100,14 @@ export function MainNavigator() {
       return undefined;
     }
     let cancelled = false;
-    fetchProfile().then((profile) => {
+    // Retry a failed load (expired token, network blip) instead of treating it as "no class yet".
+    const loadProfile = (attempt = 0): Promise<any> => fetchProfile().catch((err) => {
+      if (cancelled || attempt >= 2) throw err;
+      return new Promise((r) => setTimeout(r, 800 * (attempt + 1))).then(() => loadProfile(attempt + 1));
+    });
+    loadProfile().then((profile) => {
       if (cancelled) return;
+      if (!profile) throw new Error('No profile');
       const nextLevel = profile?.education?.level || null;
       const nextStage = stageOf(profile);
       setLevel(nextLevel);
@@ -114,6 +128,14 @@ export function MainNavigator() {
     });
     return () => { cancelled = true; };
   }, [role]);
+
+  // While setup is open, follow saves (class chosen, quiz result saved) and unlock as soon as they land.
+  useEffect(() => {
+    if (role !== 'STUDENT' || stage === 'done') return undefined;
+    return onDataChanged(() => {
+      fetchProfile().then((p) => { if (p) setStage(stageOf(p)); }).catch(() => {});
+    });
+  }, [role, stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const inSetup = role === 'STUDENT' && stage !== 'done';
   const pageOpen = (route: string) => isPageAllowed(route, role, level) && (!inSetup || setupAllows(stage, route));
@@ -137,12 +159,13 @@ export function MainNavigator() {
     if (!inSetup || setupAllows(stage, route)) { open(route); return; }
     // A setup step may have just been saved: read the stage again, then open the page or the next step.
     fetchProfile().then((profile) => {
-      const next = stageOf(profile);
+      if (!profile) return;
+      const next = setupDoneRef.current ? 'done' : stageOf(profile);
       setStage(next);
       if (next === 'done' || setupAllows(next, route)) { open(route); return; }
+      // Still on a setup step: stay where the student is (never restart a quiz in progress).
       const step = setupRouteFor(next);
-      if (step === 'quiz') setForceQuiz(true);
-      open(step);
+      if (activeTab !== step) open(step);
     }).catch(() => {});
   };
 
@@ -275,7 +298,7 @@ export function MainNavigator() {
         {visibleTab === 'transnational' && <TransnationalScreen />}
         {visibleTab === 'degreeCareer' && <DegreeCareerScreen />}
         {visibleTab === 'careerComparison' && <CareerComparisonScreen />}
-        {visibleTab === 'quiz' && <AssessmentScreen forceStart={forceQuiz} onNavigate={(r) => { setForceQuiz(false); handleNavigate(r); }} onDone={() => { setForceQuiz(false); handleNavigate(isPageAllowed('career', role, level) ? 'career' : 'home'); }} />}
+        {visibleTab === 'quiz' && <AssessmentScreen forceStart={forceQuiz} onSaved={() => { setForceQuiz(false); setStage('done'); }} onNavigate={(r) => { setForceQuiz(false); handleNavigate(r); }} onDone={() => { setForceQuiz(false); handleNavigate(isPageAllowed('career', role, level) ? 'career' : 'home'); }} />}
         {visibleTab === 'skillGap' && <SkillGapScreen onNavigate={handleNavigate} />}
         {visibleTab === 'resume' && <ResumeScreen />}
         {visibleTab === 'courses' && <CoursesScreen />}
