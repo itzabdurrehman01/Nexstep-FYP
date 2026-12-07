@@ -3,6 +3,7 @@ import { Plus, Search, Pencil, Building2, GraduationCap, BookOpen, Briefcase, Co
 import { adminFetch, formatDate } from './adminApi.js';
 import { Badge, Button, Card, ConfirmButton, Empty, Field, Loading, Notice, PageHeader, inputClass } from './AdminUi.jsx';
 import { AdminCutoffs } from './AdminCutoffs.jsx';
+import { AdminMeritEditor } from './AdminMeritEditor.jsx';
 
 const LEVELS = [
   ['class8', 'Class 8'], ['class9', 'Class 9'], ['class10', 'Class 10'], ['class11', 'Class 11'],
@@ -19,7 +20,7 @@ const TYPES = {
       ['name', 'Name', 'text', true], ['shortName', 'Short name', 'text'], ['city', 'City', 'text', true], ['province', 'Province', 'select', true, ['Punjab', 'Sindh', 'Khyber Pakhtunkhwa', 'Balochistan', 'Islamabad Capital Territory', 'Gilgit-Baltistan', 'Azad Jammu & Kashmir']],
       ['type', 'Sector', 'select', false, ['Public', 'Private']], ['hecRankTier', 'HEC category', 'text'], ['isHecRecognized', 'HEC recognised', 'bool'],
       ['annualFeePkr', 'Approx. annual fee (PKR)', 'int'], ['officialWebsite', 'Official website', 'url'], ['admissionsUrl', 'Admissions page', 'url'],
-      ['programs', 'Programmes (one per line)', 'list'], ['lastMeritCutoffPct', 'Last merit cut-off (%)', 'int'], ['hasHostel', 'Hostel available', 'bool'],
+      ['programs', 'Programmes (one per line)', 'list'], ['hasHostel', 'Hostel available', 'bool'],
       ['description', 'Description', 'longtext'], ['verifiedYear', 'Verified year (e.g. 2026)', 'int'],
     ],
   },
@@ -270,7 +271,17 @@ export function AdminContent() {
           <button type="button" onClick={() => setEditing(null)} aria-label="Close" className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"><X className="w-4 h-4" /></button>}>
           <ItemForm key={editing === 'new' ? 'new' : editing.id} def={def} initial={formInitial} busy={busy} onCancel={() => setEditing(null)} onSave={save} />
         </Card>
-      ) : (
+      ) : null}
+      {editing && type === 'universities' && (
+        <div className="mt-5">
+          {editing === 'new' ? (
+            <Card><p className="text-sm text-slate-500">Save the university first, then edit it to set the merit of each degree it offers.</p></Card>
+          ) : (
+            <AdminMeritEditor key={editing.id} fixedType="university" fixedInstitution={editing.name} />
+          )}
+        </div>
+      )}
+      {editing ? null : (
         <Card>
           <div className="flex flex-col sm:flex-row gap-2 mb-4">
             <label className="relative flex-1">

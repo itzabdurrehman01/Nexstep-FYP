@@ -37,12 +37,14 @@ const changed = (r) => r.isNew || r.remove || JSON.stringify({ ...r, saved: unde
 /**
  * Merit for every programme one institution offers, for one academic year:
  * pick the type and institution, fill in merit per programme, save all at once.
+ * With fixedInstitution (e.g. inside the university edit form) the chooser is hidden.
  */
-export function AdminMeritEditor() {
-  const [type, setType] = useState('university');
+export function AdminMeritEditor({ fixedType, fixedInstitution } = {}) {
+  const fixed = Boolean(fixedInstitution);
+  const [type, setType] = useState(fixedType || 'university');
   const [search, setSearch] = useState('');
   const [choices, setChoices] = useState(null);
-  const [institution, setInstitution] = useState('');
+  const [institution, setInstitution] = useState(fixedInstitution || '');
   const [year, setYear] = useState(currentAcademicYear());
   const [sheet, setSheet] = useState(null);
   const [rows, setRows] = useState([]);
@@ -55,6 +57,7 @@ export function AdminMeritEditor() {
 
   // Institution list for the chosen type.
   useEffect(() => {
+    if (fixed) return undefined;
     let alive = true;
     setChoices(null);
     const t = setTimeout(async () => {
@@ -66,7 +69,7 @@ export function AdminMeritEditor() {
       } catch (err) { if (alive) { setError(err.message); setChoices({ list: [], total: 0 }); } }
     }, 250);
     return () => { alive = false; clearTimeout(t); };
-  }, [type, search]);
+  }, [type, search, fixed]);
 
   const loadSheet = useCallback(async (name, yr) => {
     if (!name) return;
@@ -80,7 +83,8 @@ export function AdminMeritEditor() {
     finally { setLoading(false); }
   }, [type]);
 
-  useEffect(() => { setInstitution(''); setSheet(null); setRows([]); setNotice(''); }, [type]);
+  useEffect(() => { if (!fixed) { setInstitution(''); setSheet(null); setRows([]); setNotice(''); } }, [type, fixed]);
+  useEffect(() => { if (fixed) setInstitution(fixedInstitution); }, [fixed, fixedInstitution]);
   useEffect(() => { if (institution) loadSheet(institution, year); }, [institution, year, loadSheet]);
 
   const pending = useMemo(() => rows.filter(changed), [rows]);
@@ -128,7 +132,7 @@ export function AdminMeritEditor() {
 
   return (
     <div className="space-y-4">
-      <Card title="1. Choose the institution" description="Each institution appears once. Merit is stored once per programme and academic year, so saving again updates it.">
+      {!fixed && <Card title="1. Choose the institution" description="Each institution appears once. Merit is stored once per programme and academic year, so saving again updates it.">
         <div className="grid sm:grid-cols-3 gap-3">
           <Field label="Institution type" id="m-type">
             <select id="m-type" className={inputClass} value={type} onChange={(e) => setType(e.target.value)}>
@@ -167,7 +171,7 @@ export function AdminMeritEditor() {
           )}
         </div>
         {choices && choices.total > choices.list.length && <p className="mt-2 text-xs text-slate-500">Showing {choices.list.length} of {choices.total}. Search to narrow the list.</p>}
-      </Card>
+      </Card>}
 
       <Notice>{error}</Notice>
       <Notice kind="success">{notice}</Notice>
@@ -175,8 +179,8 @@ export function AdminMeritEditor() {
       {!institution ? (
         <Card><Empty icon={Building2} title="No institution selected" message="Pick an institution above to enter merit for every programme it offers." /></Card>
       ) : loading || !sheet ? <Card><Loading /></Card> : (
-        <Card title={`2. Merit for ${sheet.institution.name}`}
-          description="Leave a merit blank to keep it unchanged. Weights are the admission formula: Matric (or previous class) + Inter + entry test = 100%."
+        <Card title={fixed ? `Merit by degree — ${sheet.institution.name}` : `2. Merit for ${sheet.institution.name}`}
+          description="Each degree has its own merit, e.g. BS Computer Science 98% and BS Botany 97% at the same university. Leave a merit blank to keep it unchanged. Weights are the admission formula: Matric (or previous class) + Inter + entry test = 100%."
           actions={<Button onClick={save} loading={busy} disabled={!pending.length}><Save className="w-4 h-4" /> Save {pending.length ? `(${pending.length})` : ''}</Button>}>
           <div className="grid sm:grid-cols-3 gap-3 mb-4">
             <Field label="Academic year" id="m-year" hint="Format 2026-27">
