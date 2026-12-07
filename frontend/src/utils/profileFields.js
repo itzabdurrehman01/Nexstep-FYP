@@ -70,6 +70,8 @@ export function skillNames(list) {
 
 /** Next page after a setup save: class → profile → quiz → dashboard. */
 export function nextSetupPage(profile) {
+  const stage = profile?.setupStage;
+  if (stage) return { class: 'roleSelect', onboarding: 'onboarding', riasec: 'quiz' }[stage] || 'dashboard';
   if (!profile?.education?.level && !profile?.educationLevel) return 'roleSelect';
   if (!profile?.topRiasecCluster) return 'quiz';
   return 'dashboard';

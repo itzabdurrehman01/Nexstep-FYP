@@ -356,7 +356,9 @@ export function OnboardingTab({ profile: rawProfile = {}, onSave, onUpdateProfil
       setNotice({ tone: 'error', title: 'Check your details', message: 'Fix the highlighted name fields, then save again.' });
       return;
     }
-    const fieldProblem = phoneProblem(phone)
+    const fieldProblem = (!String(city || '').trim() && 'Enter your city.')
+      || (!normalizeProvince(province) && 'Select your province / region.')
+      || phoneProblem(phone)
       || percentProblem(matricPct, 'Matric percentage')
       || percentProblem(fscPct, 'FSc percentage')
       || amountProblem(monthlyIncome, 'Family monthly income', 10_000_000)
@@ -391,6 +393,8 @@ export function OnboardingTab({ profile: rawProfile = {}, onSave, onUpdateProfil
         },
         budgetAnnualPkr: budgetAnnualPkr === '' ? null : Number(budgetAnnualPkr),
         familyMonthlyIncomePkr: monthlyIncome === '' ? null : Number(monthlyIncome),
+        // Marks onboarding as finished (the server checks class, name, city and province).
+        completeOnboarding: true,
       };
       if (nameFirst) payload.firstName = nameFirst;
       if (nameLast) payload.lastName = nameLast;
@@ -551,7 +555,7 @@ export function OnboardingTab({ profile: rawProfile = {}, onSave, onUpdateProfil
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="ob-city" className="block text-xs font-bold text-slate-700 dark:text-slate-300">City</label>
+              <label htmlFor="ob-city" className="block text-xs font-bold text-slate-700 dark:text-slate-300">City <span className="text-red-500" aria-hidden="true">*</span></label>
               <div className="relative">
                 <MapPin className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" aria-hidden="true" />
                 <input
@@ -568,7 +572,7 @@ export function OnboardingTab({ profile: rawProfile = {}, onSave, onUpdateProfil
             <div className="sm:col-span-2">
               <SelectField
                 id="ob-province"
-                label="Province / Region"
+                label="Province / Region *"
                 value={normalizeProvince(province)}
                 onChange={(v) => setProvince(normalizeProvince(v))}
                 options={provinceOptionsFor(province)}

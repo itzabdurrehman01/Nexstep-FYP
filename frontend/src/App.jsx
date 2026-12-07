@@ -10,6 +10,7 @@ import { CookieConsentBanner } from './components/cookies/CookieConsentBanner.js
 import { ToastContainer } from './components/notifications/ToastContainer.jsx';
 import { LiveAlertsWatcher } from './components/notifications/LiveAlertsWatcher.jsx';
 import { PromotionBanner } from './components/onboarding/PromotionBanner.jsx';
+import { SetupSteps, SETUP_STEPS, setupAllows, setupPathFor } from './components/onboarding/SetupSteps.jsx';
 import { isPageAllowedForLevel } from './config/educationLevels.js';
 import { setAutoTranslate } from './i18n/autoTranslate.js';
 import './portal-redesign.css';
@@ -302,12 +303,21 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
   const mentorBlocked = isMentor && !MENTOR_ALLOWED_PATHS.has(location.pathname);
   // Students only open pages meant for their class / level (Pakistani education system).
   const studentLevel = authStatus === 'authenticated' && !isMentor ? (profile?.education?.level || null) : null;
+  // First-time setup: class → onboarding → RIASEC quiz, then every other page (stage comes from the server).
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  const setupStage = authStatus === 'authenticated' && !isMentor && profileLoaded ? (profile?.setupStage || null) : null;
+  const setupBlocked = Boolean(setupStage) && !setupAllows(setupStage, location.pathname);
+  const onSetupPage = SETUP_STEPS.some((s) => s.path === location.pathname);
+  // Signed-in student whose saved profile is still loading: wait before opening a gated page.
+  const setupPending = authStatus === 'authenticated' && !isMentor && !profileLoaded && !setupAllows('class', location.pathname);
   const levelBlocked = Boolean(studentLevel) && Boolean(PATH_TO_TAB[location.pathname]) && !PUBLIC_INFO_TABS.has(PATH_TO_TAB[location.pathname]) && !isPageAllowedForLevel(PATH_TO_TAB[location.pathname], studentLevel);
 
   const handleEducationSaved = (state) => {
     const stream = state?.stream || '';
     setProfile((p) => ({
       ...p,
+      // Class chosen: move on to the next setup step now, so the gate lets the student continue.
+      setupStage: p.setupStage === 'class' ? (!p.onboarded ? 'onboarding' : !p.topRiasecCluster ? 'riasec' : 'done') : p.setupStage,
       education: { ...state, stream: stream || state?.stream || null, institution: state?.institution || p.institution || null },
       gradeLevel: state?.levelLabel || p.gradeLevel,
       preferredStream: stream || p.preferredStream,
@@ -362,23 +372,18 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
     const EMPTY = { name: '', gradeLevel: '', city: '', province: '', familyMonthlyIncomePkr: 0, budgetAnnualPkr: 0, preferredStream: '', topRiasecCluster: '', marks: { matricPct: 0, fscPct: 0, entryTestScore: 0 }, skills: [], certifications: [], targetCareer: '', goals: '' };
     if (authStatus === 'unauthenticated') {
       setProfile(EMPTY);
+      setProfileLoaded(false);
       return;
     }
     if (authStatus !== 'authenticated') return;
 
+    // Pages are opened in setup order by the gate below (setupStage), once the saved profile is in.
     const applyProfile = (data) => {
       setProfile(data);
       const prefs = data.preferences || {};
       if (prefs.theme === 'light' || prefs.theme === 'dark') setTheme(prefs.theme);
       if (prefs.language === 'en' || prefs.language === 'ur') setLang(prefs.language);
       prefsAppliedRef.current = true;
-      const role = String(user?.role ?? user?.userRole ?? 'STUDENT').trim().toUpperCase();
-      const currentPath = window.location.hash.replace('#', '') || '/';
-      const onPublicPage = ['/', '/auth', '/landing'].some(p => currentPath === p || currentPath.startsWith(p + '?'));
-      if (role !== 'STUDENT') return;
-      if (!data.education?.level && !onPublicPage && currentPath !== '/role-select') {
-        navigate('/role-select');
-      }
     };
 
     if (user?.fullProfile) applyProfile(user.fullProfile);
@@ -386,7 +391,8 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
     fetch('/api/profile', { credentials: 'include' })
       .then(res => res.ok ? res.json() : null)
       .then(resData => { if (resData?.data) applyProfile(resData.data); })
-      .catch(err => console.log('Profile fetch note:', err));
+      .catch(err => console.log('Profile fetch note:', err))
+      .finally(() => setProfileLoaded(true));
   }, [authStatus, user?.id, user?.fullProfile]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Keep the profile live: reload it after any save, when the tab is shown again,
@@ -463,7 +469,10 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
                   {studentLevel && location.pathname !== '/pathway' && (
                     <PromotionBanner education={profile.education} lang={lang} onDismiss={dismissPromotion} onNavigate={handleSelectTab} />
                   )}
-                  {mentorBlocked ? <Navigate to="/portal/mentor" replace /> : levelBlocked ? <Navigate to="/dashboard" replace state={{ levelRestricted: true }} /> : (
+                  {setupStage && setupStage !== 'done' && onSetupPage && (
+                    <SetupSteps stage={setupStage} lang={lang} onNavigate={(path) => navigate(path)} />
+                  )}
+                  {setupPending ? <PageLoader /> : mentorBlocked ? <Navigate to="/portal/mentor" replace /> : setupBlocked ? <Navigate to={setupPathFor(setupStage)} replace state={{ setupRequired: setupStage, from: location.pathname }} /> : levelBlocked ? <Navigate to="/dashboard" replace state={{ levelRestricted: true }} /> : (
                   <Routes location={location}>
                   <Route path="/" element={<LandingTab onNavigate={handleSelectTab} lang={lang} />} />
                   <Route path="/landing" element={<Navigate to="/" replace />} />
