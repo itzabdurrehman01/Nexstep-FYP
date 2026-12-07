@@ -1028,7 +1028,7 @@ app.use('/api/admin-auth', adminAuthRouter);
 app.use('/api/payments', manualPaymentsRouter);
 app.use('/api/payments', paymentsRouter);
 
-// First-time setup order for signed-in students: class → onboarding → RIASEC quiz → everything else.
+// First-time setup order for signed-in students: class → RIASEC quiz → everything else.
 // Guests are not affected (these pages need sign-in anyway); mentors and admins are always set up.
 app.use('/api/riasec/generate', optionalAuth(), requireSetup('riasec'));
 for (const path of ['/api/career-ai', '/api/recommendations', '/api/career', '/api/roadmap', '/api/mock-interviews', '/api/interview', '/api/interviews']) {

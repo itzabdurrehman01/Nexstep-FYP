@@ -62,18 +62,17 @@ export function ensureProfileExtras(): Promise<void> {
 
 /**
  * Where a student is in first-time setup. Pages open in this order:
- *   class (choose class / level) → onboarding (profile form) → riasec (interest quiz) → done.
- * Mentors and admins are always 'done'.
+ *   class (choose class / level) → riasec (interest quiz) → done (every other page, profile form included).
+ * Mentors and admins are always 'done'. The profile form is optional and no longer a setup step.
  */
-export type SetupStage = 'class' | 'onboarding' | 'riasec' | 'done';
+export type SetupStage = 'class' | 'riasec' | 'done';
 export function setupStageOf(p: { role?: string | null; level?: string | null; onboarded?: boolean; riasec?: string | null }): SetupStage {
   if (String(p.role || 'STUDENT').toUpperCase() !== 'STUDENT') return 'done';
   if (!p.level) return 'class';
-  if (!p.onboarded) return 'onboarding';
   if (!String(p.riasec || '').trim()) return 'riasec';
   return 'done';
 }
-const STAGE_ORDER: SetupStage[] = ['class', 'onboarding', 'riasec', 'done'];
+const STAGE_ORDER: SetupStage[] = ['class', 'riasec', 'done'];
 export const stageReached = (stage: SetupStage, needed: SetupStage) => STAGE_ORDER.indexOf(stage) >= STAGE_ORDER.indexOf(needed);
 
 /** The signed-in user's setup stage, read fresh from the database. */
@@ -86,7 +85,6 @@ export async function loadSetupStage(uid: string, role?: string | null): Promise
 
 const SETUP_MESSAGE: Record<SetupStage, string> = {
   class: 'Choose your class first.',
-  onboarding: 'Complete your profile (onboarding) first.',
   riasec: 'Take the RIASEC interest quiz first.',
   done: '',
 };
