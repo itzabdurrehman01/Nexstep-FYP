@@ -15,7 +15,9 @@ import {
   GraduationCap,
   AlertTriangle,
   RefreshCw,
-  Globe
+  Globe,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import { UNIVERSITIES_DATA } from '../../data/universitiesData.js';
 import { translations } from '../../data/translations.js';
@@ -26,6 +28,7 @@ import { matchesStream, profileStream } from '../../utils/streamMatch.js';
 import { useRestoredValue } from '../../hooks/useRestoredValue.js';
 import { trackUsage } from '../../utils/usageTracker.js';
 import { FIELD_GROUPS, fieldsForPrograms } from '../../utils/fieldOfStudy.js';
+import { buildMeritIndex, degreesFor, meritRange, meritForDegree, degreeOptions, formatPct, formatRange } from '../../utils/degreeMerit.js';
 
 const toUniversity = (university, index) => ({
   ...university,
@@ -56,6 +59,10 @@ export function UniversitiesTab({ profile, lang }) {
   const [loading, setLoading] = useState(true);
   const [bookmarkedIds, setBookmarkedIds] = useState([]);
   const [fetchError, setFetchError] = useState(null);
+  // Merit per degree at each university (e.g. CS 98%, Botany 97% at the same university).
+  const [meritIndex, setMeritIndex] = useState(() => new Map());
+  const [selectedDegree, setSelectedDegree] = useState('All');
+  const [openMerit, setOpenMerit] = useState(() => new Set());
 
   const [compareList, setCompareList] = useState([]);
   const [showCompareModal, setShowCompareModal] = useState(false);
@@ -69,6 +76,10 @@ export function UniversitiesTab({ profile, lang }) {
       .then(resData => { if (Array.isArray(resData?.data)) setAllUnis(resData.data.map(toUniversity)); })
       .catch(() => setFetchError('Could not load universities right now. Please try again later.'))
       .finally(() => setLoading(false));
+    fetch('/api/merit-lists?type=university&limit=200', { credentials: 'include' })
+      .then(res => res.json())
+      .then(resData => { if (Array.isArray(resData?.data)) setMeritIndex(buildMeritIndex(resData.data)); })
+      .catch(() => {});
   }, []);
 
   const studentStream = profileStream(profile);
@@ -86,10 +97,22 @@ export function UniversitiesTab({ profile, lang }) {
       }
       return true;
     });
+    // A chosen degree shows only universities that publish merit for it, highest merit first.
+    if (selectedDegree !== 'All') {
+      return base
+        .map((u) => ({ u, m: meritForDegree(degreesFor(meritIndex, u), selectedDegree) }))
+        .filter((x) => x.m)
+        .sort((a, b) => b.m.meritPct - a.m.meritPct)
+        .map((x) => x.u);
+    }
     if (!studentStream) return base;
     const matched = base.filter((u) => matchesStream(`${u.name} ${(u.programs || []).join(' ')} ${u.description || ''}`, studentStream));
     return matched.length ? matched : base;
-  }, [allUnis, search, selectedCity, selectedType, selectedTier, selectedField, maxFee, studentStream]);
+  }, [allUnis, search, selectedCity, selectedType, selectedTier, selectedField, maxFee, studentStream, selectedDegree, meritIndex]);
+
+  const meritDegreeOptions = useMemo(() => degreeOptions(meritIndex)
+    .map((d) => ({ value: d.name, label: d.name, hint: `${d.n} ${d.n === 1 ? 'university' : 'universities'}` })), [meritIndex]);
+  const toggleMeritList = (id) => setOpenMerit((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
 
   const fieldOptions = useMemo(() => FIELD_GROUPS.map(([name]) => name)
     .map((name) => ({ value: name, label: name, hint: `${allUnis.filter((u) => u.fields.includes(name)).length} universities` }))
@@ -101,10 +124,19 @@ export function UniversitiesTab({ profile, lang }) {
     const city = String(profile?.city || '').toLowerCase();
     return [...allUnis]
       .filter((u) => !budget || !u.annualFeePkr || u.annualFeePkr <= budget)
-      .filter((u) => !marks || !u.lastMeritCutoffPct || marks + 8 >= u.lastMeritCutoffPct)
+      .filter((u) => {
+        if (!marks) return true;
+        // Within reach if the marks are near the merit of the chosen degree, or of any degree it offers.
+        const degrees = degreesFor(meritIndex, u);
+        const chosen = selectedDegree !== 'All' ? meritForDegree(degrees, selectedDegree) : null;
+        if (selectedDegree !== 'All') return Boolean(chosen) && marks + 8 >= chosen.meritPct;
+        const range = meritRange(degrees);
+        const bar = range ? range.low : u.lastMeritCutoffPct;
+        return !bar || marks + 8 >= bar;
+      })
       .sort((a, b) => (city && a.city.toLowerCase() === city ? -1 : 0) - (city && b.city.toLowerCase() === city ? -1 : 0))
       .slice(0, 3);
-  }, [allUnis, profile?.marks?.fscPct, profile?.marks?.matricPct, profile?.budgetAnnualPkr, profile?.city]);
+  }, [allUnis, profile?.marks?.fscPct, profile?.marks?.matricPct, profile?.budgetAnnualPkr, profile?.city, meritIndex, selectedDegree]);
 
   // Dropdown options come from the data itself (with counts).
   const countBy = (key) => allUnis.reduce((m, u) => { const k = u[key]; if (k) m.set(k, (m.get(k) || 0) + 1); return m; }, new Map());
@@ -299,7 +331,12 @@ export function UniversitiesTab({ profile, lang }) {
             </div>
           </div>
 
-          <div className="grid sm:grid-cols-2 gap-3">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5" htmlFor="uni-degree-merit">Merit for a degree</label>
+              <SearchableSelect id="uni-degree-merit" ariaLabel="Show each university's merit for one degree" value={selectedDegree} onChange={setSelectedDegree}
+                options={meritDegreeOptions} allLabel="All degrees" searchPlaceholder="Search a degree, e.g. Computer Science…" />
+            </div>
             <div>
               <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5" htmlFor="uni-compare-pick">Compare universities (up to 3)</label>
               <SearchableSelect id="uni-compare-pick" value="" options={uniOptions.filter(o => !compareList.some(c => c.id === o.value))}
@@ -379,7 +416,7 @@ export function UniversitiesTab({ profile, lang }) {
               </p>
               <div className="ns-empty-actions">
                 <button
-                  onClick={() => { setSearch(''); setSelectedCity('All'); setSelectedType('All'); setSelectedTier('All'); setSelectedField('All'); setMaxFee(1500000); }}
+                  onClick={() => { setSearch(''); setSelectedCity('All'); setSelectedType('All'); setSelectedTier('All'); setSelectedField('All'); setSelectedDegree('All'); setMaxFee(1500000); }}
                   className="ns-btn ns-btn-secondary ns-btn-sm"
                 >
                   Reset All Filters
@@ -407,6 +444,19 @@ export function UniversitiesTab({ profile, lang }) {
             {unis.map(toUniversity).map((uni, idx) => {
               const isSelectedForCompare = compareList.some(item => item.id === uni.id);
               const isBookmarked = bookmarkedIds.includes(uni.id);
+              const degrees = degreesFor(meritIndex, uni);
+              const range = meritRange(degrees);
+              const chosen = selectedDegree !== 'All' ? meritForDegree(degrees, selectedDegree) : null;
+              const q = search.trim().toLowerCase();
+              // Degrees the student searched for or picked come first, then the rest by merit.
+              const ordered = q || chosen
+                ? [...degrees].sort((a, b) => {
+                    const hit = (d) => (chosen && d === chosen) || (q && d.programName.toLowerCase().includes(q)) ? 1 : 0;
+                    return hit(b) - hit(a);
+                  })
+                : degrees;
+              const meritOpen = openMerit.has(uni.id);
+              const shown = meritOpen ? ordered : ordered.slice(0, 4);
 
               return (
                 <motion.article
@@ -453,10 +503,17 @@ export function UniversitiesTab({ profile, lang }) {
 
                     <div className="grid grid-cols-2 gap-2 text-sm p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60">
                       <div className="space-y-0.5 min-w-0">
-                        <span className="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-black tracking-wider block">
-                          {t.universities?.meritCutoff || 'Merit Cutoff'}
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-black tracking-wider block truncate" title={chosen ? `Merit for ${chosen.programName}` : undefined}>
+                          {chosen ? `Merit · ${chosen.programName}` : range ? 'Merit by degree' : (t.universities?.meritCutoff || 'Merit Cutoff')}
                         </span>
-                        <strong className="text-emerald-700 dark:text-emerald-400 text-base">{uni.lastMeritCutoffPct}%</strong>
+                        <strong className="text-emerald-700 dark:text-emerald-400 text-base">
+                          {chosen ? formatPct(chosen.meritPct) : range ? formatRange(range) : `${uni.lastMeritCutoffPct}%`}
+                        </strong>
+                        {(chosen || range) && (
+                          <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+                            {chosen ? chosen.academicYear : `${range.count} ${range.count === 1 ? 'degree' : 'degrees'}`}
+                          </span>
+                        )}
                       </div>
                       <div className="space-y-0.5 min-w-0">
                         <span className="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-black tracking-wider block">
@@ -473,6 +530,29 @@ export function UniversitiesTab({ profile, lang }) {
                         <strong className="text-slate-900 dark:text-white text-sm">{uni.hasHostel ? 'Available' : 'Not listed'}</strong>
                       </div>
                     </div>
+
+                    {degrees.length > 0 && (
+                      <div className="space-y-1.5 min-w-0">
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 font-black uppercase tracking-wider">Merit by degree</div>
+                        <ul className="rounded-xl border border-slate-100 dark:border-slate-700/60 divide-y divide-slate-100 dark:divide-slate-800" aria-label={`Merit by degree at ${uni.name}`}>
+                          {shown.map((d) => (
+                            <li key={d.programName} className={`flex items-center justify-between gap-2 px-3 py-1.5 text-xs ${chosen === d ? 'bg-emerald-50 dark:bg-emerald-950/30' : ''}`}>
+                              <span className="min-w-0 truncate text-slate-700 dark:text-slate-300" title={d.programName}>{d.programName}</span>
+                              <span className="shrink-0 text-right">
+                                <strong className="text-emerald-700 dark:text-emerald-400">{formatPct(d.meritPct)}</strong>
+                                <span className="text-[10px] text-slate-400 ml-1">{d.academicYear}</span>
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                        {degrees.length > 4 && (
+                          <button type="button" onClick={() => toggleMeritList(uni.id)} aria-expanded={meritOpen}
+                            className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1 hover:underline">
+                            {meritOpen ? <>Show fewer <ChevronUp className="w-3.5 h-3.5" /></> : <>Show all {degrees.length} degrees <ChevronDown className="w-3.5 h-3.5" /></>}
+                          </button>
+                        )}
+                      </div>
+                    )}
 
                     <div className="space-y-1.5 min-w-0">
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 font-black uppercase tracking-wider">Popular Programs</div>
@@ -574,9 +654,27 @@ export function UniversitiesTab({ profile, lang }) {
                       <div className="flex justify-between gap-2"><span className="text-slate-500 dark:text-slate-400 shrink-0">Sector:</span><span className="font-semibold">{uni.type}</span></div>
                       <div className="flex justify-between gap-2"><span className="text-slate-500 dark:text-slate-400 shrink-0">HEC Rank:</span><span className="font-semibold truncate">{uni.hecRankTier}</span></div>
                       <div className="flex justify-between gap-2"><span className="text-slate-500 dark:text-slate-400 shrink-0">Annual Fee:</span><span className="font-bold truncate">PKR {uni.annualFeePkr.toLocaleString()}</span></div>
-                      <div className="flex justify-between gap-2"><span className="text-slate-500 dark:text-slate-400 shrink-0">Merit Cutoff:</span><span className="font-bold text-emerald-700 dark:text-emerald-400">{uni.lastMeritCutoffPct}%</span></div>
+                      <div className="flex justify-between gap-2"><span className="text-slate-500 dark:text-slate-400 shrink-0">{selectedDegree !== 'All' ? 'Merit (chosen degree):' : 'Merit range:'}</span><span className="font-bold text-emerald-700 dark:text-emerald-400">{(() => {
+                        const ds = degreesFor(meritIndex, uni);
+                        if (selectedDegree !== 'All') { const m = meritForDegree(ds, selectedDegree); return m ? formatPct(m.meritPct) : 'Not published'; }
+                        const r = meritRange(ds);
+                        return r ? formatRange(r) : `${uni.lastMeritCutoffPct}%`;
+                      })()}</span></div>
                       <div className="flex justify-between gap-2"><span className="text-slate-500 dark:text-slate-400 shrink-0">Hostel:</span><span className="font-semibold">{uni.hasHostel ? 'Available' : 'No'}</span></div>
                     </div>
+                    {degreesFor(meritIndex, uni).length > 0 && (
+                      <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-1.5">
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-black uppercase tracking-wider block">Merit by degree</span>
+                        <ul className="text-sm space-y-0.5">
+                          {degreesFor(meritIndex, uni).map((d) => (
+                            <li key={d.programName} className="flex justify-between gap-2">
+                              <span className="truncate text-slate-600 dark:text-slate-400" title={d.programName}>{d.programName}</span>
+                              <span className="font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">{formatPct(d.meritPct)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                     <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-1.5">
                       <span className="text-[11px] text-slate-500 dark:text-slate-400 font-black uppercase tracking-wider block">Programs Offered</span>
                       <ul className="list-disc list-inside text-slate-600 dark:text-slate-400 text-sm space-y-0.5 pl-1">
