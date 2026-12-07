@@ -69,6 +69,8 @@ export function PricingScreen() {
 
   const premium = me?.tier === 'premium';
   const pending = me?.pending;
+  const sub = me?.subscription || null;
+  const daysLeft = me?.expiresAt ? Math.max(0, Math.ceil((new Date(me.expiresAt).getTime() - Date.now()) / 86_400_000)) : null;
   const monthly = plans?.find((p) => p.slug === 'premium');
 
   const withdraw = async () => {
@@ -92,12 +94,47 @@ export function PricingScreen() {
       {!!notice && <View style={[styles.banner, styles.bannerOk]}><CheckCircle2 size={16} color="#047857" /><Text style={{ color: '#047857', flex: 1, fontSize: FontSize.sm }}>{notice}</Text></View>}
       {!!error && <View style={[styles.banner, styles.bannerErr]} accessibilityRole="alert"><AlertCircle size={16} color="#b91c1c" /><Text style={{ color: '#b91c1c', flex: 1, fontSize: FontSize.sm }}>{error}</Text></View>}
 
-      {me && (
-        <View style={[card, { flexDirection: 'row', alignItems: 'center', gap: Spacing.md }, premium && { borderColor: 'rgba(16,185,129,0.5)' }]}>
-          <View style={[styles.crownBox, { backgroundColor: premium ? 'rgba(16,185,129,0.15)' : c.surface2 }]}><Crown size={20} color={premium ? GREEN : c.muted} /></View>
+      {me && premium && (
+        <View style={[card, { borderColor: 'rgba(245,158,11,0.55)', backgroundColor: 'rgba(245,158,11,0.07)', gap: Spacing.md }]} accessibilityLabel="Your subscription">
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md }}>
+            <View style={[styles.crownBox, { backgroundColor: 'rgba(245,158,11,0.18)' }]}><Crown size={20} color="#b45309" /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: '#b45309', fontSize: FontSize.xs, fontWeight: FontWeight.bold, letterSpacing: 0.5 }}>YOUR SUBSCRIPTION</Text>
+              <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.base }}>{me.planName}</Text>
+            </View>
+            <View style={styles.activePill}><CheckCircle2 size={13} color="#047857" /><Text style={{ color: '#047857', fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>Active</Text></View>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: Spacing.sm }}>
+            {([
+              ['Started', fmtDate(sub?.startedAt)],
+              ['Valid until', fmtDate(me.expiresAt)],
+              ['Days left', daysLeft != null ? `${daysLeft} day${daysLeft === 1 ? '' : 's'}` : ''],
+              ['Amount paid', sub?.amountPkr != null ? rs(sub.amountPkr) : ''],
+              ['Paid with', METHOD_LABEL[sub?.provider] || sub?.provider || ''],
+              ['Approved on', fmtDate(sub?.approvedAt || sub?.paidAt)],
+            ] as [string, string][]).filter(([, v]) => v).map(([k, v]) => (
+              <View key={k} style={{ width: '50%', gap: 1 }}>
+                <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{k}</Text>
+                <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>{v}</Text>
+              </View>
+            ))}
+          </View>
+          {!!sub?.transactionId && (
+            <View style={{ gap: 1 }}>
+              <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Transaction ID</Text>
+              <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' }}>{sub.transactionId}</Text>
+            </View>
+          )}
+          <Text style={{ color: c.muted, fontSize: FontSize.xs }}>All Premium features are unlocked. Paying again before it ends adds time to your plan.</Text>
+        </View>
+      )}
+
+      {me && !premium && (
+        <View style={[card, { flexDirection: 'row', alignItems: 'center', gap: Spacing.md }]}>
+          <View style={[styles.crownBox, { backgroundColor: c.surface2 }]}><Crown size={20} color={c.muted} /></View>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.base }}>{premium ? me.planName : 'Free plan'}</Text>
-            <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{premium ? `Active until ${fmtDate(me.expiresAt)}. Paying again adds time to your plan.` : 'You are on the Free plan.'}</Text>
+            <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.base }}>Free plan</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.sm }}>You are on the Free plan.</Text>
           </View>
         </View>
       )}
@@ -354,6 +391,7 @@ function Checkout({ plan, methods, instructions, email, onClose, onDone }: { pla
 }
 
 const styles = StyleSheet.create({
+  activePill: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(16,185,129,0.14)' },
   content: { padding: Spacing.lg, paddingBottom: 60, gap: Spacing.lg },
   card: { borderRadius: Radius['2xl'], borderWidth: 1, padding: Spacing.lg },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: Spacing.md, borderRadius: Radius.lg, borderWidth: 1 },
