@@ -2006,9 +2006,16 @@ if (process.env.NODE_ENV === 'production') {
 app.use((err: any, _req: any, res: any, _next: any) => {
   const isProd = process.env.NODE_ENV === 'production';
   console.error(`[${new Date().toISOString()}] Unhandled error:`, err.message);
-  res.status(err.status || 500).json({
-    error: isProd ? 'An unexpected error occurred. Please try again.' : err.message || 'Internal server error',
-    code: err.code || 'INTERNAL_ERROR',
+  const status = Number(err.status || err.statusCode) || 500;
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ error: 'The request body is not valid JSON.', code: 'BAD_JSON' });
+  }
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ error: 'The request is too large.', code: 'TOO_LARGE' });
+  }
+  res.status(status).json({
+    error: isProd && status >= 500 ? 'An unexpected error occurred. Please try again.' : err.message || 'Internal server error',
+    code: err.code || (status >= 500 ? 'INTERNAL_ERROR' : 'BAD_REQUEST'),
   });
 });
 
