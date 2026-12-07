@@ -219,8 +219,9 @@ export function ChatbotTab({ profile = {}, lang }) {
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    // Fixed height container — does NOT grow the page; chat stays in viewport
-    <div className="ns-page-wrapper w-full flex flex-col gap-5 min-w-0" style={{ height: 'calc(100vh - 9.5rem)', minHeight: '520px' }}>
+    // Fills the screen below the top bar. On short or zoomed-in screens the page
+    // scrolls a little instead of squeezing the conversation into a thin strip.
+    <div className="ns-page-wrapper w-full flex flex-col gap-3 min-w-0" style={{ height: 'calc(100dvh - 6.5rem)', minHeight: '760px' }}>
       {showVoiceAssistant ? (
         <motion.div
           initial={{ opacity: 0, y: 4 }}
@@ -448,7 +449,7 @@ export function ChatbotTab({ profile = {}, lang }) {
                     </div>
                   )}
                   <div
-                    className={`max-w-[88%] sm:max-w-[78%] px-4 py-3 rounded-2xl text-xs sm:text-sm leading-relaxed shadow-sm min-w-0 ${
+                    className={`max-w-[94%] sm:max-w-[85%] px-4 py-3 sm:px-5 sm:py-4 rounded-2xl text-sm sm:text-[15px] leading-7 shadow-sm min-w-0 ${
                       isAi
                         ? msg.isOffline || msg.isRateLimited
                           ? 'bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-slate-900 dark:text-slate-100 rounded-tl-md'
@@ -531,7 +532,7 @@ export function ChatbotTab({ profile = {}, lang }) {
               onKeyDown={handleKeyDown}
               placeholder={chatbotCopy.inputPlaceholder}
               aria-label="Type your question for the AI counselor. Press Enter to send, Shift+Enter for newline."
-              className="flex-1 px-3 py-2 border-0 focus:ring-0 text-xs sm:text-sm text-slate-900 dark:text-white bg-transparent resize-none outline-none leading-relaxed focus-visible:outline-none"
+              className="flex-1 px-3 py-2 border-0 focus:ring-0 text-sm sm:text-base text-slate-900 dark:text-white bg-transparent resize-none outline-none leading-relaxed focus-visible:outline-none"
               style={{ minHeight: '36px', maxHeight: '96px' }}
             />
             <button
