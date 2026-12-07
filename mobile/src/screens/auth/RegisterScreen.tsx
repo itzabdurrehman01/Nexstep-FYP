@@ -90,7 +90,7 @@ export function RegisterScreen({ onNavigateLogin }: { onNavigateLogin: () => voi
 
   return (
     <SafeAreaView style={[styles.root, { backgroundColor: c.bg }]}>
-      <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.root} behavior="padding">
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.logo}><Text style={styles.logoText}>NS</Text></View>
           <Text style={[styles.title, { color: c.text }]}>{step === 'otp' ? 'Verify your email' : 'Create account'}</Text>

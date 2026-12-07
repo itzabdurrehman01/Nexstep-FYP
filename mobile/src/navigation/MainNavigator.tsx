@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { ActivityIndicator, BackHandler, View, Text, StyleSheet, StatusBar, TouchableOpacity, Modal, ScrollView, TextInput } from 'react-native';
+import { ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Platform, View, Text, StyleSheet, StatusBar, TouchableOpacity, Modal, ScrollView, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, ChevronRight, Crown, Languages, LogOut, Moon, Search, Sun, X } from 'lucide-react-native';
 import { TabBar } from '../components/TabBar';
@@ -49,6 +49,13 @@ export function MainNavigator() {
   const [navHistory, setNavHistory] = useState<string[]>([homeTab]);
   const [isServicesOpen, setIsServicesOpen] = useState(false);
   const [pageQuery, setPageQuery] = useState('');
+
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboardOpen(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardOpen(false));
+    return () => { show.remove(); hide.remove(); };
+  }, []);
 
   useEffect(() => {
     if (role !== 'STUDENT') {
@@ -165,7 +172,9 @@ export function MainNavigator() {
         </View>
       )}
 
-      {/* Main Screen Router */}
+      {/* Main Screen Router. Android draws edge-to-edge (Expo SDK 58), so the window
+          no longer shrinks for the keyboard: lift the screens above it here, once for all. */}
+      <KeyboardAvoidingView style={styles.content} behavior={Platform.OS === 'android' ? 'padding' : undefined}>
       <View style={styles.content}>
         {visibleTab === 'home' && <DashboardScreen onNavigate={handleNavigate} />}
         {visibleTab === 'workspace' && <MentorPortalScreen />}
@@ -212,8 +221,9 @@ export function MainNavigator() {
         {visibleTab === 'entryTestPrep' && <EntryTestPrepScreen />}
       </View>
 
-      {/* Bottom Dock Navigation */}
-      <TabBar activeTab={visibleTab} onTabPress={handleNavigate} dark={dark} role={role} level={level} moreOpen={isServicesOpen} />
+      {/* Bottom Dock Navigation (hidden while typing so the text box has room) */}
+      {!keyboardOpen && <TabBar activeTab={visibleTab} onTabPress={handleNavigate} dark={dark} role={role} level={level} moreOpen={isServicesOpen} />}
+      </KeyboardAvoidingView>
 
       {/* All Services Quick Launcher Drawer Modal */}
       {/* onRequestClose: Android Back closes the menu through our state, so More can reopen it. */}
