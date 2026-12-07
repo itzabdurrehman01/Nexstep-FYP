@@ -41,7 +41,7 @@ import { COURSES_REAL } from './src/data/realData/courses.js';
 import { SCHOLARSHIPS_ADDITIONAL } from './src/data/realData/scholarships.js';
 
 import { authRouter }          from './src/routes/auth.routes.js';
-import { userRouter, ensureProfileExtras } from './src/routes/user.routes.js';
+import { userRouter, ensureProfileExtras, requireSetup } from './src/routes/user.routes.js';
 import { roadmapRouter }       from './src/routes/roadmap.routes.js';
 import { interviewsRouter }    from './src/routes/interviews.routes.js';
 import { conversationsRouter } from './src/routes/conversations.routes.js';
@@ -1027,6 +1027,14 @@ app.use('/api/auth', authLimiter, authRouter);
 app.use('/api/admin-auth', adminAuthRouter);
 app.use('/api/payments', manualPaymentsRouter);
 app.use('/api/payments', paymentsRouter);
+
+// First-time setup order for signed-in students: class → onboarding → RIASEC quiz → everything else.
+// Guests are not affected (these pages need sign-in anyway); mentors and admins are always set up.
+app.use('/api/riasec/generate', optionalAuth(), requireSetup('riasec'));
+for (const path of ['/api/career-ai', '/api/recommendations', '/api/career', '/api/roadmap', '/api/mock-interviews', '/api/interview', '/api/interviews']) {
+  app.use(path, optionalAuth(), requireSetup('done'));
+}
+
 app.use('/api/career-ai', careerAiRouter);
 
 // Institution choices for the "School / college / university" field, matched to the class:

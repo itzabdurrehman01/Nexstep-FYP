@@ -46,9 +46,63 @@ export function ensureProfileExtras(): Promise<void> {
       ALTER TABLE profiles ADD COLUMN IF NOT EXISTS mentor_profile  JSONB NOT NULL DEFAULT '{}';
       ALTER TABLE profiles ADD COLUMN IF NOT EXISTS guidance        JSONB NOT NULL DEFAULT '{}';
       ALTER TABLE users    ADD COLUMN IF NOT EXISTS phone           VARCHAR(50);
+      -- Set when the student finishes the onboarding form. Added once; students who had
+      -- already filled in their city and province count as onboarded.
+      DO $$ BEGIN
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'profiles' AND column_name = 'onboarded_at') THEN
+          ALTER TABLE profiles ADD COLUMN onboarded_at TIMESTAMPTZ;
+          UPDATE profiles SET onboarded_at = COALESCE(updated_at, NOW())
+            WHERE NULLIF(btrim(city), '') IS NOT NULL AND NULLIF(btrim(province), '') IS NOT NULL;
+        END IF;
+      END $$;
     `).then(() => undefined).catch((err) => { extrasReady = null; throw err; });
   }
   return extrasReady;
+}
+
+/**
+ * Where a student is in first-time setup. Pages open in this order:
+ *   class (choose class / level) → onboarding (profile form) → riasec (interest quiz) → done.
+ * Mentors and admins are always 'done'.
+ */
+export type SetupStage = 'class' | 'onboarding' | 'riasec' | 'done';
+export function setupStageOf(p: { role?: string | null; level?: string | null; onboarded?: boolean; riasec?: string | null }): SetupStage {
+  if (String(p.role || 'STUDENT').toUpperCase() !== 'STUDENT') return 'done';
+  if (!p.level) return 'class';
+  if (!p.onboarded) return 'onboarding';
+  if (!String(p.riasec || '').trim()) return 'riasec';
+  return 'done';
+}
+const STAGE_ORDER: SetupStage[] = ['class', 'onboarding', 'riasec', 'done'];
+export const stageReached = (stage: SetupStage, needed: SetupStage) => STAGE_ORDER.indexOf(stage) >= STAGE_ORDER.indexOf(needed);
+
+/** The signed-in user's setup stage, read fresh from the database. */
+export async function loadSetupStage(uid: string, role?: string | null): Promise<SetupStage> {
+  await ensureProfileExtras();
+  const row = await queryOne<any>(`SELECT onboarded_at, top_riasec_cluster FROM profiles WHERE user_id = $1`, [uid]);
+  const education = await loadEducation(uid).catch(() => null);
+  return setupStageOf({ role, level: education?.level ?? null, onboarded: !!row?.onboarded_at, riasec: row?.top_riasec_cluster });
+}
+
+const SETUP_MESSAGE: Record<SetupStage, string> = {
+  class: 'Choose your class first.',
+  onboarding: 'Complete your profile (onboarding) first.',
+  riasec: 'Take the RIASEC interest quiz first.',
+  done: '',
+};
+/** 409 SETUP_REQUIRED unless the student has finished setup up to `needed`. */
+export function requireSetup(needed: SetupStage) {
+  return async (req: Request, res: Response, next: () => void) => {
+    try {
+      if (!req.user) return next();
+      const stage = await loadSetupStage(req.user.id, req.user.role);
+      if (stageReached(stage, needed)) return next();
+      res.status(409).json({ error: SETUP_MESSAGE[stage], code: 'SETUP_REQUIRED', setupStage: stage });
+    } catch (err: any) {
+      console.error('[setup gate]', err?.message);
+      next();
+    }
+  };
 }
 
 const str = (v: unknown, max: number) => (v === undefined || v === null ? null : String(v).trim().slice(0, max));
@@ -135,7 +189,7 @@ async function replaceSkills(userId: string, skills: unknown[]): Promise<Profile
   }
 }
 
-const PROFILE_SELECT = `SELECT p.*, u.first_name, u.last_name, u.email, u.phone AS user_phone, u.avatar_url AS user_avatar
+const PROFILE_SELECT = `SELECT p.*, u.first_name, u.last_name, u.email, u.role AS user_role, u.phone AS user_phone, u.avatar_url AS user_avatar
        FROM profiles p JOIN users u ON u.id = p.user_id
        WHERE p.user_id = $1`;
 
@@ -187,6 +241,9 @@ export async function loadProfilePayload(uid: string) {
     avatarUrl:      profile.avatar_url || profile.user_avatar,
     bio:            profile.bio,
     skills:         skills.map((s: any) => ({ name: s.name, level: s.level, category: s.category })),
+    onboarded:      !!profile.onboarded_at,
+    onboardedAt:    profile.onboarded_at || null,
+    setupStage:     setupStageOf({ role: profile.user_role, level: education?.level ?? null, onboarded: !!profile.onboarded_at, riasec: profile.top_riasec_cluster }),
   };
 }
 
@@ -364,6 +421,24 @@ router.put('/profile', async (req: Request, res: Response) => {
         }
         invalidateUserCache(req.user!.clerkUserId);
       }
+    }
+
+    // The onboarding form sends completeOnboarding: true. It counts only when the class is
+    // chosen and the required details are saved.
+    if (b.completeOnboarding === true) {
+      const row = await queryOne<any>(
+        `SELECT u.first_name, p.city, p.province FROM profiles p JOIN users u ON u.id = p.user_id WHERE p.user_id = $1`, [uid]);
+      const education = await loadEducation(uid).catch(() => null);
+      const missing = [
+        !education?.level && 'class',
+        !String(row?.first_name || '').trim() && 'first name',
+        !String(row?.city || '').trim() && 'city',
+        !String(row?.province || '').trim() && 'province',
+      ].filter(Boolean);
+      if (missing.length) {
+        return res.status(400).json({ error: `To finish onboarding, add your ${missing.join(', ')}.`, code: 'ONBOARDING_INCOMPLETE', missing });
+      }
+      await query(`UPDATE profiles SET onboarded_at = COALESCE(onboarded_at, NOW()) WHERE user_id = $1`, [uid]);
     }
 
     if (Array.isArray(b.skills)) {
@@ -601,7 +676,7 @@ router.get('/quiz-results', async (req: Request, res: Response) => {
   }
 });
 
-router.post('/quiz-results', async (req: Request, res: Response) => {
+router.post('/quiz-results', requireSetup('riasec'), async (req: Request, res: Response) => {
   try {
     const { code, topTrait, streamRecommendation, fullScores } = req.body;
     const row = await queryOne<any>(
