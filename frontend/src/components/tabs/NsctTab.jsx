@@ -5,6 +5,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { profileStream } from '../../config/educationLevels.js';
+import { Link } from 'react-router-dom';
+import { INDUS_URL } from './IndusTechTab.jsx';
 
 /** The student's BS stream → NSCT programme paper code. */
 const STREAM_TO_CODE = {
@@ -278,6 +280,17 @@ export function NsctTab({ profile }) {
             <div className="mt-3 flex flex-wrap gap-3">
               <a href={info.portalUrl} target="_blank" rel="noopener noreferrer" className="ns-btn-solid px-4 py-2 rounded-xl text-sm inline-flex items-center gap-1">Official NSCT portal <ExternalLink className="w-4 h-4" /></a>
               <a href={info.frameworkUrl} target="_blank" rel="noopener noreferrer" className="ns-btn ns-btn-ghost px-4 py-2 rounded-xl text-sm inline-flex items-center gap-1">HEC framework (PDF) <ExternalLink className="w-4 h-4" /></a>
+            </div>
+          </Card>
+          <Card className="border-emerald-200 dark:border-emerald-900">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">After the NSCT: INDUS Tech Connect</h2>
+            <p className="text-sm text-slate-700 dark:text-slate-300 mt-2">
+              INDUS Tech Connect is the national IT talent platform of PSEB (Ministry of IT &amp; Telecom). It is free for students and
+              brings IT jobs, trainings, projects, scholarships and mentorships together, with a verified profile employers can trust.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <Link to="/indus-tech-connect" className="ns-btn ns-btn-ghost px-4 py-2 rounded-xl text-sm">Read the introduction</Link>
+              <a href={INDUS_URL} target="_blank" rel="noopener noreferrer" className="ns-btn-solid px-4 py-2 rounded-xl text-sm inline-flex items-center gap-1">Visit industechconnect.pk <ExternalLink className="w-4 h-4" /></a>
             </div>
           </Card>
           <Card>

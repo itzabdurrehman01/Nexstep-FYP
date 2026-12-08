@@ -52,6 +52,8 @@ const MentorPortalTab = lazyNamed(() => import('./components/tabs/MentorPortalTa
 const PricingTab = lazyNamed(() => import('./components/tabs/PricingTab.jsx'), 'PricingTab');
 const EntryTestPrepTab = lazyNamed(() => import('./components/tabs/EntryTestPrepTab.jsx'), 'EntryTestPrepTab');
 const NsctTab = lazyNamed(() => import('./components/tabs/NsctTab.jsx'), 'NsctTab');
+const CvMatchTab = lazyNamed(() => import('./components/tabs/CvMatchTab.jsx'), 'CvMatchTab');
+const IndusTechTab = lazyNamed(() => import('./components/tabs/IndusTechTab.jsx'), 'IndusTechTab');
 const MeritCalculatorTab = lazyNamed(() => import('./components/tabs/MeritCalculatorTab.jsx'), 'MeritCalculatorTab');
 const ProgressTrackerTab = lazyNamed(() => import('./components/tabs/ProgressTrackerTab.jsx'), 'ProgressTrackerTab');
 const AdminPortal = lazyNamed(() => import('./admin/AdminPortal.jsx'), 'AdminPortal');
@@ -108,6 +110,8 @@ const TAB_TO_PATH = {
   pricing: '/pricing',
   entryTestPrep: '/entry-test-prep',
   nsct: '/nsct',
+  indusTech: '/indus-tech-connect',
+  cvMatch: '/cv-match',
   meritCalculator: '/merit-calculator',
   progressTracker: '/progress-tracker',
 };
@@ -160,6 +164,8 @@ const PATH_TO_TAB = {
   '/pricing': 'pricing',
   '/entry-test-prep': 'entryTestPrep',
   '/nsct': 'nsct',
+  '/indus-tech-connect': 'indusTech',
+  '/cv-match': 'cvMatch',
   '/merit-calculator': 'meritCalculator',
   '/progress-tracker': 'progressTracker',
 };
@@ -562,6 +568,8 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
                   <Route path="/pricing" element={<PricingTab profile={profile} onUpdateProfile={handleUpdateProfile} onNavigate={handleSelectTab} lang={lang} />} />
                   <Route path="/entry-test-prep" element={<ProtectedRoute><EntryTestPrepTab profile={profile} lang={lang} /></ProtectedRoute>} />
                   <Route path="/nsct" element={<ProtectedRoute><NsctTab profile={profile} lang={lang} /></ProtectedRoute>} />
+                  <Route path="/indus-tech-connect" element={<ProtectedRoute><IndusTechTab /></ProtectedRoute>} />
+                  <Route path="/cv-match" element={<ProtectedRoute><CvMatchTab /></ProtectedRoute>} />
                   <Route path="/merit-calculator" element={<MeritCalculatorTab profile={profile} lang={lang} />} />
                   <Route path="/progress-tracker" element={<ProtectedRoute><ProgressTrackerTab profile={profile} lang={lang} onNavigate={handleSelectTab} /></ProtectedRoute>} />
                   <Route path="/about" element={<AboutPage onNavigate={handleSelectTab} lang={lang} />} />

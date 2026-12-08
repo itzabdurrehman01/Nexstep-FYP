@@ -9,7 +9,7 @@ import {
   Building2, GraduationCap, Calculator, ClipboardList, Layers, School, Globe2,
   Briefcase, BookOpen, Wrench, FileText, Mic, Bot, AudioLines,
   Users, UserRound, BarChart3, CalendarDays, Settings, LifeBuoy,
-  Crown, UserCog, Compass, BadgeCheck,
+  Crown, UserCog, Compass, BadgeCheck, Network, ScanSearch,
 } from 'lucide-react';
 
 /** Every navigable page, defined once. */
@@ -35,9 +35,11 @@ export const NAV_ITEMS = {
   transnational:   { label: 'Study Abroad',       labelUr: 'بیرون ملک تعلیم',       icon: Globe2,          desc: 'Transnational pathways' },
 
   nsct:            { label: 'NSCT (HEC)',         labelUr: 'این ایس سی ٹی',         icon: BadgeCheck,      desc: 'HEC skills test: schedule, syllabus and mock tests' },
+  indusTech:       { label: 'INDUS Tech Connect', labelUr: 'انڈس ٹیک کنیکٹ',        icon: Network,         desc: 'PSEB national IT platform: jobs, trainings, mentors' },
   jobs:            { label: 'Jobs & Internships', labelUr: 'نوکریاں اور انٹرن شپ',  icon: Briefcase,       desc: 'Openings that match you' },
   courses:         { label: 'Courses',            labelUr: 'کورسز',                icon: BookOpen,        desc: 'Courses and certifications' },
   tevtaIt:         { label: 'TEVTA & IT',         labelUr: 'ٹیوٹا اور آئی ٹی',      icon: Wrench,          desc: 'Vocational and free IT courses' },
+  cvMatch:         { label: 'CV Match',           labelUr: 'سی وی میچ',             icon: ScanSearch,      desc: 'Upload your CV to find matching jobs and courses' },
   resume:          { label: 'Resume Builder',     labelUr: 'ریزیومے بلڈر',          icon: FileText,        desc: 'Build an ATS-friendly resume' },
   mockInterview:   { label: 'Mock Interview',     labelUr: 'پریکٹس انٹرویو',        icon: Mic,             desc: 'Practise with mentor feedback' },
 
@@ -61,7 +63,7 @@ const GROUPS_BY_ROLE = {
     { id: 'overview',  title: 'Overview',        titleUr: 'جائزہ',        items: ['dashboard', 'entryTestPrep', 'progressTracker', 'pathway', 'analytics', 'calendarNotif'] },
     { id: 'career',    title: 'Career',          titleUr: 'کیریئر',       items: ['careerAi', 'quiz', 'careerRoadmap', 'skillGap', 'degreeCareer'] },
     { id: 'education', title: 'Education',       titleUr: 'تعلیم',        items: ['universities', 'scholarships', 'meritCalculator', 'fscMapper', 'grade8Matric', 'transnational'] },
-    { id: 'skills',    title: 'Skills & Jobs',   titleUr: 'مہارتیں اور نوکریاں', items: ['nsct', 'jobs', 'courses', 'tevtaIt', 'resume', 'mockInterview'] },
+    { id: 'skills',    title: 'Skills & Jobs',   titleUr: 'مہارتیں اور نوکریاں', items: ['nsct', 'indusTech', 'jobs', 'courses', 'tevtaIt', 'cvMatch', 'resume', 'mockInterview'] },
     { id: 'assist',    title: 'AI Assistants',   titleUr: 'اے آئی معاون', items: ['aiChatbot', 'voiceAssistant'] },
     { id: 'people',    title: 'Community',       titleUr: 'کمیونٹی',      items: ['community', 'mentorship'] },
   ],

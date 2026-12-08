@@ -51,8 +51,8 @@ const BY_LEVEL = {
   class10:    ['careerAi', 'grade8Matric', 'fscMapper', 'degreeCareer', 'tevtaIt'],
   class11:    ['careerAi', 'careerRoadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'transnational', 'analytics'],
   class12:    ['careerAi', 'careerRoadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'mockInterview', 'transnational', 'analytics'],
-  dae:        ['careerAi', 'careerRoadmap', 'skillGap', 'universities', 'meritCalculator', 'jobs', 'tevtaIt', 'resume', 'mockInterview', 'analytics'],
-  university: ['careerAi', 'careerRoadmap', 'degreeCareer', 'skillGap', 'jobs', 'resume', 'mockInterview', 'universities', 'transnational', 'analytics', 'nsct'],
+  dae:        ['careerAi', 'careerRoadmap', 'skillGap', 'universities', 'meritCalculator', 'jobs', 'tevtaIt', 'cvMatch', 'resume', 'mockInterview', 'analytics'],
+  university: ['careerAi', 'careerRoadmap', 'degreeCareer', 'skillGap', 'jobs', 'resume', 'mockInterview', 'universities', 'transnational', 'analytics', 'nsct', 'indusTech', 'cvMatch'],
 };
 
 /** Account pages are always allowed. */
