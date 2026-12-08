@@ -54,6 +54,7 @@ import { usageRouter }         from './src/routes/usage.routes.js';
 import { feedbackRouter }      from './src/routes/feedback.routes.js';
 import { contactRouter }       from './src/routes/contact.routes.js';
 import { entryTestsRouter }    from './src/routes/entryTests.routes.js';
+import { createNsctRouter }    from './src/routes/nsct.routes.js';
 import { translationRouter }   from './src/routes/translation.routes.js';
 import { requireAuth, requirePlan, requireRole, optionalAuth } from './src/routes/auth.middleware.js';
 import { educationRouter, ensureEducationSchema, requestLevel, levelClause } from './src/routes/education.routes.js';
@@ -1163,6 +1164,12 @@ app.get('/api/degree-outcomes', (_req, res) => {
   });
 });
 app.use('/api/riasec', createRiasecRouter({
+  generate: (prompt) => generateGeminiContent(prompt, { fast: true }),
+  geminiEnabled,
+  aiLimiter,
+  aiQuota: aiQuota(),
+}));
+app.use('/api/nsct', createNsctRouter({
   generate: (prompt) => generateGeminiContent(prompt, { fast: true }),
   geminiEnabled,
   aiLimiter,
