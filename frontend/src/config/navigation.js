@@ -9,7 +9,7 @@ import {
   Building2, GraduationCap, Calculator, ClipboardList, Layers, School, Globe2,
   Briefcase, BookOpen, Wrench, FileText, Mic, Bot, AudioLines,
   Users, UserRound, BarChart3, CalendarDays, Settings, LifeBuoy,
-  Crown, UserCog, Compass,
+  Crown, UserCog, Compass, BadgeCheck,
 } from 'lucide-react';
 
 /** Every navigable page, defined once. */
@@ -34,6 +34,7 @@ export const NAV_ITEMS = {
   grade8Matric:    { label: 'Grade 8 & Matric',   labelUr: 'گریڈ 8 اور میٹرک',     icon: School,          desc: 'Early subject guidance' },
   transnational:   { label: 'Study Abroad',       labelUr: 'بیرون ملک تعلیم',       icon: Globe2,          desc: 'Transnational pathways' },
 
+  nsct:            { label: 'NSCT (HEC)',         labelUr: 'این ایس سی ٹی',         icon: BadgeCheck,      desc: 'HEC skills test: schedule, syllabus and mock tests' },
   jobs:            { label: 'Jobs & Internships', labelUr: 'نوکریاں اور انٹرن شپ',  icon: Briefcase,       desc: 'Openings that match you' },
   courses:         { label: 'Courses',            labelUr: 'کورسز',                icon: BookOpen,        desc: 'Courses and certifications' },
   tevtaIt:         { label: 'TEVTA & IT',         labelUr: 'ٹیوٹا اور آئی ٹی',      icon: Wrench,          desc: 'Vocational and free IT courses' },
@@ -60,7 +61,7 @@ const GROUPS_BY_ROLE = {
     { id: 'overview',  title: 'Overview',        titleUr: 'جائزہ',        items: ['dashboard', 'entryTestPrep', 'progressTracker', 'pathway', 'analytics', 'calendarNotif'] },
     { id: 'career',    title: 'Career',          titleUr: 'کیریئر',       items: ['careerAi', 'quiz', 'careerRoadmap', 'skillGap', 'degreeCareer'] },
     { id: 'education', title: 'Education',       titleUr: 'تعلیم',        items: ['universities', 'scholarships', 'meritCalculator', 'fscMapper', 'grade8Matric', 'transnational'] },
-    { id: 'skills',    title: 'Skills & Jobs',   titleUr: 'مہارتیں اور نوکریاں', items: ['jobs', 'courses', 'tevtaIt', 'resume', 'mockInterview'] },
+    { id: 'skills',    title: 'Skills & Jobs',   titleUr: 'مہارتیں اور نوکریاں', items: ['nsct', 'jobs', 'courses', 'tevtaIt', 'resume', 'mockInterview'] },
     { id: 'assist',    title: 'AI Assistants',   titleUr: 'اے آئی معاون', items: ['aiChatbot', 'voiceAssistant'] },
     { id: 'people',    title: 'Community',       titleUr: 'کمیونٹی',      items: ['community', 'mentorship'] },
   ],

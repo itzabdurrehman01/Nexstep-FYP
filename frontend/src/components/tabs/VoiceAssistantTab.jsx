@@ -70,7 +70,7 @@ export function VoiceAssistantTab({ profile, lang = 'en' }) {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.32 }}
-            className="ns-card p-5 sm:p-6"
+            className="min-w-0"
             aria-live="polite"
             onErrorCapture={(e) => setComponentError(e?.message || 'Voice module failed to initialize')}
           >

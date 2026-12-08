@@ -51,6 +51,7 @@ const ContactPage = lazyNamed(() => import('./components/tabs/InfoPages.jsx'), '
 const MentorPortalTab = lazyNamed(() => import('./components/tabs/MentorPortalTab.jsx'), 'MentorPortalTab');
 const PricingTab = lazyNamed(() => import('./components/tabs/PricingTab.jsx'), 'PricingTab');
 const EntryTestPrepTab = lazyNamed(() => import('./components/tabs/EntryTestPrepTab.jsx'), 'EntryTestPrepTab');
+const NsctTab = lazyNamed(() => import('./components/tabs/NsctTab.jsx'), 'NsctTab');
 const MeritCalculatorTab = lazyNamed(() => import('./components/tabs/MeritCalculatorTab.jsx'), 'MeritCalculatorTab');
 const ProgressTrackerTab = lazyNamed(() => import('./components/tabs/ProgressTrackerTab.jsx'), 'ProgressTrackerTab');
 const AdminPortal = lazyNamed(() => import('./admin/AdminPortal.jsx'), 'AdminPortal');
@@ -106,6 +107,7 @@ const TAB_TO_PATH = {
   mentorPortal: '/portal/mentor',
   pricing: '/pricing',
   entryTestPrep: '/entry-test-prep',
+  nsct: '/nsct',
   meritCalculator: '/merit-calculator',
   progressTracker: '/progress-tracker',
 };
@@ -157,6 +159,7 @@ const PATH_TO_TAB = {
   '/mentor-portal': 'mentorPortal',
   '/pricing': 'pricing',
   '/entry-test-prep': 'entryTestPrep',
+  '/nsct': 'nsct',
   '/merit-calculator': 'meritCalculator',
   '/progress-tracker': 'progressTracker',
 };
@@ -558,6 +561,7 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
                   <Route path="/mentor-portal" element={<Navigate to="/portal/mentor" replace />} />
                   <Route path="/pricing" element={<PricingTab profile={profile} onUpdateProfile={handleUpdateProfile} onNavigate={handleSelectTab} lang={lang} />} />
                   <Route path="/entry-test-prep" element={<ProtectedRoute><EntryTestPrepTab profile={profile} lang={lang} /></ProtectedRoute>} />
+                  <Route path="/nsct" element={<ProtectedRoute><NsctTab profile={profile} lang={lang} /></ProtectedRoute>} />
                   <Route path="/merit-calculator" element={<MeritCalculatorTab profile={profile} lang={lang} />} />
                   <Route path="/progress-tracker" element={<ProtectedRoute><ProgressTrackerTab profile={profile} lang={lang} onNavigate={handleSelectTab} /></ProtectedRoute>} />
                   <Route path="/about" element={<AboutPage onNavigate={handleSelectTab} lang={lang} />} />

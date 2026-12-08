@@ -52,7 +52,7 @@ const BY_LEVEL = {
   class11:    ['careerAi', 'careerRoadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'transnational', 'analytics'],
   class12:    ['careerAi', 'careerRoadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'mockInterview', 'transnational', 'analytics'],
   dae:        ['careerAi', 'careerRoadmap', 'skillGap', 'universities', 'meritCalculator', 'jobs', 'tevtaIt', 'resume', 'mockInterview', 'analytics'],
-  university: ['careerAi', 'careerRoadmap', 'degreeCareer', 'skillGap', 'jobs', 'resume', 'mockInterview', 'universities', 'transnational', 'analytics'],
+  university: ['careerAi', 'careerRoadmap', 'degreeCareer', 'skillGap', 'jobs', 'resume', 'mockInterview', 'universities', 'transnational', 'analytics', 'nsct'],
 };
 
 /** Account pages are always allowed. */
