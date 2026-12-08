@@ -56,6 +56,7 @@ import { contactRouter }       from './src/routes/contact.routes.js';
 import { entryTestsRouter }    from './src/routes/entryTests.routes.js';
 import { createNsctRouter }    from './src/routes/nsct.routes.js';
 import { createCvRouter }      from './src/routes/cv.routes.js';
+import { createWebImportRouter } from './src/routes/webImport.routes.js';
 import { translationRouter }   from './src/routes/translation.routes.js';
 import { requireAuth, requirePlan, requireRole, optionalAuth } from './src/routes/auth.middleware.js';
 import { educationRouter, ensureEducationSchema, requestLevel, levelClause } from './src/routes/education.routes.js';
@@ -1742,6 +1743,8 @@ app.use('/api/roadmap', roadmapRouter);
 app.use('/api/interviews', interviewsRouter);
 app.use('/api/conversations', conversationsRouter);
 app.use('/api/mentor', mentorRouter);
+// Admin web import: safe fetch of one official page + Gemini extraction + review queue.
+app.use('/api/admin/web-import', requireAdmin, createWebImportRouter({ generate: (prompt) => generateGeminiContent(prompt, { fast: true }), geminiEnabled, limiter: aiLimiter }));
 app.use('/api/admin', adminRouter);
 
 // Quick health-check for Gemini — hit GET /api/chat/test to verify the key works

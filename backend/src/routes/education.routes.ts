@@ -507,6 +507,29 @@ function buildValues(def: ContentDef, body: any, partial: boolean) {
   return { cols, vals };
 }
 
+/** Content types an admin can add (also used by the web import review queue). */
+export const CONTENT_TYPES = Object.keys(CONTENT);
+/** The field names of one content type, for the web importer's AI prompt. */
+export function contentFields(type: string): Record<string, { kind: string; required: boolean }> {
+  const def = CONTENT[type];
+  return def ? Object.fromEntries(Object.entries(def.fields).map(([k, f]) => [k, { kind: f.kind, required: !!f.required }])) : {};
+}
+/** Creates one item with the same checks as the admin content form. Throws a message on bad data. */
+export async function createContent(type: string, body: any) {
+  const def = CONTENT[type];
+  if (!def) throw new Error('Unknown content type.');
+  await ensureEducationSchema();
+  try {
+    const { cols, vals } = buildValues(def, body ?? {}, false);
+    const placeholders = vals.map((_, i) => `$${i + 1}`).join(', ');
+    const row = await queryOne<any>(`INSERT INTO ${def.table} (${cols.join(', ')}) VALUES (${placeholders}) RETURNING *`, vals);
+    return rowToApi(def, row);
+  } catch (err: any) {
+    if (err instanceof ValidationError) throw Object.assign(new Error(err.message), { status: 400 });
+    throw err;
+  }
+}
+
 adminContentRouter.post('/content/:type', async (req, res) => {
   const def = CONTENT[req.params.type];
   try {
