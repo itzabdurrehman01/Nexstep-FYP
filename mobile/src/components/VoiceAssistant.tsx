@@ -144,8 +144,8 @@ export function VoiceAssistant({ profile, name, lang = 'en', onClose }: { profil
     if (!speechMuted) setTimeout(() => speakText(welcomeText, newLang), 200);
   };
 
-  const orbBg = isListening ? '#10b981' : isSpeaking ? '#059669' : isProcessing ? '#f59e0b' : '#1e293b';
-  const barColor = isListening ? '#059669' : isSpeaking ? '#10b981' : isProcessing ? '#f59e0b' : '#1e293b';
+  const orbBg = isListening ? '#10b981' : isSpeaking ? '#059669' : isProcessing ? '#f59e0b' : '#ecfdf5';
+  const barColor = isListening ? '#059669' : isSpeaking ? '#10b981' : isProcessing ? '#f59e0b' : '#cbd5e1';
 
   return (
     <View style={styles.shell}>
@@ -156,7 +156,7 @@ export function VoiceAssistant({ profile, name, lang = 'en', onClose }: { profil
           <View style={{ flex: 1 }}>
             <Text style={styles.h2}>NexStep AI Voice Assistant</Text>
             <Text style={styles.chip}>Bilingual Gemini</Text>
-            <Text style={{ color: '#94a3b8', fontSize: 12 }}>Conversational Career Counselor in English & اردو</Text>
+            <Text style={{ color: '#64748b', fontSize: 12 }}>Conversational Career Counselor in English & اردو</Text>
           </View>
         </View>
       </View>
@@ -165,18 +165,18 @@ export function VoiceAssistant({ profile, name, lang = 'en', onClose }: { profil
           {(['en-US', 'ur-PK'] as VLang[]).map((l) => (
             <TouchableOpacity key={l} onPress={() => handleLangSwitch(l)} accessibilityState={{ selected: voiceLang === l }}
               style={[styles.langPill, voiceLang === l && { backgroundColor: '#059669' }]}>
-              <Text style={{ color: voiceLang === l ? '#fff' : '#94a3b8', fontSize: 12, fontWeight: FontWeight.bold }}>{l === 'en-US' ? 'EN' : 'اردو'}</Text>
+              <Text style={{ color: voiceLang === l ? '#fff' : '#475569', fontSize: 12, fontWeight: FontWeight.bold }}>{l === 'en-US' ? 'EN' : 'اردو'}</Text>
             </TouchableOpacity>
           ))}
         </View>
         <TouchableOpacity onPress={() => { if (isSpeaking) stopSpeaking(); setSpeechMuted(!speechMuted); }}
           accessibilityLabel={speechMuted ? 'Unmute AI Voice' : 'Mute AI Voice'}
           style={[styles.iconBtn, speechMuted && { backgroundColor: 'rgba(239,68,68,0.2)', borderColor: 'rgba(239,68,68,0.4)' }]}>
-          {speechMuted ? <VolumeX size={16} color="#f87171" /> : <Volume2 size={16} color="#cbd5e1" />}
+          {speechMuted ? <VolumeX size={16} color="#f87171" /> : <Volume2 size={16} color="#475569" />}
         </TouchableOpacity>
         {onClose && (
           <TouchableOpacity onPress={onClose} accessibilityLabel="Close voice assistant" style={styles.iconBtn}>
-            <Text style={{ color: '#94a3b8', fontSize: 16 }}>×</Text>
+            <Text style={{ color: '#475569', fontSize: 16 }}>×</Text>
           </TouchableOpacity>
         )}
       </View>
@@ -184,8 +184,8 @@ export function VoiceAssistant({ profile, name, lang = 'en', onClose }: { profil
       {/* Stage */}
       <View style={styles.stage}>
         <TouchableOpacity onPress={toggleListening} accessibilityLabel={isListening ? 'Close voice input' : 'Tap to speak'}
-          style={[styles.orb, { backgroundColor: orbBg, borderColor: active ? 'rgba(16,185,129,0.3)' : '#334155' }]}>
-          {isListening ? <Mic size={48} color="#020617" /> : isSpeaking ? <Volume2 size={48} color="#fff" /> : isProcessing ? <Sparkles size={48} color="#020617" /> : <Mic size={48} color="#34d399" />}
+          style={[styles.orb, { backgroundColor: orbBg, borderColor: active ? 'rgba(16,185,129,0.3)' : '#d1fae5' }]}>
+          {isListening ? <Mic size={48} color="#020617" /> : isSpeaking ? <Volume2 size={48} color="#fff" /> : isProcessing ? <Sparkles size={48} color="#020617" /> : <Mic size={48} color="#059669" />}
         </TouchableOpacity>
 
         <View style={styles.eq}>
@@ -197,32 +197,32 @@ export function VoiceAssistant({ profile, name, lang = 'en', onClose }: { profil
         </View>
 
         {isListening ? (
-          <Text style={[styles.badge, { color: '#34d399', borderColor: 'rgba(16,185,129,0.4)', backgroundColor: 'rgba(16,185,129,0.2)' }]}>
+          <Text style={[styles.badge, { color: '#047857', borderColor: 'rgba(16,185,129,0.4)', backgroundColor: 'rgba(16,185,129,0.2)' }]}>
             LISTENING TO YOUR VOICE ({voiceLang === 'ur-PK' ? 'اردو' : 'ENGLISH'})...
           </Text>
         ) : isSpeaking ? (
-          <Text style={[styles.badge, { color: '#6ee7b7', borderColor: 'rgba(16,185,129,0.4)', backgroundColor: 'rgba(16,185,129,0.2)' }]}>NEXSTEP AI IS SPEAKING OUT LOUD...</Text>
+          <Text style={[styles.badge, { color: '#047857', borderColor: 'rgba(16,185,129,0.4)', backgroundColor: 'rgba(16,185,129,0.2)' }]}>NEXSTEP AI IS SPEAKING OUT LOUD...</Text>
         ) : isProcessing ? (
-          <Text style={[styles.badge, { color: '#fcd34d', borderColor: 'rgba(245,158,11,0.4)', backgroundColor: 'rgba(245,158,11,0.2)' }]}>THINKING & GENERATING COUNSELING RESPONSE...</Text>
+          <Text style={[styles.badge, { color: '#b45309', borderColor: 'rgba(245,158,11,0.4)', backgroundColor: 'rgba(245,158,11,0.2)' }]}>THINKING & GENERATING COUNSELING RESPONSE...</Text>
         ) : (
-          <Text style={{ color: '#94a3b8', fontSize: 12, fontWeight: FontWeight.bold, textAlign: 'center' }}>Tap the central microphone to speak or choose a sample question below.</Text>
+          <Text style={{ color: '#64748b', fontSize: 12, fontWeight: FontWeight.bold, textAlign: 'center' }}>Tap the central microphone to speak or choose a sample question below.</Text>
         )}
 
         {!!voiceNotice && (
           <View style={styles.notice} accessibilityRole="text">
-            <AlertCircle size={16} color="#fde68a" style={{ marginTop: 2 }} />
-            <Text style={{ flex: 1, color: '#fde68a', fontSize: 13 }}>{voiceNotice}</Text>
+            <AlertCircle size={16} color="#b45309" style={{ marginTop: 2 }} />
+            <Text style={{ flex: 1, color: '#92400e', fontSize: 13 }}>{voiceNotice}</Text>
           </View>
         )}
 
         {isListening && (
           <View style={{ width: '100%', gap: 8 }}>
-            <Text style={{ color: '#6ee7b7', fontSize: 12, fontWeight: FontWeight.bold, textAlign: 'center' }}>
+            <Text style={{ color: '#047857', fontSize: 12, fontWeight: FontWeight.bold, textAlign: 'center' }}>
               {voiceLang === 'ur-PK' ? 'کی بورڈ کے مائیک کو دبا کر بولیں — آپ کے الفاظ یہاں لکھے جائیں گے۔' : 'Tap the mic key on your keyboard and speak — your words are written here.'}
             </Text>
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end' }}>
               <TextInput ref={inputRef} value={spoken} onChangeText={setSpoken} multiline maxLength={1000}
-                placeholder={voiceLang === 'ur-PK' ? 'اپنا سوال بولیں یا لکھیں…' : 'Speak or type your question…'} placeholderTextColor="#64748b"
+                placeholder={voiceLang === 'ur-PK' ? 'اپنا سوال بولیں یا لکھیں…' : 'Speak or type your question…'} placeholderTextColor="#94a3b8"
                 accessibilityLabel="Your question" onSubmitEditing={sendSpoken}
                 style={styles.spokenInput} />
               <TouchableOpacity onPress={sendSpoken} disabled={spoken.trim().length < 2} accessibilityLabel="Send your question"
@@ -238,18 +238,18 @@ export function VoiceAssistant({ profile, name, lang = 'en', onClose }: { profil
       {/* Sample questions */}
       <View style={{ gap: 8 }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-          <Text style={{ color: '#94a3b8', fontSize: 12, fontWeight: FontWeight.bold, flex: 1 }}>{voiceLang === 'ur-PK' ? 'نمونہ سوالات (کلک کریں):' : 'Sample Voice Questions:'}</Text>
+          <Text style={{ color: '#475569', fontSize: 12, fontWeight: FontWeight.bold, flex: 1 }}>{voiceLang === 'ur-PK' ? 'نمونہ سوالات (کلک کریں):' : 'Sample Voice Questions:'}</Text>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Switch value={autoListen} onValueChange={setAutoListen} trackColor={{ true: '#10b981' }} accessibilityLabel="Continuous Hands-Free Mode" />
-            <Text style={{ color: '#94a3b8', fontSize: 11 }}>Continuous Hands-Free Mode</Text>
+            <Text style={{ color: '#475569', fontSize: 11 }}>Continuous Hands-Free Mode</Text>
           </View>
         </View>
         {samplePrompts.map((prompt) => (
           <TouchableOpacity key={prompt} disabled={isProcessing || isListening}
             onPress={() => { if (isSpeaking) stopSpeaking(); handleUserVoiceInput(prompt); }}
             style={[styles.prompt, (isProcessing || isListening) && { opacity: 0.5 }]}>
-            <Text numberOfLines={1} style={{ flex: 1, color: '#e2e8f0', fontSize: 12, fontWeight: FontWeight.semibold }}>{prompt}</Text>
-            <Mic size={14} color="#34d399" />
+            <Text numberOfLines={1} style={{ flex: 1, color: '#1e293b', fontSize: 12, fontWeight: FontWeight.semibold }}>{prompt}</Text>
+            <Mic size={14} color="#059669" />
           </TouchableOpacity>
         ))}
       </View>
@@ -259,7 +259,7 @@ export function VoiceAssistant({ profile, name, lang = 'en', onClose }: { profil
         <View style={styles.historyHead}>
           <Text style={{ color: '#64748b', fontSize: 11, fontWeight: FontWeight.extrabold, letterSpacing: 1.2 }}>VOICE TRANSCRIPT HISTORY</Text>
           <TouchableOpacity onPress={() => setConversation([conversation[0]])} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <RefreshCw size={12} color="#94a3b8" /><Text style={{ color: '#94a3b8', fontSize: 11 }}>Clear Log</Text>
+            <RefreshCw size={12} color="#64748b" /><Text style={{ color: '#64748b', fontSize: 11 }}>Clear Log</Text>
           </TouchableOpacity>
         </View>
         <ScrollView nestedScrollEnabled style={{ maxHeight: 260 }} contentContainerStyle={{ gap: 10 }}>
@@ -269,12 +269,12 @@ export function VoiceAssistant({ profile, name, lang = 'en', onClose }: { profil
               <View key={msg.id} style={{ flexDirection: 'row', gap: 8, justifyContent: isAi ? 'flex-start' : 'flex-end', alignItems: 'flex-start' }}>
                 {isAi && <View style={[styles.avatar, { backgroundColor: '#059669' }]}><Bot size={14} color="#fff" /></View>}
                 <View style={[styles.bubble, isAi ? styles.aiBubble : styles.userBubble]}>
-                  {isAi ? <ChatText text={msg.text} style={{ color: '#e2e8f0', fontSize: 12, lineHeight: 18 }} /> : <Text style={{ color: '#fff', fontSize: 12, fontWeight: FontWeight.medium }}>{msg.text}</Text>}
+                  {isAi ? <ChatText text={msg.text} style={{ color: '#1e293b', fontSize: 12, lineHeight: 18 }} /> : <Text style={{ color: '#fff', fontSize: 12, fontWeight: FontWeight.medium }}>{msg.text}</Text>}
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8, paddingTop: 4 }}>
-                    <Text style={{ color: isAi ? '#64748b' : '#a7f3d0', fontSize: 11 }}>{msg.timestamp}</Text>
+                    <Text style={{ color: isAi ? '#94a3b8' : '#d1fae5', fontSize: 11 }}>{msg.timestamp}</Text>
                   </View>
                 </View>
-                {!isAi && <View style={[styles.avatar, { backgroundColor: '#334155' }]}><User size={14} color="#fff" /></View>}
+                {!isAi && <View style={[styles.avatar, { backgroundColor: '#64748b' }]}><User size={14} color="#fff" /></View>}
               </View>
             );
           })}
@@ -285,27 +285,27 @@ export function VoiceAssistant({ profile, name, lang = 'en', onClose }: { profil
 }
 
 const styles = StyleSheet.create({
-  shell: { backgroundColor: '#0b1220', borderRadius: 24, borderWidth: 1, borderColor: '#1e293b', padding: Spacing.lg, gap: Spacing.md },
-  header: { flexDirection: 'row', alignItems: 'center', paddingBottom: Spacing.sm, borderBottomWidth: 1, borderBottomColor: '#1e293b' },
+  shell: { backgroundColor: '#ffffff', borderRadius: 24, borderWidth: 1, borderColor: '#e2e8f0', padding: Spacing.lg, gap: Spacing.md },
+  header: { flexDirection: 'row', alignItems: 'center', paddingBottom: Spacing.sm, borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
   botIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: '#059669', alignItems: 'center', justifyContent: 'center' },
-  liveDot: { position: 'absolute', top: -3, right: -3, width: 14, height: 14, borderRadius: 7, backgroundColor: '#34d399', borderWidth: 2, borderColor: '#0f172a' },
-  h2: { color: '#fff', fontSize: 17, fontWeight: FontWeight.extrabold },
-  chip: { alignSelf: 'flex-start', color: '#6ee7b7', fontSize: 11, fontWeight: FontWeight.bold, paddingHorizontal: 8, paddingVertical: 1, borderRadius: 999, borderWidth: 1, borderColor: 'rgba(16,185,129,0.3)', backgroundColor: 'rgba(16,185,129,0.2)', marginVertical: 2, overflow: 'hidden' },
-  langPills: { flexDirection: 'row', backgroundColor: '#1e293b', padding: 4, borderRadius: Radius.xl, borderWidth: 1, borderColor: '#334155' },
+  liveDot: { position: 'absolute', top: -3, right: -3, width: 14, height: 14, borderRadius: 7, backgroundColor: '#34d399', borderWidth: 2, borderColor: '#ffffff' },
+  h2: { color: '#0f172a', fontSize: 17, fontWeight: FontWeight.extrabold },
+  chip: { alignSelf: 'flex-start', color: '#047857', fontSize: 11, fontWeight: FontWeight.bold, paddingHorizontal: 8, paddingVertical: 1, borderRadius: 999, borderWidth: 1, borderColor: '#a7f3d0', backgroundColor: '#ecfdf5', marginVertical: 2, overflow: 'hidden' },
+  langPills: { flexDirection: 'row', backgroundColor: '#f1f5f9', padding: 4, borderRadius: Radius.xl, borderWidth: 1, borderColor: '#e2e8f0' },
   langPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.lg },
-  iconBtn: { padding: 8, borderRadius: Radius.xl, borderWidth: 1, borderColor: '#334155', backgroundColor: '#1e293b', minWidth: 34, alignItems: 'center' },
-  stage: { backgroundColor: 'rgba(2,6,23,0.6)', borderRadius: 24, borderWidth: 1, borderColor: 'rgba(30,41,59,0.8)', padding: Spacing.lg, alignItems: 'center', gap: Spacing.md },
+  iconBtn: { padding: 8, borderRadius: Radius.xl, borderWidth: 1, borderColor: '#e2e8f0', backgroundColor: '#f8fafc', minWidth: 34, alignItems: 'center' },
+  stage: { backgroundColor: '#f8fafc', borderRadius: 24, borderWidth: 1, borderColor: '#e2e8f0', padding: Spacing.lg, alignItems: 'center', gap: Spacing.md },
   orb: { width: 112, height: 112, borderRadius: 56, alignItems: 'center', justifyContent: 'center', borderWidth: 8 },
   eq: { height: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   badge: { fontSize: 11, fontWeight: FontWeight.extrabold, paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, borderWidth: 1, overflow: 'hidden', textAlign: 'center' },
-  notice: { width: '100%', flexDirection: 'row', gap: 8, padding: 12, borderRadius: 16, backgroundColor: 'rgba(245,158,11,0.1)', borderWidth: 1, borderColor: 'rgba(245,158,11,0.3)' },
-  spokenInput: { flex: 1, minHeight: 44, maxHeight: 120, color: '#fff', fontSize: 13, paddingHorizontal: 12, paddingVertical: 10, borderRadius: Radius.xl, borderWidth: 1, borderColor: '#334155', backgroundColor: '#0f172a' },
+  notice: { width: '100%', flexDirection: 'row', gap: 8, padding: 12, borderRadius: 16, backgroundColor: '#fffbeb', borderWidth: 1, borderColor: '#fde68a' },
+  spokenInput: { flex: 1, minHeight: 44, maxHeight: 120, color: '#0f172a', fontSize: 13, paddingHorizontal: 12, paddingVertical: 10, borderRadius: Radius.xl, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#ffffff' },
   sendBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#059669', alignItems: 'center', justifyContent: 'center' },
-  prompt: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 16, backgroundColor: 'rgba(30,41,59,0.8)', borderWidth: 1, borderColor: 'rgba(51,65,85,0.8)' },
-  history: { backgroundColor: 'rgba(2,6,23,0.8)', borderRadius: 16, borderWidth: 1, borderColor: '#1e293b', padding: Spacing.md, gap: 10 },
-  historyHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: '#1e293b' },
+  prompt: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderRadius: 16, backgroundColor: '#f8fafc', borderWidth: 1, borderColor: '#e2e8f0' },
+  history: { backgroundColor: '#ffffff', borderRadius: 16, borderWidth: 1, borderColor: '#e2e8f0', padding: Spacing.md, gap: 10 },
+  historyHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingBottom: 4, borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
   avatar: { width: 28, height: 28, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   bubble: { maxWidth: '85%', padding: 12, borderRadius: 16, gap: 4 },
-  aiBubble: { backgroundColor: '#0f172a', borderWidth: 1, borderColor: '#1e293b', borderTopLeftRadius: 0 },
+  aiBubble: { backgroundColor: '#f1f5f9', borderWidth: 1, borderColor: '#e2e8f0', borderTopLeftRadius: 0 },
   userBubble: { backgroundColor: '#059669', borderTopRightRadius: 0 },
 });

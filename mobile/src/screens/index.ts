@@ -22,6 +22,7 @@ export { TransnationalScreen } from './education/TransnationalScreen';
 export { JobsScreen } from './skills/JobsScreen';
 export { CoursesScreen } from './skills/CoursesScreen';
 export { TevtaItScreen } from './skills/TevtaItScreen';
+export { NsctScreen } from './education/NsctScreen';
 export { ResumeScreen } from './skills/ResumeScreen';
 export { MockInterviewScreen } from './skills/MockInterviewScreen';
 
