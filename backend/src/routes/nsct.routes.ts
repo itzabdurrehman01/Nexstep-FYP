@@ -200,12 +200,26 @@ export function createNsctRouter(deps: NsctDeps) {
     try {
       const parts = batches(plan);
       const results: Omit<Mcq, 'id'>[][] = [];
-      // All batches at once (at most 5 for 50 questions), so even a long test takes ~20 seconds.
+      // All batches at once (at most 5 for 50 questions), so even a long test takes ~20-30 seconds.
+      // A batch that fails or comes back short is asked again once, but only while there is still
+      // time left inside the 60-second server limit.
+      const startedAt = Date.now();
+      const RETRY_BEFORE_MS = 28_000;
+      const runBatch = async (items: Plan) => {
+        const want = items.reduce((s, p) => s + p.n, 0);
+        let best: Omit<Mcq, 'id'>[] = [];
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+          if (attempt > 0 && Date.now() - startedAt > RETRY_BEFORE_MS) break;
+          try {
+            const got = parseMcqs(await deps.generate(prompt(progName, items)), items);
+            if (got.length > best.length) best = got;
+          } catch { /* try again below if there is time */ }
+          if (best.length >= want) break;
+        }
+        return best.slice(0, want);
+      };
       for (let i = 0; i < parts.length; i += 5) {
-        const round = await Promise.all(parts.slice(i, i + 5).map(async (items) => {
-          try { return parseMcqs(await deps.generate(prompt(progName, items)), items); } catch { return []; }
-        }));
-        results.push(...round);
+        results.push(...(await Promise.all(parts.slice(i, i + 5).map(runBatch))));
       }
       // Keep the blueprint order: Section I course by course, then Section II.
       const seen = new Set<string>();
