@@ -4,7 +4,7 @@
  */
 import type { LucideIcon } from 'lucide-react-native';
 import {
-  AudioLines, BadgeCheck, BarChart3, BookOpen, Bot, Briefcase, Building2, Calculator, Calendar,
+  AudioLines, BadgeCheck, BarChart3, Network, ScanSearch, BookOpen, Bot, Briefcase, Building2, Calculator, Calendar,
   ClipboardList, Compass, Crown, FileText, GraduationCap, Globe, Home, Layers,
   Info, LifeBuoy, ListChecks, Lock, Mail, Mic, Route, School, Settings, Sparkles, Target, TrendingUp, UserCog,
   UserRound, Users, Wrench,
@@ -42,6 +42,8 @@ export const NAV_ITEMS: Record<string, NavItem> = {
   jobs: { id: 'jobs', label: 'Jobs & Internships', labelUr: 'نوکریاں اور انٹرن شپ', short: 'Jobs', shortUr: 'نوکریاں', desc: 'Openings that match you', icon: Briefcase },
   courses: { id: 'courses', label: 'Courses', labelUr: 'کورسز', short: 'Courses', shortUr: 'کورسز', desc: 'Courses and certifications', icon: BookOpen },
   nsct: { id: 'nsct', label: 'NSCT (HEC)', labelUr: 'این ایس سی ٹی', short: 'NSCT', shortUr: 'این ایس سی ٹی', desc: 'HEC skills test: schedule, syllabus and mock tests', icon: BadgeCheck },
+  cvMatch: { id: 'cvMatch', label: 'CV Match', labelUr: 'سی وی میچ', short: 'CV', shortUr: 'سی وی', desc: 'Upload your CV to find matching jobs and courses', icon: ScanSearch },
+  indusTech: { id: 'indusTech', label: 'INDUS Tech Connect', labelUr: 'انڈس ٹیک کنیکٹ', short: 'INDUS', shortUr: 'انڈس', desc: 'PSEB national IT platform: jobs, trainings, mentors', icon: Network },
   tevtaIt: { id: 'tevtaIt', label: 'TEVTA & IT', labelUr: 'ٹیوٹا اور آئی ٹی', short: 'TEVTA', shortUr: 'ٹیوٹا', desc: 'Vocational and free IT courses', icon: Wrench },
   resume: { id: 'resume', label: 'Resume Builder', labelUr: 'ریزیومے بلڈر', short: 'Resume', shortUr: 'ریزیومے', desc: 'Build an ATS-friendly resume', icon: FileText },
   mockInterview: { id: 'mockInterview', label: 'Mock Interview', labelUr: 'پریکٹس انٹرویو', short: 'Interview', shortUr: 'انٹرویو', desc: 'Practise with mentor feedback', icon: Mic },
@@ -66,7 +68,7 @@ const STUDENT_GROUPS: Group[] = [
   { id: 'overview', title: 'Overview', titleUr: 'جائزہ', items: ['home', 'entryTestPrep', 'progressTracker', 'pathway', 'analytics', 'calendarNotif'] },
   { id: 'career', title: 'Career', titleUr: 'کیریئر', items: ['career', 'quiz', 'roadmap', 'skillGap', 'degreeCareer'] },
   { id: 'education', title: 'Education', titleUr: 'تعلیم', items: ['universities', 'scholarships', 'meritCalculator', 'fscMapper', 'grade8Matric', 'transnational'] },
-  { id: 'skills', title: 'Skills & Jobs', titleUr: 'مہارتیں اور نوکریاں', items: ['nsct', 'jobs', 'courses', 'tevtaIt', 'resume', 'mockInterview'] },
+  { id: 'skills', title: 'Skills & Jobs', titleUr: 'مہارتیں اور نوکریاں', items: ['nsct', 'indusTech', 'jobs', 'courses', 'tevtaIt', 'cvMatch', 'resume', 'mockInterview'] },
   { id: 'assist', title: 'AI Assistants', titleUr: 'اے آئی معاون', items: ['chatbot', 'voiceAssistant'] },
   { id: 'people', title: 'Community', titleUr: 'کمیونٹی', items: ['community', 'mentorship'] },
 ];

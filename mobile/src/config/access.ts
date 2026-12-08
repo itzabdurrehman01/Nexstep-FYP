@@ -86,8 +86,8 @@ const BY_LEVEL: Record<EducationLevel, string[]> = {
   class10: ['career', 'grade8Matric', 'fscMapper', 'degreeCareer', 'tevtaIt'],
   class11: ['career', 'roadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'transnational', 'analytics'],
   class12: ['career', 'roadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'mockInterview', 'transnational', 'analytics'],
-  dae: ['career', 'roadmap', 'skillGap', 'universities', 'meritCalculator', 'jobs', 'tevtaIt', 'resume', 'mockInterview', 'analytics'],
-  university: ['career', 'roadmap', 'degreeCareer', 'skillGap', 'nsct', 'jobs', 'resume', 'mockInterview', 'universities', 'transnational', 'analytics'],
+  dae: ['career', 'roadmap', 'skillGap', 'universities', 'meritCalculator', 'jobs', 'tevtaIt', 'cvMatch', 'resume', 'mockInterview', 'analytics'],
+  university: ['career', 'roadmap', 'degreeCareer', 'skillGap', 'nsct', 'indusTech', 'jobs', 'cvMatch', 'resume', 'mockInterview', 'universities', 'transnational', 'analytics'],
 };
 
 export const LEVEL_PRIMARY_TAB: Record<EducationLevel, string> = {

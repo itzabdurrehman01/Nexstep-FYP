@@ -11,6 +11,7 @@ import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { apiClient } from '../../api/client';
 import { fetchProfile } from '../../api/careers';
 import { SelectField } from '../../components/SelectField';
+import { INDUS_URL } from '../skills/IndusTechScreen';
 
 const GREEN = '#059669';
 
@@ -74,7 +75,7 @@ function LinkText({ label, url }: { label: string; url?: string }) {
   );
 }
 
-export function NsctScreen() {
+export function NsctScreen({ onNavigate }: { onNavigate?: (route: string) => void }) {
   const { colors: c } = useTheme();
   const [info, setInfo] = useState<NsctInfo | null>(null);
   const [error, setError] = useState('');
@@ -346,6 +347,23 @@ export function NsctScreen() {
               </TouchableOpacity>
               <TouchableOpacity onPress={() => openUrl(info.frameworkUrl)} accessibilityRole="link" style={[styles.btnGhost, { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', flexDirection: 'row', gap: 6, borderColor: c.border }]}>
                 <Text style={{ color: c.text, fontWeight: FontWeight.semibold }}>HEC framework (PDF)</Text><ExternalLink size={14} color={c.text} />
+              </TouchableOpacity>
+            </View>
+          </View>
+          <View style={[card, { borderColor: '#a7f3d0' }]}>
+            <H>After the NSCT: INDUS Tech Connect</H>
+            <P>
+              INDUS Tech Connect is the national IT talent platform of PSEB (Ministry of IT & Telecom). It is free for students and
+              brings IT jobs, trainings, projects, scholarships and mentorships together, with a verified profile employers can trust.
+            </P>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {!!onNavigate && (
+                <TouchableOpacity onPress={() => onNavigate('indusTech')} style={[styles.btnGhost, { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', borderColor: c.border }]}>
+                  <Text style={{ color: c.text, fontWeight: FontWeight.semibold }}>Read the introduction</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity onPress={() => openUrl(INDUS_URL)} accessibilityRole="link" style={[styles.btnSolid, { flexGrow: 0, flexShrink: 1, flexBasis: 'auto', flexDirection: 'row', gap: 6 }]}>
+                <Text style={styles.btnSolidText}>Visit industechconnect.pk</Text><ExternalLink size={14} color="#fff" />
               </TouchableOpacity>
             </View>
           </View>

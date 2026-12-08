@@ -23,6 +23,8 @@ export { JobsScreen } from './skills/JobsScreen';
 export { CoursesScreen } from './skills/CoursesScreen';
 export { TevtaItScreen } from './skills/TevtaItScreen';
 export { NsctScreen } from './education/NsctScreen';
+export { IndusTechScreen } from './skills/IndusTechScreen';
+export { CvMatchScreen } from './skills/CvMatchScreen';
 export { ResumeScreen } from './skills/ResumeScreen';
 export { MockInterviewScreen } from './skills/MockInterviewScreen';
 

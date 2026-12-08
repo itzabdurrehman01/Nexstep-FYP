@@ -30,7 +30,7 @@ import {
   JobsScreen, MentorshipScreen, MentorPortalScreen, MeritCalculatorScreen, MockInterviewScreen,
   OnboardingScreen, PathwayScreen, PricingScreen, ProfileScreen, ResumeScreen, RoadmapScreen,
   ScholarshipsScreen, SettingsScreen, SkillGapScreen, TevtaItScreen, TransnationalScreen,
-  UniversitiesScreen, VoiceAssistantScreen, NsctScreen, AboutScreen, PrivacyScreen, TermsScreen, ContactScreen,
+  UniversitiesScreen, VoiceAssistantScreen, NsctScreen, IndusTechScreen, CvMatchScreen, AboutScreen, PrivacyScreen, TermsScreen, ContactScreen,
 } from '../screens';
 
 const CrownIcon: any = Crown;
@@ -295,7 +295,9 @@ export function MainNavigator() {
         {visibleTab === 'universities' && <UniversitiesScreen />}
         {visibleTab === 'scholarships' && <ScholarshipsScreen />}
         {visibleTab === 'tevtaIt' && <TevtaItScreen />}
-        {visibleTab === 'nsct' && <NsctScreen />}
+        {visibleTab === 'nsct' && <NsctScreen onNavigate={handleNavigate} />}
+        {visibleTab === 'indusTech' && <IndusTechScreen />}
+        {visibleTab === 'cvMatch' && <CvMatchScreen />}
         {visibleTab === 'transnational' && <TransnationalScreen />}
         {visibleTab === 'degreeCareer' && <DegreeCareerScreen onNavigate={handleNavigate} />}
         {visibleTab === 'careerComparison' && <CareerComparisonScreen />}
