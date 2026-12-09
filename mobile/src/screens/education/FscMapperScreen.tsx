@@ -13,6 +13,7 @@ import { SelectField, SampleDataNotice } from '../../components/SelectField';
 import { fetchProfile } from '../../api/careers';
 import { normalizeStream, streamsForLevel } from '../../config/access';
 import { apiClient } from '../../api/client';
+import { SourceStamp, formatDay } from '../../components/SourceStamp';
 
 const GRADE_OPTIONS = [
   { value: '90', label: 'A* (90% Marks)' },
@@ -38,6 +39,7 @@ export function FscMapperScreen({ onNavigate }: Props) {
   const [expandedTest, setExpandedTest] = useState<string | null>(null);
   const [tests, setTests] = useState<any[]>([]);
   const [aLevelGrades, setALevelGrades] = useState(['90', '90', '90']);
+  const today = new Date().toISOString().slice(0, 10);
 
   useEffect(() => {
     apiClient.get('/api/entry-tests').then(({ data }) => setTests(Array.isArray(data?.data) ? data.data : [])).catch(() => setTests([]));
@@ -222,6 +224,13 @@ export function FscMapperScreen({ onNavigate }: Props) {
                     <Text style={styles.conducted}>{test.conductedBy}</Text>
                   </View>
                   <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{test.fullName}</Text>
+                  {(test.registrationDeadline || test.testDate) ? (
+                    <Text style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.semibold, marginTop: 2 }}>
+                      {test.registrationDeadline ? (test.registrationDeadline < today ? `Registration closed ${formatDay(test.registrationDeadline)}` : `Register by ${formatDay(test.registrationDeadline)}`) : ''}
+                      {test.registrationDeadline && test.testDate ? ' · ' : ''}
+                      {test.testDate ? `Test ${test.testDate < today ? 'was on' : 'on'} ${formatDay(test.testDate)}` : ''}
+                    </Text>
+                  ) : null}
                 </View>
                 {isExpanded ? <ChevronUp size={20} color={c.muted} /> : <ChevronDown size={20} color={c.muted} />}
               </TouchableOpacity>
@@ -230,12 +239,14 @@ export function FscMapperScreen({ onNavigate }: Props) {
                   <Block c={c} k="Merit Cutoff & Eligibility:" v={test.cutoffRangePct} />
                   <Block c={c} k="Syllabus and paper pattern:" v={test.testPattern} />
                   <Block c={c} k="Registration Season:" v={test.registrationMonth} green />
+                  {test.latestNotice ? <Block c={c} k="Latest official notice:" v={test.latestNotice} /> : null}
                   <View>
                     <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>Preparation Tips:</Text>
                     {(test.preparationTips || []).map((tip: string, idx: number) => (
                       <Text key={idx} style={{ color: c.muted, fontSize: FontSize.xs, marginTop: 3 }}>• {tip}</Text>
                     ))}
                   </View>
+                  <SourceStamp sourceUrl={test.sourceUrl || test.officialUrl} retrievedAt={test.retrievedAt} verificationStatus={test.verificationStatus} freshnessStatus={test.freshnessStatus} color={c.muted} />
                 </View>
               )}
             </View>

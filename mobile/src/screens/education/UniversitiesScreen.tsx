@@ -11,6 +11,7 @@ import { apiClient } from '../../api/client';
 import { fetchProfile, fetchUniversities } from '../../api/careers';
 import { addBookmark, fetchBookmarks, removeBookmark } from '../../api/features';
 import { SampleDataNotice, SelectField } from '../../components/SelectField';
+import { SourceStamp } from '../../components/SourceStamp';
 import { useTheme } from '../../context/ThemeContext';
 import { buildCityMapHtml, groupUniversitiesByCity, sortCitiesNear } from '../../data/pakistanCities';
 import { FIELD_GROUPS, fieldsForPrograms } from '../../utils/fieldOfStudy';
@@ -23,6 +24,7 @@ type Uni = {
   id: string; name: string; shortName?: string; city: string; province: string; type: string; hecRankTier: string;
   annualFeePkr: number; lastMeritCutoffPct: number; websiteUrl: string; programs: string[]; hasHostel: boolean;
   fields: string[]; description?: string; sourceName?: string; isSample?: boolean; verifiedYear?: number;
+  sourcePageUrl?: string | null; retrievedAt?: string | null; freshnessStatus?: string | null;
 };
 
 const toUniversity = (u: any, index: number): Uni => {
@@ -288,7 +290,8 @@ export function UniversitiesScreen() {
                   <View style={{ flex: 1, gap: 4 }}>
                     <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.base }}>{u.name}</Text>
                     <View style={styles.row}><MapPin size={13} color="#059669" /><Text style={{ color: c.muted, fontSize: FontSize.xs }}>{u.city}{u.province ? `, ${u.province}` : ''}</Text></View>
-                    <View style={[styles.row, styles.badge, { backgroundColor: '#ecfdf5' }]}><Check size={11} color="#047857" /><Text style={{ color: '#047857', fontSize: 10, fontWeight: FontWeight.bold, flexShrink: 1 }}>{u.sourceName || 'HEC Pakistan Recognized'} • {u.isSample ? 'SAMPLE' : 'VERIFIED'}{u.verifiedYear ? ` • checked ${u.verifiedYear}` : ''}</Text></View>
+                    <View style={[styles.row, styles.badge, { backgroundColor: '#ecfdf5' }]}><Check size={11} color="#047857" /><Text style={{ color: '#047857', fontSize: 10, fontWeight: FontWeight.bold, flexShrink: 1 }}>{u.sourceName || 'HEC Pakistan Recognized'} • {u.isSample ? 'SAMPLE' : 'VERIFIED'}{!u.retrievedAt && u.verifiedYear ? ` • checked ${u.verifiedYear}` : ''}</Text></View>
+                    <SourceStamp sourceUrl={u.sourcePageUrl} retrievedAt={u.retrievedAt} freshnessStatus={u.freshnessStatus} color={c.muted} />
                   </View>
                   <TouchableOpacity onPress={() => toggleBookmark(u)} accessibilityLabel={saved ? 'Remove from saved bookmarks' : 'Save bookmark'} accessibilityState={{ selected: saved }}
                     style={[styles.bookmark, { borderColor: saved ? '#fde68a' : c.border, backgroundColor: saved ? '#fffbeb' : c.surface2 }]}>

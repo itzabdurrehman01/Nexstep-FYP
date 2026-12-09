@@ -1,15 +1,18 @@
 /**
  * TEVTA & Free IT Skills — the mobile version of the website's tabs/TevtaItTab.jsx,
- * using the same course data (config/tevtaData.ts mirrors data/tevtaAndItData.js).
+ * loading the same course list from the API (GET /api/tevta-it), so the app and the site never drift apart.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Linking } from 'react-native';
 import { Wrench, Laptop, CheckCircle2, ExternalLink, Award, DollarSign, Clock, HardHat, Building2 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { SampleDataNotice } from '../../components/SelectField';
-import { FREE_IT_COURSES, TEVTA_COURSES } from '../../config/tevtaData';
+import { apiClient } from '../../api/client';
+
+type TevtaCourse = { id: string; title: string; durationMonths: number; institute: string; field: string; minQualification: string; targetCareer: string; monthlyStipendPkr?: number | null; certificationBody?: string; officialUrl?: string; description: string };
+type FreeItCourse = { id: string; title: string; provider: string; level: string; description: string; skillFocus: string; durationHrs: number | null; duration?: string; certificateType: string; url: string };
 
 const COPY = {
   en: {
@@ -31,6 +34,16 @@ export function TevtaItScreen() {
   const ur = language === 'ur';
   const t = COPY[ur ? 'ur' : 'en'];
   const [tab, setTab] = useState<'tevta' | 'freeIt'>('tevta');
+  const [courses, setCourses] = useState<{ tevta: TevtaCourse[]; freeIt: FreeItCourse[] } | null>(null);
+  useEffect(() => {
+    let alive = true;
+    apiClient.get('/api/tevta-it')
+      .then(({ data }) => { if (alive) setCourses({ tevta: Array.isArray(data?.tevta) ? data.tevta : [], freeIt: Array.isArray(data?.freeIt) ? data.freeIt : [] }); })
+      .catch(() => { if (alive) setCourses({ tevta: [], freeIt: [] }); });
+    return () => { alive = false; };
+  }, []);
+  const TEVTA_COURSES = courses?.tevta ?? [];
+  const FREE_IT_COURSES = courses?.freeIt ?? [];
   const card = [styles.card, { backgroundColor: c.surface, borderColor: c.border }];
 
   const Row = ({ label, value, Icon, strong }: { label: string; value: string; Icon?: any; strong?: boolean }) => (
@@ -69,6 +82,7 @@ export function TevtaItScreen() {
       </View>
 
       {tab === 'tevta' ? (
+        courses === null ? <Text style={{ color: c.muted, fontSize: FontSize.sm }}>Loading courses…</Text> :
         TEVTA_COURSES.length === 0 ? <Empty title="No TEVTA courses yet" message="Technical and vocational courses will appear here once they are added." /> :
         TEVTA_COURSES.map((course) => (
           <View key={course.id} style={card}>
@@ -93,6 +107,7 @@ export function TevtaItScreen() {
           </View>
         ))
       ) : (
+        courses === null ? <Text style={{ color: c.muted, fontSize: FontSize.sm }}>Loading courses…</Text> :
         FREE_IT_COURSES.length === 0 ? <Empty title="No IT certifications yet" message="Free IT and digital-skills programmes will appear here once they are added." /> :
         FREE_IT_COURSES.map((cert) => (
           <View key={cert.id} style={card}>

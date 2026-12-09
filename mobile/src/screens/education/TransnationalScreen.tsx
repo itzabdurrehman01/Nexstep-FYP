@@ -2,20 +2,32 @@
  * Transnational pathways — the mobile version of the website's tabs/TransnationalTab.jsx:
  * hero, the IBCC formula note, the local A-Level + O-Level equivalency calculator and the pathway cards.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity } from 'react-native';
 import { Globe, Calculator, CheckCircle2, Award, Info, GraduationCap, FileCheck2 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { Card } from '../../components/Card';
 import { SelectField, SampleDataNotice } from '../../components/SelectField';
-import { TRANSNATIONAL_PATHWAYS } from '../../config/transnationalData';
+import { apiClient } from '../../api/client';
+
+type TransnationalPathway = { id: string; qualification: string; officialUrl?: string; hecEquivalencyFormula: string; keyRequirements: string[]; pakistanUniOptions: string[]; foreignUniOptions?: string[]; scholarshipOpportunities?: string };
 
 const GRADE_VALUES: Record<string, number> = { 'A*': 90, A: 85, B: 75, C: 65, D: 55, E: 45 };
 const GRADE_OPTIONS = Object.entries(GRADE_VALUES).map(([g, v]) => ({ value: g, label: `${g} (${v}% IBCC)` }));
 
 export function TransnationalScreen() {
   const { dark, colors: c } = useTheme();
+  // Pathways come from the API (GET /api/transnational), the same list the website shows.
+  const [pathways, setPathways] = useState<TransnationalPathway[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    apiClient.get('/api/transnational')
+      .then(({ data }) => { if (alive) setPathways(Array.isArray(data?.data) ? data.data : []); })
+      .catch(() => { if (alive) setPathways([]); });
+    return () => { alive = false; };
+  }, []);
+  const TRANSNATIONAL_PATHWAYS = pathways ?? [];
   const [aGrades, setAGrades] = useState<Record<string, string>>({ sub1: 'A*', sub2: 'A', sub3: 'B' });
   const [oPct, setOPct] = useState('85');
   const [convertedScore, setConvertedScore] = useState<string | null>(null);
@@ -112,7 +124,8 @@ export function TransnationalScreen() {
       </Card>
 
       {/* Pathways */}
-      {TRANSNATIONAL_PATHWAYS.length === 0 && (
+      {pathways === null && <Text style={{ color: c.muted, fontSize: FontSize.sm, textAlign: 'center' }}>Loading pathways…</Text>}
+      {pathways !== null && TRANSNATIONAL_PATHWAYS.length === 0 && (
         <View style={{ alignItems: 'center', padding: Spacing.lg, gap: 4 }}>
           <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>No pathways yet</Text>
           <Text style={{ color: c.muted, fontSize: FontSize.xs, textAlign: 'center' }}>O/A-Level and international pathways will appear here once they are added.</Text>

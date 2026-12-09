@@ -10,6 +10,7 @@ import { apiClient } from '../../api/client';
 import { fetchProfile } from '../../api/careers';
 import { addBookmark, fetchBookmarks, removeBookmark } from '../../api/features';
 import { SampleDataNotice, SelectField } from '../../components/SelectField';
+import { SourceStamp } from '../../components/SourceStamp';
 import { normalizeProvince } from '../../config/access';
 import { useTheme } from '../../context/ThemeContext';
 import { matchesStream, profileStream } from '../../utils/streamMatch';
@@ -33,6 +34,9 @@ const toScholarship = (s: any, index: number) => ({
   eligibility: s?.eligibility || '',
   fieldsOfStudy: Array.isArray(s?.fieldsOfStudy) && s.fieldsOfStudy.length ? s.fieldsOfStudy : ['All fields'],
   verifiedYear: s?.verifiedYear || null,
+  sourcePageUrl: (s?.sourcePageUrl || null) as string | null,
+  retrievedAt: (s?.retrievedAt || null) as string | null,
+  freshnessStatus: (s?.freshnessStatus || null) as string | null,
 });
 type Sch = ReturnType<typeof toScholarship>;
 const isNational = (p?: string) => /federal|all provinces|all pakistan/i.test(p || '');
@@ -170,7 +174,8 @@ export function ScholarshipsScreen() {
                 </View>
                 <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.lg }}>{s.title}</Text>
                 <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{s.provider}</Text>
-                <View style={[styles.row, styles.badgeRow]}><CheckCircle2 size={11} color="#047857" /><Text style={{ color: '#047857', fontSize: 10, fontWeight: FontWeight.bold, flexShrink: 1 }}>{s.sourceName || 'National Scholarship Fund'} • {s.verificationStatus || (s.isSample ? 'SAMPLE' : 'UNVERIFIED')}{s.verifiedYear ? ` • checked ${s.verifiedYear}` : ''}</Text></View>
+                <View style={[styles.row, styles.badgeRow]}><CheckCircle2 size={11} color="#047857" /><Text style={{ color: '#047857', fontSize: 10, fontWeight: FontWeight.bold, flexShrink: 1 }}>{s.sourceName || 'National Scholarship Fund'} • {s.verificationStatus || (s.isSample ? 'SAMPLE' : 'UNVERIFIED')}{!s.retrievedAt && s.verifiedYear ? ` • checked ${s.verifiedYear}` : ''}</Text></View>
+                <SourceStamp sourceUrl={s.sourcePageUrl} retrievedAt={s.retrievedAt} freshnessStatus={s.freshnessStatus} color={c.muted} />
               </View>
               <TouchableOpacity onPress={() => toggleBookmark(s)} accessibilityLabel={saved ? 'Remove from saved bookmarks' : 'Save bookmark'} accessibilityState={{ selected: saved }}
                 style={[styles.bookmark, { borderColor: saved ? '#fde68a' : c.border, backgroundColor: saved ? '#fffbeb' : c.surface2 }]}>
