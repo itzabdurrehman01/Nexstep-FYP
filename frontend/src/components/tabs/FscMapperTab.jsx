@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRestoredValue } from '../../hooks/useRestoredValue.js';
 import { streamsForLevel, profileStream, normalizeStream } from '../../config/educationLevels.js';
 import { EmptyState } from '../common/EmptyState.jsx';
@@ -13,7 +13,7 @@ import {
   ChevronUp,
   FileText
 } from 'lucide-react';
-import { ENTRY_TESTS_DATA } from '../../data/entryTestsData.js';
+import { SourceStamp, formatDay } from '../common/SourceStamp.jsx';
 import { translations } from '../../data/translations.js';
 import { tr } from '../../utils/translator.js';
 import { SampleDataNotice } from '../common/SearchableSelect.jsx';
@@ -31,6 +31,17 @@ export function FscMapperTab({ profile, onNavigate, lang }) {
   const [calcResult, setCalcResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [expandedTest, setExpandedTest] = useState(null);
+  // Entry tests come from the API: NexStep's guide plus dates read from the official sites.
+  const [entryTests, setEntryTests] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/entry-tests')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d) => { if (alive) setEntryTests(Array.isArray(d?.data) ? d.data : []); })
+      .catch(() => { if (alive) setEntryTests([]); });
+    return () => { alive = false; };
+  }, []);
+  const today = new Date().toISOString().slice(0, 10);
   // IBCC equivalence: the average of the three A-Level grades, as a share of 1100 marks.
   const [aLevelGrades, setALevelGrades] = useState([90, 90, 90]);
   const ibccPct = Math.round(aLevelGrades.reduce((sum, g) => sum + g, 0) / aLevelGrades.length);
@@ -254,8 +265,9 @@ export function FscMapperTab({ profile, onNavigate, lang }) {
         </div>
 
         <div className="space-y-3">
-          {ENTRY_TESTS_DATA.length === 0 && <EmptyState title="No entry tests yet" message="Entry test details (MDCAT, ECAT, NET, etc.) will appear here once they are added." />}
-          {ENTRY_TESTS_DATA.map((test) => {
+          {entryTests === null && <p className="text-xs text-slate-500">Loading entry tests…</p>}
+          {entryTests?.length === 0 && <EmptyState title="No entry tests yet" message="Entry test details (MDCAT, ECAT, NET, etc.) will appear here once they are added." />}
+          {(entryTests || []).map((test) => {
             const isExpanded = expandedTest === test.id;
             return (
               <div key={test.id} className="rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
@@ -271,6 +283,15 @@ export function FscMapperTab({ profile, onNavigate, lang }) {
                       </span>
                     </div>
                     <p className="text-xs text-slate-600">{test.fullName}</p>
+                    {(test.registrationDeadline || test.testDate) && (
+                      <p className="text-[11px] font-semibold text-slate-700">
+                        {test.registrationDeadline && (test.registrationDeadline < today
+                          ? <span className="text-slate-500">Registration closed {formatDay(test.registrationDeadline)}</span>
+                          : <span className="text-red-700">Register by {formatDay(test.registrationDeadline)}</span>)}
+                        {test.registrationDeadline && test.testDate && ' · '}
+                        {test.testDate && <span>Test {test.testDate < today ? 'was on' : 'on'} {formatDay(test.testDate)}</span>}
+                      </p>
+                    )}
                   </div>
 
                   {isExpanded ? <ChevronUp className="w-5 h-5 text-slate-500" /> : <ChevronDown className="w-5 h-5 text-slate-500" />}
@@ -293,14 +314,23 @@ export function FscMapperTab({ profile, onNavigate, lang }) {
                       <p className="text-emerald-700 font-semibold mt-0.5">{test.registrationMonth}</p>
                     </div>
 
+                    {test.latestNotice && (
+                      <div>
+                        <strong className="text-slate-800">Latest official notice:</strong>
+                        <p className="text-slate-600 mt-0.5">{test.latestNotice}</p>
+                      </div>
+                    )}
+
                     <div>
                       <strong className="text-slate-800">Preparation Tips:</strong>
                       <ul className="list-disc list-inside text-slate-600 mt-1 space-y-1">
-                        {test.preparationTips.map((tip, idx) => (
+                        {(test.preparationTips || []).map((tip, idx) => (
                           <li key={idx}>{tip}</li>
                         ))}
                       </ul>
                     </div>
+
+                    <SourceStamp sourceUrl={test.sourceUrl || test.officialUrl} retrievedAt={test.retrievedAt} verificationStatus={test.verificationStatus} freshnessStatus={test.freshnessStatus} />
                   </div>
                 )}
               </div>

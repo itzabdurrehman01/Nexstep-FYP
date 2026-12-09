@@ -14,6 +14,7 @@ import {
   PiggyBank
 } from 'lucide-react';
 import { SCHOLARSHIPS_DATA } from '../../data/scholarshipsData.js';
+import { SourceStamp } from '../common/SourceStamp.jsx';
 import { trackUsage } from '../../utils/usageTracker.js';
 import { translations } from '../../data/translations.js';
 import { SearchableSelect, SampleDataNotice } from '../common/SearchableSelect.jsx';
@@ -38,6 +39,9 @@ const toScholarship = (scholarship, index) => ({
   eligibility: scholarship?.eligibility || '',
   fieldsOfStudy: Array.isArray(scholarship?.fieldsOfStudy) && scholarship.fieldsOfStudy.length ? scholarship.fieldsOfStudy : ['All fields'],
   verifiedYear: scholarship?.verifiedYear || null,
+  sourcePageUrl: scholarship?.sourcePageUrl || null,
+  retrievedAt: scholarship?.retrievedAt || null,
+  freshnessStatus: scholarship?.freshnessStatus || null,
 });
 
 export function ScholarshipsTab({ profile = {}, lang }) {
@@ -321,9 +325,10 @@ export function ScholarshipsTab({ profile = {}, lang }) {
                           <span className="text-sm text-slate-500 dark:text-slate-400 truncate">{sch.provider}</span>
                           <span className="ns-badge ns-badge-match max-w-full min-w-0">
                             <CheckCircle2 className="w-3 h-3 shrink-0" />
-                            <span className="whitespace-normal break-words">{sch.sourceName || 'National Scholarship Fund'} • {sch.verificationStatus === 'VERIFIED' ? 'Verified' : 'Unverified'}{sch.verifiedYear ? ` • checked ${sch.verifiedYear}` : ''}</span>
+                            <span className="whitespace-normal break-words">{sch.sourceName || 'National Scholarship Fund'} • {sch.verificationStatus === 'VERIFIED' ? 'Verified' : 'Unverified'}{!sch.retrievedAt && sch.verifiedYear ? ` • checked ${sch.verifiedYear}` : ''}</span>
                           </span>
                         </div>
+                        <SourceStamp sourceUrl={sch.sourcePageUrl} retrievedAt={sch.retrievedAt} freshnessStatus={sch.freshnessStatus} />
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button

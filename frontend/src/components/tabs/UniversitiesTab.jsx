@@ -20,6 +20,7 @@ import {
   ChevronUp
 } from 'lucide-react';
 import { UNIVERSITIES_DATA } from '../../data/universitiesData.js';
+import { SourceStamp } from '../common/SourceStamp.jsx';
 import { translations } from '../../data/translations.js';
 import { tr } from '../../utils/translator.js';
 import { SearchableSelect, SampleDataNotice } from '../common/SearchableSelect.jsx';
@@ -478,9 +479,10 @@ export function UniversitiesTab({ profile, lang }) {
                           </div>
                           <span className="ns-badge ns-badge-match max-w-full min-w-0">
                             <Check className="w-3 h-3 shrink-0" />
-                            <span className="whitespace-normal break-words">{uni.sourceName || 'HEC Pakistan Recognized'} • {uni.isSample ? 'Unverified' : 'Verified'}{uni.verifiedYear ? ` • checked ${uni.verifiedYear}` : ''}</span>
+                            <span className="whitespace-normal break-words">{uni.sourceName || 'HEC Pakistan Recognized'} • {uni.isSample ? 'Unverified' : 'Verified'}{!uni.retrievedAt && uni.verifiedYear ? ` • checked ${uni.verifiedYear}` : ''}</span>
                           </span>
                         </div>
+                        <SourceStamp sourceUrl={uni.sourcePageUrl} retrievedAt={uni.retrievedAt} freshnessStatus={uni.freshnessStatus} className="mt-1" />
                       </div>
                       <div className="flex items-center gap-1.5 shrink-0">
                         <button

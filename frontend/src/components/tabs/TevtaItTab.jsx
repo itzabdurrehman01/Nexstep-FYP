@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { EmptyState } from '../common/EmptyState.jsx';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -12,7 +12,6 @@ import {
   HardHat,
   Building2
 } from 'lucide-react';
-import { TEVTA_COURSES, FREE_IT_COURSES } from '../../data/tevtaAndItData.js';
 import { translations } from '../../data/translations.js';
 import { SampleDataNotice } from '../common/SearchableSelect.jsx';
 
@@ -20,6 +19,18 @@ export function TevtaItTab({ lang }) {
   const t = translations[lang];
 
   const [activeTab, setActiveTab] = useState('tevta');
+  // Courses come from the API (one copy, shared with the mobile app).
+  const [courses, setCourses] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/tevta-it')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d) => { if (alive) setCourses({ tevta: Array.isArray(d?.tevta) ? d.tevta : [], freeIt: Array.isArray(d?.freeIt) ? d.freeIt : [] }); })
+      .catch(() => { if (alive) setCourses({ tevta: [], freeIt: [] }); });
+    return () => { alive = false; };
+  }, []);
+  const TEVTA_COURSES = courses?.tevta || [];
+  const FREE_IT_COURSES = courses?.freeIt || [];
 
   return (
     <div className="ns-page-wrapper space-y-6 min-w-0">
@@ -92,7 +103,8 @@ export function TevtaItTab({ lang }) {
             }}
             className="grid grid-cols-1 md:grid-cols-2 gap-5 min-w-0"
           >
-            {TEVTA_COURSES.length === 0 && <EmptyState className="md:col-span-2" title="No TEVTA courses yet" message="Technical and vocational courses will appear here once they are added." />}
+            {courses === null && <p className="text-xs text-slate-500 md:col-span-2">Loading courses…</p>}
+            {courses !== null && TEVTA_COURSES.length === 0 && <EmptyState className="md:col-span-2" title="No TEVTA courses yet" message="Technical and vocational courses will appear here once they are added." />}
             {TEVTA_COURSES.map((course, idx) => (
               <motion.article
                 key={course.id}
@@ -170,7 +182,7 @@ export function TevtaItTab({ lang }) {
             }}
             className="grid grid-cols-1 md:grid-cols-2 gap-5 min-w-0"
           >
-            {FREE_IT_COURSES.length === 0 && <EmptyState className="md:col-span-2" title="No IT certifications yet" message="Free IT and digital-skills programmes will appear here once they are added." />}
+            {courses !== null && FREE_IT_COURSES.length === 0 && <EmptyState className="md:col-span-2" title="No IT certifications yet" message="Free IT and digital-skills programmes will appear here once they are added." />}
             {FREE_IT_COURSES.map((cert, idx) => (
               <motion.article
                 key={cert.id}

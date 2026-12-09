@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { EmptyState } from '../common/EmptyState.jsx';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -12,13 +12,23 @@ import {
   GraduationCap,
   FileCheck2
 } from 'lucide-react';
-import { TRANSNATIONAL_PATHWAYS } from '../../data/transnationalData.js';
 import { translations } from '../../data/translations.js';
 import { SampleDataNotice } from '../common/SearchableSelect.jsx';
 
 export function TransnationalTab({ lang }) {
   const t = translations[lang];
 
+  // Pathways come from the API (one copy, shared with the mobile app).
+  const [pathways, setPathways] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/transnational')
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d) => { if (alive) setPathways(Array.isArray(d?.data) ? d.data : []); })
+      .catch(() => { if (alive) setPathways([]); });
+    return () => { alive = false; };
+  }, []);
+  const TRANSNATIONAL_PATHWAYS = pathways || [];
   const [aGrades, setAGrades] = useState({ sub1: 'A*', sub2: 'A', sub3: 'B' });
   const [oPct, setOPct] = useState(85);
   const [convertedScore, setConvertedScore] = useState(null);
@@ -192,7 +202,8 @@ export function TransnationalTab({ lang }) {
         }}
         className="space-y-5 min-w-0"
       >
-        {TRANSNATIONAL_PATHWAYS.length === 0 && <EmptyState title="No pathways yet" message="O/A-Level and international pathways will appear here once they are added." />}
+        {pathways === null && <p className="text-xs text-slate-500">Loading pathways…</p>}
+        {pathways !== null && TRANSNATIONAL_PATHWAYS.length === 0 && <EmptyState title="No pathways yet" message="O/A-Level and international pathways will appear here once they are added." />}
         {TRANSNATIONAL_PATHWAYS.map((path, idx) => (
           <motion.article
             key={path.id}
