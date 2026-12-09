@@ -498,8 +498,10 @@ function buildValues(def: ContentDef, body: any, partial: boolean) {
     cols.push(f.column);
     vals.push(cleanValue(key, f.kind, body[key], f.required));
   }
-  cols.push('education_levels');
-  vals.push(cleanLevels(body.educationLevels));
+  if (!partial || 'educationLevels' in body) {
+    cols.push('education_levels');
+    vals.push(cleanLevels(body.educationLevels));
+  }
   if (body.verifiedYear !== undefined && body.verifiedYear !== '' && def.fields.verifiedYear) {
     cols.push('last_verified_at');
     vals.push(new Date());
@@ -524,6 +526,24 @@ export async function createContent(type: string, body: any) {
     const placeholders = vals.map((_, i) => `$${i + 1}`).join(', ');
     const row = await queryOne<any>(`INSERT INTO ${def.table} (${cols.join(', ')}) VALUES (${placeholders}) RETURNING *`, vals);
     return rowToApi(def, row);
+  } catch (err: any) {
+    if (err instanceof ValidationError) throw Object.assign(new Error(err.message), { status: 400 });
+    throw err;
+  }
+}
+
+/** Changes only the given fields of one item, with the admin form's checks. Null when the item is gone. */
+export async function updateContent(type: string, id: string, body: any) {
+  const def = CONTENT[type];
+  if (!def) throw new Error('Unknown content type.');
+  await ensureEducationSchema();
+  try {
+    const { cols, vals } = buildValues(def, body ?? {}, true);
+    if (!cols.length) return null;
+    const sets = cols.map((c, i) => `${c} = $${i + 1}`).join(', ');
+    vals.push(id);
+    const row = await queryOne<any>(`UPDATE ${def.table} SET ${sets}, updated_at = NOW() WHERE id = $${vals.length} RETURNING *`, vals);
+    return row ? rowToApi(def, row) : null;
   } catch (err: any) {
     if (err instanceof ValidationError) throw Object.assign(new Error(err.message), { status: 400 });
     throw err;

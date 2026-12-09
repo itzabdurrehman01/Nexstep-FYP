@@ -215,5 +215,10 @@ export function toScholarshipDto(s: Record<string, any>) {
     deadline: s.deadline,
     deadlineNote: s.deadline_note || s.deadlineNote,
     coverage: s.coverage,
+    sourcePageUrl: s.sourcePageUrl ?? s.source_url ?? null,
+    // Only data read from an official source has a "checked" date; hand-entered rows don't.
+    retrievedAt: s.retrievedAt ?? (s.source_slug ? s.retrieved_at : null) ?? null,
+    freshnessStatus: s.freshnessStatus ?? s.freshness_status ?? null,
+    verificationStatus: s.verificationStatus ?? s.verification_status ?? null,
   };
 }

@@ -208,7 +208,7 @@ function weightsFrom(body: any, type: InstitutionType, entryTest: string | null,
   return w;
 }
 
-async function cutoffValues(body: any) {
+export async function cutoffValues(body: any) {
   const type = institutionType(body.institutionType);
   const programName = canonicalProgram(body.programName);
   if (!clean(body.institutionName ?? body.universityName)) throw badRequest('Institution name is required.');
@@ -235,7 +235,7 @@ type CutoffValues = Awaited<ReturnType<typeof cutoffValues>>;
  * A university's headline merit follows its degrees: the highest of each degree's latest merit.
  * Called after any merit change so the directory and the per-degree list never disagree.
  */
-async function syncUniversityMerit(universityId: string | null | undefined, db: { query: (s: string, p?: any[]) => Promise<any> } = pool) {
+export async function syncUniversityMerit(universityId: string | null | undefined, db: { query: (s: string, p?: any[]) => Promise<any> } = pool) {
   if (!universityId) return;
   await db.query(`
     UPDATE universities SET merit_cutoff_pct = sub.top, updated_at = NOW()
@@ -250,7 +250,7 @@ async function syncUniversityMerit(universityId: string | null | undefined, db: 
 }
 
 /** Insert, or update the existing entry for the same institution + programme + year. */
-async function upsertCutoff(v: CutoffValues, db: { query: (s: string, p?: any[]) => Promise<any> } = pool) {
+export async function upsertCutoff(v: CutoffValues, db: { query: (s: string, p?: any[]) => Promise<any> } = pool) {
   const { rows } = await db.query(`
     INSERT INTO merit_cutoffs
       (institution_type, university_id, university_name, program_name, degree_type, entry_test, academic_year,

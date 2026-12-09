@@ -21,6 +21,7 @@ import net from 'node:net';
 import { load } from 'cheerio';
 import { query, queryOne } from './db.js';
 import { CONTENT_TYPES, contentFields, createContent } from './education.routes.js';
+import { applyLiveRecord } from '../services/liveData.service.js';
 
 // ── Allow-list ───────────────────────────────────────────────────────────────
 /** Whole public suffixes that are official in Pakistan, plus named official sites. */
@@ -76,7 +77,7 @@ export async function checkUrl(raw: string): Promise<URL> {
 const UA = 'NexStepBot/1.0 (+https://nexstep-fyp.vercel.app; career-guidance FYP; one page per request)';
 const MAX_BYTES = 5 * 1024 * 1024;
 
-async function readCapped(res: globalThis.Response): Promise<string> {
+export async function readCapped(res: globalThis.Response): Promise<string> {
   const reader = res.body?.getReader();
   if (!reader) return '';
   const chunks: Uint8Array[] = []; let size = 0;
@@ -242,9 +243,17 @@ async function ensureTable() {
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     reviewed_at TIMESTAMPTZ
   )`);
+  // Scheduled scrapers queue their changes here too: origin 'scheduled', with the source and a checksum.
+  await query(`ALTER TABLE web_imports ADD COLUMN IF NOT EXISTS origin TEXT NOT NULL DEFAULT 'admin';
+    ALTER TABLE web_imports ADD COLUMN IF NOT EXISTS source_slug TEXT;
+    ALTER TABLE web_imports ADD COLUMN IF NOT EXISTS checksum TEXT;
+    ALTER TABLE web_imports ADD COLUMN IF NOT EXISTS approved_indexes JSONB;
+    CREATE INDEX IF NOT EXISTS idx_web_imports_pending ON web_imports (status, source_slug)`);
 }
 let ready: Promise<void> | null = null;
-const table = () => (ready ??= ensureTable().catch((e) => { ready = null; throw e; }));
+/** Creates the review queue table (shared with the scheduled scrapers). */
+export const ensureWebImportTable = () => (ready ??= ensureTable().catch((e) => { ready = null; throw e; }));
+const table = ensureWebImportTable;
 
 type Deps = { generate: (prompt: string) => Promise<string>; geminiEnabled: () => boolean; limiter?: (req: Request, res: Response, next: NextFunction) => void };
 
@@ -284,7 +293,7 @@ export function createWebImportRouter(deps: Deps) {
     try {
       await table();
       const rows = await query<any>(`SELECT * FROM web_imports ORDER BY created_at DESC LIMIT 50`);
-      res.json({ data: rows.map((r) => ({ id: r.id, url: r.url, type: r.content_type, title: r.page_title, summary: r.summary, risk: r.risk, issues: r.issues, records: r.records, status: r.status, createdBy: r.created_by, reviewedBy: r.reviewed_by, createdAt: r.created_at, reviewedAt: r.reviewed_at })) });
+      res.json({ data: rows.map((r) => ({ id: r.id, url: r.url, type: r.content_type, title: r.page_title, summary: r.summary, risk: r.risk, issues: r.issues, records: r.records, status: r.status, createdBy: r.created_by, reviewedBy: r.reviewed_by, createdAt: r.created_at, reviewedAt: r.reviewed_at, origin: r.origin || 'admin', sourceSlug: r.source_slug || null })) });
     } catch (err: any) {
       console.error('[web-import] list', err?.message);
       res.status(500).json({ error: 'Could not load imports.' });
@@ -304,11 +313,18 @@ export function createWebImportRouter(deps: Deps) {
       for (const i of picks) {
         const rec = imp.records[i];
         if (!rec) { results.push({ index: i, ok: false, error: 'No such record.' }); continue; }
+        if (imp.origin === 'scheduled') {
+          // Scraped by the scheduler: create or update the published item (or merit / entry-test dates).
+          try { const saved = await applyLiveRecord(imp, rec, edits[i]); results.push({ index: i, ok: true, id: saved.id }); }
+          catch (e: any) { results.push({ index: i, ok: false, error: e?.status === 400 ? e.message : 'Could not save.' }); if (e?.status !== 400) console.error('[web-import] live apply', e?.message); }
+          continue;
+        }
         const merged = sanitizeRecord(imp.content_type, { ...rec.data, ...(edits[i] || {}) }, new URL(imp.url)).data;
         try { const saved = await createContent(imp.content_type, merged); results.push({ index: i, ok: true, id: saved.id }); }
         catch (e: any) { results.push({ index: i, ok: false, error: e?.status === 400 ? e.message : 'Could not save.' }); }
       }
-      await query(`UPDATE web_imports SET status = 'REVIEWED', reviewed_by = $2, reviewed_at = NOW() WHERE id = $1`, [imp.id, who(req)]);
+      await query(`UPDATE web_imports SET status = 'REVIEWED', reviewed_by = $2, reviewed_at = NOW(), approved_indexes = $3 WHERE id = $1`,
+        [imp.id, who(req), JSON.stringify(results.filter((r) => r.ok).map((r) => r.index))]);
       res.json({ data: { results, saved: results.filter((r) => r.ok).length } });
     } catch (err: any) {
       console.error('[web-import] approve', err?.message);

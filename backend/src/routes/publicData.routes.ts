@@ -15,7 +15,7 @@ import { TEVTA_COURSES, FREE_IT_COURSES } from '../data/tevtaAndItData.js';
 import { COURSES_REAL } from '../data/realData/courses.js';
 import { CAREERS_EXPANDED } from '../data/realData/careers.js';
 import { CAREERS_DATA } from '../data/careersData.js';
-import { ENTRY_TESTS_DATA } from '../data/entryTestsData.js';
+import { listEntryTests } from '../services/liveData.service.js';
 import { officialScholarshipUrl, officialUniversityUrl, toScholarshipDto, toUniversityDto } from '../data/officialLinks.js';
 import { recordUsage } from '../services/usageAnalytics.js';
 import { optionalAuth } from './auth.middleware.js';
@@ -619,16 +619,24 @@ router.post('/roadmap/generate', async (req: Request, res: Response) => {
 });
 
 // ── GET /api/admissions ───────────────────────────────────────────────────────
-router.get('/admissions', async (req: Request, res: Response) => {
-  res.json({
-    data: ENTRY_TESTS_DATA.map((e) => ({
-      ...e,
-      publisher: 'NTS / PMDC / University Admissions Board',
-      official_url: 'https://nts.org.pk',
-      verification_status: 'VERIFIED',
-      freshness_status: 'FRESH',
-    })),
-  });
+router.get('/admissions', async (_req: Request, res: Response) => {
+  try {
+    const tests = await listEntryTests();
+    res.json({
+      data: tests.map((e) => ({
+        ...e,
+        publisher: e.conductedBy,
+        official_url: e.officialUrl,
+        source_url: e.sourceUrl,
+        retrieved_at: e.retrievedAt,
+        verification_status: e.verificationStatus,
+        freshness_status: e.freshnessStatus,
+      })),
+    });
+  } catch (err: any) {
+    console.error('[api] admissions', err?.message);
+    res.status(503).json({ error: 'Admissions data is not available right now.' });
+  }
 });
 
 // ── GET /api/data-sources ─────────────────────────────────────────────────────

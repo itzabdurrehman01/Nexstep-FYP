@@ -73,6 +73,8 @@ import { mockInterviewRouter, ensureMockInterviewSchema } from './src/routes/moc
 import { aiQuota, requirePremium } from './src/services/plan.service.js';
 import { pool, query, queryOne } from './src/routes/db.js';
 import { startBackgroundScheduler } from './src/services/scheduler.js';
+import { liveDataAdminRouter, liveDataCron, liveDataPublicRouter } from './src/routes/liveData.routes.js';
+import { ensureLiveDataSchema, listEntryTests } from './src/services/liveData.service.js';
 import { generateCounselingResponse } from './src/services/aiCounselorEngine.js';
 import { STAGE_LABELS, STAGE_LISTS, stageForLevel, universityOptions } from './src/data/institutions.js';
 
@@ -1028,6 +1030,9 @@ app.get(['/health', '/api/health'], async (_req, res) => {
 
 app.use('/api/auth', authLimiter, authRouter);
 app.use('/api/admin-auth', adminAuthRouter);
+// Live data from official sites: public freshness status and the Vercel cron hook.
+app.use('/api/live-data', liveDataPublicRouter);
+app.get('/api/cron/live-data', liveDataCron);
 app.use('/api/payments', manualPaymentsRouter);
 app.use('/api/payments', paymentsRouter);
 
@@ -1060,6 +1065,7 @@ app.get('/api/institutions', optionalAuth(), async (req, res) => {
 app.get('/api/universities', optionalAuth(), async (req, res) => {
   try {
     await ensureSampleSchema();
+    await ensureLiveDataSchema();
     const { city, maxFee, tier, type, search } = req.query as Record<string, string>;
     let query = `
       SELECT u.id, u.name, u.short_name AS "shortName", u.city, u.province, u.type,
@@ -1068,7 +1074,9 @@ app.get('/api/universities', optionalAuth(), async (req, res) => {
              u.admissions_url AS "admissionsUrl", u.programs, u.last_verified_at AS "lastVerifiedAt",
              u.verification_status AS "verificationStatus",
              u.merit_cutoff_pct AS "lastMeritCutoffPct", u.has_hostel AS "hasHostel", u.description, u.is_sample AS "isSample",
-             u.verified_year AS "verifiedYear",
+             u.verified_year AS "verifiedYear", u.source_url AS "sourcePageUrl",
+             CASE WHEN u.source_slug IS NOT NULL THEN u.retrieved_at END AS "retrievedAt",
+             u.freshness_status AS "freshnessStatus",
              ds.name AS "sourceName", ds.source_type AS "sourceType", ds.base_url AS "sourceUrl", ds.is_official AS "isOfficial"
       FROM universities u
       LEFT JOIN data_sources ds ON u.source_id = ds.id
@@ -1099,6 +1107,7 @@ app.get('/api/universities', optionalAuth(), async (req, res) => {
 app.get('/api/scholarships', optionalAuth(), async (req, res) => {
   try {
     await ensureSampleSchema();
+    await ensureLiveDataSchema();
     const { province, category, maxIncome } = req.query as Record<string, string>;
     let query = `
       SELECT s.id, s.name AS title, s.provider, s.description, s.province, s.category,
@@ -1108,6 +1117,7 @@ app.get('/api/scholarships', optionalAuth(), async (req, res) => {
              s.verification_status AS "verificationStatus",
              s.min_academic_pct AS "minAcademicPct", s.deadline_note AS "deadlineNote", s.is_sample AS "isSample", s.education_levels AS "educationLevels",
              s.fields_of_study AS "fieldsOfStudy", s.eligibility, s.verified_year AS "verifiedYear",
+             s.source_url AS "sourcePageUrl", CASE WHEN s.source_slug IS NOT NULL THEN s.retrieved_at END AS "retrievedAt",
              ds.name AS "sourceName", ds.source_type AS "sourceType", ds.base_url AS "sourceUrl", ds.is_official AS "isOfficial"
       FROM scholarships s
       LEFT JOIN data_sources ds ON s.source_id = ds.id
@@ -1148,7 +1158,18 @@ app.get('/api/careers', optionalAuth(), async (req, res) => {
   }
 });
 
-app.get('/api/entry-tests', (_req, res) => res.json({ count: ENTRY_TESTS_DATA.length, data: ENTRY_TESTS_DATA }));
+// Entry tests: NexStep's description of each test + registration/test dates scraped from the official
+// sites (after admin review). If the database is down, the descriptions are served without dates.
+app.get('/api/entry-tests', async (_req, res) => {
+  try {
+    const data = await listEntryTests();
+    res.json({ count: data.length, data });
+  } catch (err: any) {
+    console.error('[entry-tests]', err?.message);
+    const data = ENTRY_TESTS_DATA.map((t: any) => ({ ...t, verificationStatus: 'EDITORIAL', freshnessStatus: 'UNVERIFIED', sourceUrl: t.officialUrl, offline: true }));
+    res.json({ count: data.length, data });
+  }
+});
 
 // University Student module: degree → jobs, salary bands, hiring sectors and postgraduate routes.
 // Same data the website's Degree to Career page uses, so the mobile app can show it too.
@@ -1743,6 +1764,8 @@ app.use('/api/roadmap', roadmapRouter);
 app.use('/api/interviews', interviewsRouter);
 app.use('/api/conversations', conversationsRouter);
 app.use('/api/mentor', mentorRouter);
+// Scheduled scrapers of official sites (their changes land in the web import review queue).
+app.use('/api/admin/live-sources', requireAdmin, liveDataAdminRouter);
 // Admin web import: safe fetch of one official page + Gemini extraction + review queue.
 app.use('/api/admin/web-import', requireAdmin, createWebImportRouter({ generate: (prompt) => generateGeminiContent(prompt, { fast: true }), geminiEnabled, limiter: aiLimiter }));
 app.use('/api/admin', adminRouter);

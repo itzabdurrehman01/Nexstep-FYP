@@ -11,5 +11,6 @@
       "includeFiles": "dist/**"
     }
   },
+  "crons": [{ "path": "/api/cron/live-data", "schedule": "0 3 * * *" }],
   "rewrites": [{ "source": "/(.*)", "destination": "/api" }]
 }
