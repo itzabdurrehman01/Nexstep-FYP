@@ -88,6 +88,21 @@ test('universityKey keeps same-name universities in different cities apart', () 
   assert.equal(lahore, universityKey({ name: 'Government College University', city: 'Lahore' }));
 });
 
+test('diffRecords: same university under another city matches by name when the name is unique', () => {
+  const published = [
+    { id: 'm', name: 'University of Malakand', city: 'Chakdara', province: 'Khyber Pakhtunkhwa', type: 'Public' },
+    { id: 'l', name: 'Government College University', city: 'Lahore', province: 'Punjab', type: 'Public' },
+  ];
+  const scraped = [
+    { name: 'University of Malakand', city: 'Malakand', province: 'Khyber Pakhtunkhwa', type: 'Public' },
+    { name: 'Government College University, Faisalabad', city: 'Faisalabad', province: 'Punjab', type: 'Public' },
+    { name: 'Government College University, Lahore', city: 'Lahore', province: 'Punjab', type: 'Public' },
+  ];
+  const d = diffRecords(scraped, published, { key: universityKey, fallbackKey: (r) => nameKey(r.name), fields: ['province', 'type'] });
+  assert.deepEqual(d.unchangedIds.sort(), ['l', 'm']);
+  assert.deepEqual(d.creates.map((c) => c.city), ['Faisalabad']); // GCU Faisalabad is a different university
+});
+
 test('diffRecords: new, changed and unchanged records', () => {
   const published = [
     { id: 'a', name: 'Air University', city: 'Islamabad', province: 'Islamabad Capital Territory', type: 'Public' },

@@ -125,6 +125,7 @@ interface Plan {
   table: string;
   load: () => Promise<Record<string, any>[]>;
   key: (r: Record<string, any>) => string;
+  fallbackKey?: (r: Record<string, any>) => string;
   fields: string[];
   column: (field: string) => string;
   label: (r: Record<string, any>) => string;
@@ -137,7 +138,9 @@ const PLANS: Record<LiveSource['contentType'], Plan> = {
     table: 'universities',
     load: () => query(`SELECT id, name, city, province, type, is_hec_recognized, is_sample FROM universities`),
     key: universityKey,
-    fields: ['province', 'type'], // city is part of the key
+    // Same name, other city (HEC: "University of Malakand, Malakand"; NexStep: Chakdara) is the same university.
+    fallbackKey: (r) => nameKey(String(r.name ?? '')),
+    fields: ['province', 'type'], // city is part of the key; a different city is not proposed as a change
     column: (f) => f,
     label: (r) => r.name,
   },
@@ -211,7 +214,7 @@ export async function runLiveSource(slug: string, trigger: 'schedule' | 'admin' 
 
     const plan = PLANS[source.contentType];
     const published = await plan.load();
-    const diff = diffRecords(result.records, published, { key: plan.key, fields: plan.fields, publishedField: plan.column });
+    const diff = diffRecords(result.records, published, { key: plan.key, fallbackKey: plan.fallbackKey, fields: plan.fields, publishedField: plan.column });
     const byId = new Map(published.map((p) => [String(p.id), p]));
     const notes = [...result.notices, ...result.pageErrors.map((e) => `Could not read: ${e}`)];
 
@@ -335,10 +338,9 @@ export async function applyLiveRecord(imp: { content_type: string; source_slug: 
       saved = await updateContent(type, String(rec.targetId), body);
       if (!saved) throw badRequest('This item was deleted after the scan.');
     } else {
-      const exists = type === 'universities'
-        ? await queryOne<any>(`SELECT id FROM universities WHERE LOWER(name) = LOWER($1) AND LOWER(city) = LOWER($2) LIMIT 1`, [data.name, data.city ?? ''])
-        : await queryOne<any>(`SELECT id FROM scholarships WHERE LOWER(name) = LOWER($1) LIMIT 1`, [data.name]);
-      if (exists) throw badRequest('An item with this name was added after the scan.');
+      // Names are unique in the published tables (idx_universities_name_unique), whatever the city.
+      const exists = await queryOne<any>(`SELECT id FROM ${type} WHERE LOWER(name) = LOWER($1) LIMIT 1`, [data.name]);
+      if (exists) throw badRequest('NexStep already lists an item with this name (perhaps under another city). Edit that one instead.');
       saved = await createContent(type, data);
     }
     await query(

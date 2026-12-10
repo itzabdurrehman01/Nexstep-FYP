@@ -22,19 +22,44 @@ const norm = (v: unknown) => {
 export function diffRecords<T extends Record<string, any>>(
   scraped: T[],
   published: Record<string, any>[],
-  opts: { key: (r: Record<string, any>) => string; fields: string[]; publishedField?: (field: string) => string },
+  opts: {
+    key: (r: Record<string, any>) => string;
+    fields: string[];
+    publishedField?: (field: string) => string;
+    /** Looser key tried when `key` finds nothing, used only when exactly one record on each side has it
+     *  (e.g. the same university listed under another city of its district). */
+    fallbackKey?: (r: Record<string, any>) => string;
+  },
 ): DiffResult<T> {
   const col = opts.publishedField ?? ((f: string) => f);
   const byKey = new Map<string, Record<string, any>>();
   for (const p of published) { const k = opts.key(p); if (k && !byKey.has(k)) byKey.set(k, p); }
+  const count = (list: Record<string, any>[], fk: (r: Record<string, any>) => string) => {
+    const m = new Map<string, number>();
+    for (const r of list) { const k = fk(r); if (k) m.set(k, (m.get(k) ?? 0) + 1); }
+    return m;
+  };
+  const fb = opts.fallbackKey;
+  const fbPublished = fb ? count(published, fb) : null;
+  const fbScraped = fb ? count(scraped, fb) : null;
+  const byFallback = new Map<string, Record<string, any>>();
+  if (fb) for (const p of published) { const k = fb(p); if (k && fbPublished!.get(k) === 1) byFallback.set(k, p); }
+  const usedIds = new Set<string>();
+  const matchedPrimary = new Set(scraped.map(opts.key).filter((k) => byKey.has(k)).map((k) => String(byKey.get(k)!.id)));
   const out: DiffResult<T> = { creates: [], updates: [], unchangedIds: [] };
   const seen = new Set<string>();
   for (const r of scraped) {
     const k = opts.key(r);
     if (!k || seen.has(k)) continue;
     seen.add(k);
-    const p = byKey.get(k);
+    let p = byKey.get(k);
+    if (!p && fb) {
+      const f = fb(r);
+      const cand = f && fbScraped!.get(f) === 1 ? byFallback.get(f) : undefined;
+      if (cand && !matchedPrimary.has(String(cand.id)) && !usedIds.has(String(cand.id))) p = cand;
+    }
     if (!p) { out.creates.push(r); continue; }
+    usedIds.add(String(p.id));
     const changes: Record<string, FieldChange> = {};
     for (const f of opts.fields) {
       const to = r[f];
