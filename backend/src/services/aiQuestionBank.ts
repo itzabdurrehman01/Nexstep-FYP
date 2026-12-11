@@ -173,3 +173,28 @@ export async function topUpAll(generate: Generate, budgetMs = 200_000) {
   }
   return results;
 }
+
+// ── Background fill (one job at a time, guarded by a database lock) ─────────────────────────────
+let jobTable: Promise<void> | null = null;
+const ensureJobTable = () => (jobTable ??= pool.query(`CREATE TABLE IF NOT EXISTS question_bank_job (
+    id INT PRIMARY KEY DEFAULT 1 CHECK (id = 1), running_until TIMESTAMPTZ, started_at TIMESTAMPTZ, finished_at TIMESTAMPTZ, last_result JSONB)`)
+  .then(() => undefined).catch((e) => { jobTable = null; throw e; }));
+
+/** Claims the lock for `ms`; false when another job is still running. */
+export async function claimFillJob(ms: number): Promise<boolean> {
+  await ensureJobTable();
+  const r = await pool.query(`INSERT INTO question_bank_job (id, running_until, started_at) VALUES (1, NOW() + ($1 || ' milliseconds')::interval, NOW())
+    ON CONFLICT (id) DO UPDATE SET running_until = EXCLUDED.running_until, started_at = NOW()
+    WHERE question_bank_job.running_until IS NULL OR question_bank_job.running_until < NOW() RETURNING id`, [String(ms)]);
+  return (r.rowCount ?? 0) > 0;
+}
+
+export async function finishFillJob(result: unknown) {
+  await pool.query(`UPDATE question_bank_job SET running_until = NULL, finished_at = NOW(), last_result = $1 WHERE id = 1`, [JSON.stringify(result ?? null)]);
+}
+
+export async function fillJobStatus() {
+  await ensureJobTable();
+  const row = await queryOne<any>(`SELECT running_until > NOW() AS running, running_until, started_at, finished_at, last_result FROM question_bank_job WHERE id = 1`);
+  return { running: Boolean(row?.running), runningUntil: row?.running_until ?? null, startedAt: row?.started_at ?? null, finishedAt: row?.finished_at ?? null, lastResult: row?.last_result ?? null };
+}
