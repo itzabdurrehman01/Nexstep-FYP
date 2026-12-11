@@ -3,7 +3,8 @@
 .env
 .env.*
 # Not needed by the API at runtime.
-ml/
+# Anchored to the top level: src/ml holds the fake-job model the API runs and must be uploaded.
+/ml/
 dist/
 node_modules/
 *.log
