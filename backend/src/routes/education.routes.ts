@@ -631,6 +631,24 @@ function sendContentError(res: Response, err: any, what: string) {
 
 const adminWho = (req: Request) => (req as any).admin?.email || 'admin';
 
+/**
+ * Runs the fake-data check on an item without saving it, so the "Post a job" form can show the
+ * verdict (AI model score, scam rules, link checks) before an admin publishes.
+ */
+adminContentRouter.post('/content-check/:type', async (req, res) => {
+  const def = CONTENT[req.params.type];
+  if (!def || !(LIVE_TABLES as readonly string[]).includes(req.params.type)) return res.status(404).json({ error: 'This type has no fake-data check.' });
+  try {
+    await ensureEducationSchema();
+    buildValues(def, req.body ?? {}, false); // same field rules as saving (required fields, link format, dates)
+    res.json({ data: await assessRecord(req.params.type, req.body ?? {}) });
+  } catch (err: any) {
+    if (err instanceof ValidationError) return res.status(400).json({ error: err.message });
+    console.error('[admin content] check', err?.message);
+    res.status(500).json({ error: 'Could not run the check.' });
+  }
+});
+
 adminContentRouter.post('/content/:type', async (req, res) => {
   try {
     const data = await createContent(req.params.type, req.body ?? {}, { overrideFraud: req.body?.overrideFraudCheck === true, who: adminWho(req) });
