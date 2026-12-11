@@ -25,7 +25,8 @@ export function AdminQuestionBank() {
     setBusy(id); setError(''); setMsg('');
     try {
       const { data } = await adminFetch(`/admin/question-bank/${encodeURIComponent(id)}/top-up`, { method: 'POST' });
-      setMsg(`${id}: ${data.added} new question${data.added === 1 ? '' : 's'} added${data.rejected ? `, ${data.rejected} dropped because the answer check disagreed` : ''}.`);
+      if (data.error) setError(`${id}: no questions added — ${data.error}`);
+      else setMsg(`${id}: ${data.added} new question${data.added === 1 ? '' : 's'} added${data.rejected ? `, ${data.rejected} dropped because the answer check disagreed` : ''}.`);
       await load();
     } catch (e) { setError(e.message); } finally { setBusy(''); }
   };
