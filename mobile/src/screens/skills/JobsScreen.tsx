@@ -11,12 +11,14 @@ import { addBookmark, createApplication, fetchApplications, fetchBookmarks, remo
 import { SelectField, SampleDataNotice } from '../../components/SelectField';
 import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { useTheme } from '../../context/ThemeContext';
+import { SourceStamp, formatDay } from '../../components/SourceStamp';
 
 const GREEN = '#059669';
 
 type Job = {
   id: string; title: string; company: string; type: string; location: string; city?: string; salary: string; description: string;
   requirements: string[]; applyUrl: string; officialUrl: string; deadline?: string; sourceName?: string; verificationStatus?: string; isSample?: boolean;
+  expiresAt?: string | null; sourcePageUrl?: string | null; retrievedAt?: string | null;
 };
 
 /** Same field mapping and fallbacks as the website's toJobListing. */
@@ -167,6 +169,8 @@ export function JobsScreen() {
                 <Text style={{ color: c.text, fontSize: FontSize.base, fontWeight: FontWeight.bold }}>{job.title}</Text>
                 <View style={styles.inline}><Building2 size={13} color={c.muted} /><Text style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>{job.company}</Text></View>
                 <View style={styles.inline}><CheckCircle2 size={12} color={GREEN} /><Text style={{ color: c.muted, fontSize: 11 }}>{[job.sourceName, job.verificationStatus].filter(Boolean).join(' • ') || 'Source not listed'}</Text></View>
+                {job.expiresAt ? <Text style={{ color: '#b91c1c', fontSize: 11, fontWeight: FontWeight.semibold }}>Apply by {formatDay(job.expiresAt)}</Text> : null}
+                <SourceStamp sourceUrl={job.sourcePageUrl} retrievedAt={job.retrievedAt} color={c.muted} />
               </View>
               <TouchableOpacity onPress={() => toggleSave(job)} accessibilityLabel={isSaved ? 'Remove from saved jobs' : 'Save job'} accessibilityState={{ selected: isSaved }}
                 style={[styles.iconBtn, { borderColor: isSaved ? '#fcd34d' : c.border, backgroundColor: isSaved ? '#fffbeb' : c.surface2 }]}>
