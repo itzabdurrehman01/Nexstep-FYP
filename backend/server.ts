@@ -73,6 +73,7 @@ import { mockInterviewRouter, ensureMockInterviewSchema } from './src/routes/moc
 import { aiQuota, requirePremium } from './src/services/plan.service.js';
 import { pool, query, queryOne } from './src/routes/db.js';
 import { startBackgroundScheduler } from './src/services/scheduler.js';
+import { careerRoute } from './src/services/streamRoutes.js';
 import { liveDataAdminRouter, liveDataCron, liveDataPublicRouter } from './src/routes/liveData.routes.js';
 import { ensureLiveDataSchema, listEntryTests } from './src/services/liveData.service.js';
 import { generateCounselingResponse } from './src/services/aiCounselorEngine.js';
@@ -514,20 +515,35 @@ function entryTestsForCareer(career: any): string[] {
   return ['University-specific admission criteria'];
 }
 
-function compatibleWithStream(career: any, stream: string) {
-  if (!stream) return true;
-  const target = `${career.preferred_stream ?? career.streamRequired ?? ''}`.toLowerCase();
-  const selected = stream.toLowerCase();
-  const aliases: Record<string, string[]> = {
-    'pre-medical': ['pre-medical', 'biology', 'medical'],
-    'pre-engineering': ['pre-engineering', 'engineering'],
-    'ics': ['ics', 'computer', 'technology'],
-    'icom': ['icom', 'commerce', 'business', 'finance'],
-    'arts': ['arts', 'social sciences', 'media', 'law', 'psychology'],
-  };
-  const key = Object.keys(aliases).find((candidate) => selected.includes(candidate));
-  return !key || aliases[key].some((term) => target.includes(term)) || target.includes('any stream');
+/** Group names as the FSc mapper and old career data write them → the canonical Inter groups. */
+function normalizeGroup(raw: string): string {
+  const t = raw.toLowerCase();
+  if (/pre[- ]?med/.test(t)) return 'FSc Pre-Medical';
+  if (/pre[- ]?eng/.test(t)) return 'FSc Pre-Engineering';
+  if (/ics|computer science\)/.test(t)) return 'ICS';
+  if (/icom|commerce/.test(t)) return 'ICom';
+  if (/fa|arts|humanit/.test(t)) return 'FA / Humanities';
+  if (/a[- ]level/.test(t)) return 'A-Levels';
+  if (/dae|diploma/.test(t)) return 'DAE';
+  return raw;
 }
+
+/** The groups that lead to a career: its `streams` list, or parsed from its "streamRequired" text. */
+function careerGroups(career: any): string[] {
+  if (Array.isArray(career.streams) && career.streams.length) return career.streams.map(String);
+  const t = String(career.preferred_stream ?? career.streamRequired ?? '').toLowerCase();
+  if (!t || /any (stream|group)/.test(t)) return [];
+  const out = new Set<string>();
+  if (/pre[- ]?med|biology|medical/.test(t)) out.add('FSc Pre-Medical');
+  if (/pre[- ]?eng|engineering/.test(t)) out.add('FSc Pre-Engineering');
+  if (/ics|computer/.test(t)) out.add('ICS');
+  if (/icom|commerce/.test(t)) out.add('ICom');
+  if (/fa|arts|humanit|social/.test(t)) out.add('FA / Humanities');
+  if (/a[- ]level/.test(t)) out.add('A-Levels');
+  if (/dae|diploma|technical/.test(t)) out.add('DAE');
+  return [...out];
+}
+
 
 function careerProgramTokens(career: any): string[] {
   const haystack = `${career.title ?? ''} ${career.category ?? ''} ${career.description ?? ''} ${career.streamRequired ?? ''}`.toLowerCase();
@@ -712,11 +728,13 @@ async function personalizedCareerMatches(input: any) {
 
   const matches = CURATED_CAREERS.map((career: any, index: number) => {
     const haystack = `${career.title ?? ''} ${career.category ?? ''} ${career.description ?? ''} ${career.required_skills ?? career.requiredSkills ?? ''}`.toLowerCase();
-    const streamFit = compatibleWithStream(career, String(input.stream || ''));
+    // The student's group is a route, not a gate (src/services/streamRoutes.ts).
+    const route = careerRoute({ level: input.level || null, stream: input.stream ? normalizeGroup(String(input.stream)) : null }, { title: career.title, streams: careerGroups(career) });
+    const routePts = { direct: 18, open: 18, via: 16, bridge: 10, switch: 4 }[route.kind];
     const riasecFit = Boolean(riasec && String(career.riasec_code ?? career.riasecMatch ?? '').toUpperCase().includes(riasec));
     const interestHits = interests.filter((word) => haystack.includes(word)).length;
     const meritFit = aggregateScore >= 82 ? 26 : aggregateScore >= 68 ? 20 : aggregateScore >= 55 ? 13 : 7;
-    const score = Math.min(99, Math.max(18, 32 + meritFit + (streamFit ? 18 : 2) + (riasecFit ? 13 : 0) + Math.min(10, interestHits * 3)));
+    const score = Math.min(99, Math.max(18, 32 + meritFit + routePts + (riasecFit ? 13 : 0) + Math.min(10, interestHits * 3)));
     const likelyUniversities = matchUniversitiesForCareer(career, universities, budget, city, aggregateScore);
     const fallbackUnis = (career.topUniversities || []).slice(0, 3).map((name: string) =>
       typeof name === 'string' ? { name, city: '', feePkr: 0, meritCutoffPct: 0 } : name);
@@ -725,14 +743,15 @@ async function personalizedCareerMatches(input: any) {
       id: career.id || `career-${index + 1}`,
       aggregateScore,
       matchScore: score,
-      // A career the student's stream does not qualify for is never shown as a match.
-      fitCategory: !streamFit ? 'Reach' : score >= 76 ? 'Strong Match' : score >= 58 ? 'Possible Match' : 'Reach',
+      // Outside the student's group it stays a match, with the route that gets them there.
+      fitCategory: route.kind === 'switch' ? 'Reach' : score >= 76 ? 'Strong Match' : score >= 58 ? 'Possible Match' : 'Reach',
+      route,
       entryTests: entryTestsForCareer(career),
       topUniversities: likelyUniversities.length ? likelyUniversities : fallbackUnis,
       historicalCutoff: historicalCutoffLine(career, cutoffs, universities),
       scholarships: scholarshipsForCareer(career, scholarships),
       why: [
-        streamFit ? `Your ${input.stream || 'academic'} background aligns with this pathway.` : 'This pathway may need a bridge course or stream change.',
+        route.summary,
         riasecFit ? `It fits your ${riasec} RIASEC preference.` : 'Complete the RIASEC quiz to improve this preference score.',
         interestHits ? `It reflects ${interestHits} of your stated interests or skills.` : 'Add interests and skills to make this result more precise.',
         budget && likelyUniversities.length ? `${likelyUniversities.length} listed option${likelyUniversities.length > 1 ? 's' : ''} fit your annual budget.` : 'Check university fee and merit details before applying.',

@@ -18,6 +18,7 @@
  *   DELETE /api/career-ai/skills/:name      remove a skill
  */
 import { Router, Request, Response, NextFunction } from 'express';
+import { careerRoute, ROUTE_MAX } from '../services/streamRoutes.js';
 import { pool, query, queryOne } from './db.js';
 import { requireAuth } from './auth.middleware.js';
 import { ensureEducationSchema, isLevel } from './education.routes.js';
@@ -97,13 +98,6 @@ const RIASEC_NAMES: Record<string, string> = {
   R: 'Realistic (hands-on)', I: 'Investigative (analytical)', A: 'Artistic (creative)',
   S: 'Social (helping people)', E: 'Enterprising (leading)', C: 'Conventional (organised)',
 };
-const MATRIC_TO_INTER: Record<string, string[]> = {
-  'Science (Biology)': ['FSc Pre-Medical', 'FSc Pre-Engineering'],
-  'Science (Computer Science)': ['ICS', 'FSc Pre-Engineering'],
-  'Humanities / Arts': ['FA / Humanities', 'ICom'],
-  'Technical': ['DAE', 'Technical'],
-  'O-Levels': ['A-Levels'],
-};
 const norm = (s: string) => String(s || '').toLowerCase().replace(/[^a-z0-9+#]/g, '');
 const listOf = (v: any): string[] => (Array.isArray(v) ? v.map(String).filter(Boolean) : []);
 
@@ -151,21 +145,11 @@ export async function loadStudentSignals(userId: string): Promise<StudentSignals
   };
 }
 
-const STREAM_FIT = { anyGroup: 15, missing: 10, direct: 25, via: 20, class8: 15, mismatch: 5 } as const;
-const INTEREST_MISSING = 14;
+const INTEREST_MAX = 45;
+const SKILLS_MAX = 20;
+const INTEREST_MISSING = 18;
 const MARKS_FIT = { missing: 8, above: 15, meets: 13, close: 9, stretch: 5, far: 2 } as const;
 
-function streamFit(student: StudentSignals, careerStreams: string[]) {
-  if (careerStreams.length === 0) return { score: STREAM_FIT.anyGroup, note: 'This career is open to students from any group.' };
-  if (!student.stream && student.level !== 'dae') return { score: STREAM_FIT.missing, note: 'Add your group / stream in your profile for a more accurate match.' };
-  const mine = student.level === 'dae' ? ['DAE'] : [student.stream!, ...(MATRIC_TO_INTER[student.stream!] || [])];
-  const direct = careerStreams.some((c) => norm(c) === norm(mine[0]));
-  if (direct) return { score: STREAM_FIT.direct, note: `Your group (${mine[0]}) is a usual route into this career.` };
-  const via = careerStreams.find((c) => mine.slice(1).some((m) => norm(m) === norm(c)));
-  if (via) return { score: STREAM_FIT.via, note: `From ${mine[0]} you can move on to ${via}, a usual route into this career.` };
-  if (student.level === 'class8') return { score: STREAM_FIT.class8, note: `Choose ${careerStreams.slice(0, 2).join(' or ')} in Matric/Inter to keep this path open.` };
-  return { score: STREAM_FIT.mismatch, note: `Usual groups for this career: ${careerStreams.slice(0, 3).join(', ')}. Your group (${mine[0]}) is not one of them, so the path is harder.` };
-}
 
 function interestFit(student: StudentSignals, code: string) {
   const c = String(code || '').toUpperCase();
@@ -179,7 +163,7 @@ function interestFit(student: StudentSignals, code: string) {
     const pos = student.riasec.indexOf(letter);
     if (pos >= 0) { got += w * (weights[pos] ?? 1); matched.push(letter); }
   });
-  const score = Math.round((got / Math.max(max, 1)) * 35);
+  const score = Math.round((got / Math.max(max, 1)) * INTEREST_MAX);
   const note = matched.length
     ? `Your interests match: ${matched.map((m) => RIASEC_NAMES[m]).join(', ')}.`
     : `This career suits ${c.split('').map((m) => RIASEC_NAMES[m]).join(', ')} interests, which are not your strongest.`;
@@ -223,24 +207,30 @@ function fitLabel(total: number) {
   return total >= 75 ? 'Strong match' : total >= 55 ? 'Good match' : total >= 40 ? 'Possible match' : 'Weak match';
 }
 
+/**
+ * Interest first: what the student enjoys decides the ranking (45 of 100). Their group is not a gate:
+ * it becomes a route (src/services/streamRoutes.ts) worth up to 20 — a career outside their group stays
+ * in the list with the bridge that gets them there (e.g. Arts → Computer Science via additional Mathematics).
+ */
 export function matchCareer(student: StudentSignals, career: ReturnType<typeof careerToApi>) {
   const interest = interestFit(student, career.riasecCode);
-  const stream = streamFit(student, career.streams);
+  const routeInfo = careerRoute(student, career);
+  const stream = { score: routeInfo.points, note: routeInfo.summary };
   const have = career.requiredSkills.filter((s) => hasSkill(student.skills, s));
   const missing = career.requiredSkills.filter((s) => !have.includes(s));
   const skillPct = career.requiredSkills.length ? have.length / career.requiredSkills.length : 0;
-  const skillsScore = student.skills.length === 0 ? 6 : Math.round(skillPct * 25);
+  const skillsScore = student.skills.length === 0 ? 5 : Math.round(skillPct * SKILLS_MAX);
   const cutoff = typicalCutoffPct(career);
   const marks = marksFit(student.bestMarks, cutoff);
   const total = Math.min(100, interest.score + stream.score + skillsScore + marks.score);
   const strengths: string[] = [];
   const gaps: string[] = [];
   if (interest.matched.length) strengths.push(interest.note);
-  if (stream.score >= 20) strengths.push(stream.note);
+  if (routeInfo.kind === 'direct' || routeInfo.kind === 'via' || routeInfo.kind === 'open') strengths.push(stream.note);
   if (have.length) strengths.push(`You already have ${have.length} of ${career.requiredSkills.length} key skills (${have.slice(0, 3).join(', ')}).`);
   if (marks.score >= 9) strengths.push(marks.note);
   if (missing.length) gaps.push(`Skills to build: ${missing.slice(0, 4).join(', ')}${missing.length > 4 ? '…' : ''}.`);
-  if (stream.score <= 10) gaps.push(stream.note);
+  if (routeInfo.kind === 'bridge' || routeInfo.kind === 'switch') gaps.push(`${stream.note} See "Your route" for how.`);
   if (student.riasec && !interest.matched.length) gaps.push(interest.note);
   if (!student.riasec) gaps.push(interest.note);
   if (!marks.realistic && student.bestMarks) gaps.push(marks.note);
@@ -250,10 +240,11 @@ export function matchCareer(student: StudentSignals, career: ReturnType<typeof c
     fit: fitLabel(total),
     interestMatched: interest.matched.length,
     marksRealistic: marks.realistic,
+    route: routeInfo,
     factors: [
-      { key: 'interests', label: 'Interests', score: interest.score, max: 35, note: interest.note },
-      { key: 'stream', label: 'Group / stream', score: stream.score, max: 25, note: stream.note },
-      { key: 'skills', label: 'Skills', score: skillsScore, max: 25, note: career.requiredSkills.length ? `${have.length} of ${career.requiredSkills.length} key skills.` : 'No skills listed for this career yet.' },
+      { key: 'interests', label: 'Interests', score: interest.score, max: INTEREST_MAX, note: interest.note },
+      { key: 'stream', label: 'Route from your group', score: stream.score, max: ROUTE_MAX, note: stream.note },
+      { key: 'skills', label: 'Skills', score: skillsScore, max: SKILLS_MAX, note: career.requiredSkills.length ? `${have.length} of ${career.requiredSkills.length} key skills.` : 'No skills listed for this career yet.' },
       { key: 'marks', label: 'Marks', score: marks.score, max: 15, note: marks.note },
     ],
     have, missing, strengths, gaps,
@@ -277,11 +268,12 @@ function applyLens(match: ReturnType<typeof matchCareer>, sort: CareerSort) {
   const stream = factorScore(match, 'stream');
   const skills = factorScore(match, 'skills');
   if (sort === 'interest') {
-    const score = Math.min(100, Math.round((interest / 35) * 72 + (stream / 25) * 18 + (skills / 25) * 10));
+    // Interest lens: what the student enjoys, almost regardless of group (the route is shown, not scored down).
+    const score = Math.min(100, Math.round((interest / INTEREST_MAX) * 80 + (stream / ROUTE_MAX) * 10 + (skills / SKILLS_MAX) * 10));
     return { ...match, score, fit: fitLabel(score), lens: 'interest' as const };
   }
   if (sort === 'marks') {
-    const score = Math.min(100, Math.round((marks / 15) * 58 + (stream / 25) * 32 + (interest / 35) * 10));
+    const score = Math.min(100, Math.round((marks / 15) * 58 + (stream / ROUTE_MAX) * 32 + (interest / INTEREST_MAX) * 10));
     return { ...match, score, fit: fitLabel(score), lens: 'marks' as const };
   }
   return { ...match, lens: 'balanced' as const };
@@ -290,7 +282,7 @@ function applyLens(match: ReturnType<typeof matchCareer>, sort: CareerSort) {
 function pickForLens(all: ReturnType<typeof matchCareer>[], sort: CareerSort, student: StudentSignals) {
   if (sort === 'interest') {
     const matched = student.riasec
-      ? all.filter((m) => m.interestMatched > 0 || factorScore(m, 'interests') >= 14)
+      ? all.filter((m) => m.interestMatched > 0 || factorScore(m, 'interests') >= 18)
       : all;
     const pool = matched.length >= 4 ? matched : all;
     return pool
