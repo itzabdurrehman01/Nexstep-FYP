@@ -19,6 +19,7 @@ import { listEntryTests } from '../services/liveData.service.js';
 import { officialScholarshipUrl, officialUniversityUrl, toScholarshipDto, toUniversityDto } from '../data/officialLinks.js';
 import { recordUsage } from '../services/usageAnalytics.js';
 import { optionalAuth } from './auth.middleware.js';
+import { ensureEducationSchema, publicRowFilter } from './education.routes.js';
 
 const router = Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -49,7 +50,7 @@ router.get('/jobs', async (req: Request, res: Response) => {
       `SELECT * FROM jobs
        WHERE ($1 = '' OR LOWER(title) LIKE '%'||$1||'%' OR LOWER(company) LIKE '%'||$1||'%')
          AND ($2 = '' OR LOWER(location) LIKE '%'||$2||'%')
-         AND ($3 = '' OR LOWER(field) LIKE '%'||$3||'%')
+         AND ($3 = '' OR LOWER(field) LIKE '%'||$3||'%') ${publicRowFilter('jobs', { expires: true })}
        ORDER BY created_at DESC
        LIMIT $4 OFFSET $5`,
       [search, location, field, limit, (page - 1) * limit]
@@ -59,7 +60,7 @@ router.get('/jobs', async (req: Request, res: Response) => {
       `SELECT COUNT(*)::int AS count FROM jobs
        WHERE ($1 = '' OR LOWER(title) LIKE '%'||$1||'%' OR LOWER(company) LIKE '%'||$1||'%')
          AND ($2 = '' OR LOWER(location) LIKE '%'||$2||'%')
-         AND ($3 = '' OR LOWER(field) LIKE '%'||$3||'%')`,
+         AND ($3 = '' OR LOWER(field) LIKE '%'||$3||'%') ${publicRowFilter('jobs', { expires: true })}`,
       [search, location, field]
     ).then((r) => r?.count || 0).catch(() => 0);
 
@@ -120,7 +121,7 @@ router.get('/scholarships', async (req: Request, res: Response) => {
 
     let dbSch = await query<any>(
       `SELECT * FROM scholarships
-       WHERE ($1 = '' OR LOWER(name) LIKE '%'||$1||'%' OR LOWER(provider) LIKE '%'||$1||'%')
+       WHERE ($1 = '' OR LOWER(name) LIKE '%'||$1||'%' OR LOWER(provider) LIKE '%'||$1||'%') ${publicRowFilter('scholarships')}
        ORDER BY name ASC
        LIMIT $2 OFFSET $3`,
       [search, limit, (page - 1) * limit]
@@ -128,7 +129,7 @@ router.get('/scholarships', async (req: Request, res: Response) => {
 
     let totalCount = await queryOne<any>(
       `SELECT COUNT(*)::int AS count FROM scholarships
-       WHERE ($1 = '' OR LOWER(name) LIKE '%'||$1||'%' OR LOWER(provider) LIKE '%'||$1||'%')`,
+       WHERE ($1 = '' OR LOWER(name) LIKE '%'||$1||'%' OR LOWER(provider) LIKE '%'||$1||'%') ${publicRowFilter('scholarships')}`,
       [search]
     ).then((r) => r?.count || 0).catch(() => 0);
 
@@ -169,6 +170,7 @@ router.get('/scholarships', async (req: Request, res: Response) => {
 // ── POST /api/scholarships/match — personalised eligibility check ─────────────
 router.post('/scholarships/match', async (req: Request, res: Response) => {
   try {
+    await ensureEducationSchema().catch(() => {});
     const {
       familyMonthlyIncomePkr,
       academicPct,
@@ -194,6 +196,7 @@ router.post('/scholarships/match', async (req: Request, res: Response) => {
         se.gender_restriction
       FROM scholarships s
       LEFT JOIN scholarship_eligibility se ON se.scholarship_id = s.id
+      WHERE 1=1 ${publicRowFilter('s')}
       ORDER BY s.name ASC
     `).catch(() => ({ rows: [] }));
 
@@ -292,7 +295,7 @@ router.get('/universities', async (req: Request, res: Response) => {
 
     let dbUni = await query<any>(
       `SELECT * FROM universities
-       WHERE ($1 = '' OR LOWER(name) LIKE '%'||$1||'%' OR LOWER(city) LIKE '%'||$1||'%')
+       WHERE ($1 = '' OR LOWER(name) LIKE '%'||$1||'%' OR LOWER(city) LIKE '%'||$1||'%') ${publicRowFilter('universities')}
        ORDER BY name ASC
        LIMIT $2 OFFSET $3`,
       [search, limit, (page - 1) * limit]
@@ -300,7 +303,7 @@ router.get('/universities', async (req: Request, res: Response) => {
 
     let totalCount = await queryOne<any>(
       `SELECT COUNT(*)::int AS count FROM universities
-       WHERE ($1 = '' OR LOWER(name) LIKE '%'||$1||'%' OR LOWER(city) LIKE '%'||$1||'%')`,
+       WHERE ($1 = '' OR LOWER(name) LIKE '%'||$1||'%' OR LOWER(city) LIKE '%'||$1||'%') ${publicRowFilter('universities')}`,
       [search]
     ).then((r) => r?.count || 0).catch(() => 0);
 

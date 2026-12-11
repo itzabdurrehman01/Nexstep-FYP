@@ -4,9 +4,9 @@
  * fetcher (robots.txt, allow-listed official sites, one request per site every few seconds).
  */
 import type { PageFetcher } from './http.js';
-import { extractTestDates, findMeritListLinks, parseHecScholarships, parseHecUniversities, parseMeritTable } from './parsers.js';
+import { extractTestDates, findMeritListLinks, parseDigiSkillsCourses, parseHecScholarships, parseHecUniversities, parseMeritTable, parseNjpJobs, parsePeefScholarships } from './parsers.js';
 
-export type LiveContentType = 'universities' | 'scholarships' | 'entry_tests' | 'merit_cutoffs';
+export type LiveContentType = 'universities' | 'scholarships' | 'jobs' | 'courses' | 'entry_tests' | 'merit_cutoffs';
 
 export interface CollectResult {
   records: Record<string, any>[];
@@ -28,6 +28,13 @@ export interface LiveSource {
   description: string;
   contentType: LiveContentType;
   refreshDays: number;
+  /** An official government / statutory site: the AI model alone never blocks its records. */
+  official: boolean;
+  /**
+   * What may be published without a person approving it, when the fake-data check says "clean".
+   * Anything not listed, and anything flagged, waits in the review queue. LIVE_AUTO_PUBLISH=off turns this off.
+   */
+  autoPublish?: { creates?: boolean; updates?: boolean; removals?: boolean };
   collect(fetch: PageFetcher, ctx: { now: Date; previousLinks: string[] }): Promise<CollectResult>;
 }
 
@@ -65,6 +72,7 @@ export const LIVE_SOURCES: LiveSource[] = [
     description: 'Universities and degree-awarding institutes recognised by HEC: name, city, province and sector.',
     contentType: 'universities',
     refreshDays: 7,
+    official: true,
     async collect(fetch) {
       const page = await fetch(this.officialUrl);
       const records = parseHecUniversities(page.html, page.url);
@@ -80,6 +88,7 @@ export const LIVE_SOURCES: LiveSource[] = [
     description: 'National and international scholarship programmes listed by HEC.',
     contentType: 'scholarships',
     refreshDays: 3,
+    official: true,
     async collect(fetch, { now }) {
       const page = await fetch(this.officialUrl);
       const records = parseHecScholarships(page.html, page.url, now);
@@ -95,6 +104,7 @@ export const LIVE_SOURCES: LiveSource[] = [
     description: 'Registration deadlines and test dates announced on each testing body’s official site.',
     contentType: 'entry_tests',
     refreshDays: 1,
+    official: true,
     async collect(fetch, { now }) {
       const records: Record<string, any>[] = []; const pageErrors: string[] = [];
       for (const t of ENTRY_TEST_PAGES) {
@@ -118,6 +128,7 @@ export const LIVE_SOURCES: LiveSource[] = [
     description: 'Watches admissions pages for new merit lists; closing merit in HTML tables is read, PDFs are flagged for an admin.',
     contentType: 'merit_cutoffs',
     refreshDays: 2,
+    official: true,
     async collect(fetch, { now, previousLinks }) {
       const records: Record<string, any>[] = []; const notices: string[] = []; const pageErrors: string[] = []; const linksSeen: string[] = [];
       const year = admissionYear(now);
@@ -146,5 +157,71 @@ export const LIVE_SOURCES: LiveSource[] = [
     },
   },
 ];
+
+
+/** Sources added for jobs, more scholarships and free courses. */
+LIVE_SOURCES.push(
+  {
+    slug: 'njp-government-jobs',
+    name: 'National Jobs Portal — live government jobs',
+    publisher: 'National Information Technology Board, Government of Pakistan',
+    officialUrl: 'https://www.njp.gov.pk/jobs/live',
+    description: 'Every government job currently open for applications on njp.gov.pk (all pages): title, department, grade, vacancies and closing date.',
+    contentType: 'jobs',
+    refreshDays: 1,
+    official: true,
+    // Official, employer-verified postings that change daily: clean ones publish straight away, and jobs
+    // the portal stops listing (or whose closing date passes) are taken down. Flagged ones wait for review.
+    autoPublish: { creates: true, updates: true, removals: true },
+    async collect(fetch) {
+      const records: Record<string, any>[] = []; const pageErrors: string[] = [];
+      let url: string | null = this.officialUrl;
+      for (let page = 1; url && page <= 15; page += 1) {
+        try {
+          const p = await fetch(url);
+          const { jobs, nextPage } = parseNjpJobs(p.html, p.url);
+          records.push(...jobs);
+          url = jobs.length ? nextPage : null;
+        } catch (e) { pageErrors.push(`page ${page}: ${errText(e)}`); url = null; }
+      }
+      if (!records.length) throw new Error(pageErrors[0] ? `No jobs read. ${pageErrors[0]}` : 'No jobs found — the NJP page layout may have changed.');
+      // A missed page would look like dozens of removed jobs; the removal safety check in the service catches that.
+      return { records, sourceUrl: this.officialUrl, notices: [], pageErrors };
+    },
+  },
+  {
+    slug: 'peef-scholarships',
+    name: 'PEEF scholarship programmes',
+    publisher: 'Punjab Educational Endowment Fund',
+    officialUrl: 'https://www.peef.org.pk/scholarships',
+    description: 'Scholarship programmes of the Punjab Educational Endowment Fund.',
+    contentType: 'scholarships',
+    refreshDays: 7,
+    official: true,
+    async collect(fetch) {
+      const page = await fetch(this.officialUrl);
+      const records = parsePeefScholarships(page.html, page.url);
+      if (!records.length) throw new Error('No scholarships found — the PEEF page layout may have changed.');
+      return { records, sourceUrl: page.url, notices: [], pageErrors: [] };
+    },
+  },
+  {
+    slug: 'digiskills-courses',
+    name: 'DigiSkills.pk free courses',
+    publisher: 'DigiSkills.pk (Ministry of IT & Telecom)',
+    officialUrl: 'https://digiskills.pk/',
+    description: 'Free online skills courses currently offered by the government DigiSkills programme.',
+    contentType: 'courses',
+    refreshDays: 7,
+    official: true,
+    autoPublish: { creates: true, updates: true, removals: false },
+    async collect(fetch) {
+      const page = await fetch(this.officialUrl);
+      const records = parseDigiSkillsCourses(page.html, page.url);
+      if (records.length < 3) throw new Error(`Only ${records.length} courses found — the DigiSkills page layout may have changed.`);
+      return { records, sourceUrl: page.url, notices: [], pageErrors: [] };
+    },
+  },
+);
 
 export const liveSource = (slug: string) => LIVE_SOURCES.find((s) => s.slug === slug);

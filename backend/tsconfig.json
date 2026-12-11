@@ -8,6 +8,7 @@
     "isolatedModules": true,
     "moduleDetection": "force",
     "allowJs": true,
+    "resolveJsonModule": true,
     "noEmit": true,
     "paths": {
       "@backend/*": ["./src/*"]

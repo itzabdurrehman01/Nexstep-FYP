@@ -8,7 +8,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findDates } from '../src/scrapers/dates.js';
-import { extractTestDates, findMeritListLinks, nameKey, parseHecScholarships, parseHecUniversities, parseMeritTable, universityKey } from '../src/scrapers/parsers.js';
+import { extractTestDates, findMeritListLinks, nameKey, parseDigiSkillsCourses, parseHecScholarships, parseHecUniversities, parseMeritTable, parseNjpJobs, parsePeefScholarships, universityKey } from '../src/scrapers/parsers.js';
+import { fakeJobProbability, fakeJobModelInfo } from '../src/ml/fakeJobModel.js';
+import { assessSync } from '../src/ml/fraudCheck.js';
 import { diffRecords } from '../src/scrapers/diff.js';
 
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), '__fixtures__', 'scrapers');
@@ -119,4 +121,71 @@ test('diffRecords: new, changed and unchanged records', () => {
   assert.equal(d.updates[0].targetId, 'b');
   assert.deepEqual(d.updates[0].changes, { type: { from: null, to: 'Private' } });
   assert.deepEqual(d.creates.map((c) => c.name), ['Abasyn University']);
+});
+
+test('NJP live jobs: title, employer, grade, vacancies, closing date and next page', () => {
+  const { jobs, nextPage } = parseNjpJobs(fixture('njp-live-jobs.html'), 'https://www.njp.gov.pk/jobs/live');
+  assert.equal(jobs.length, 3);
+  for (const j of jobs) {
+    assert.match(j.externalRef, /^njp:\d+$/);
+    assert.match(j.applicationUrl, /^https:\/\/www\.njp\.gov\.pk\/jobs\/\d+$/);
+    assert.ok(j.title && j.company);
+    assert.match(j.expiresAt ?? '', /^\d{4}-\d{2}-\d{2}$/);
+  }
+  assert.equal(nextPage, 'https://www.njp.gov.pk/jobs/live?page=2'); // http:// link upgraded to https
+});
+
+test('PEEF: scholarship tiles, commented-out programmes ignored', () => {
+  const rows = parsePeefScholarships(fixture('peef-scholarships.html'), 'https://www.peef.org.pk/scholarships');
+  assert.deepEqual(rows.map((r) => r.name), ['PEEF Scholarships', 'CMMS Scholarships', 'HR & MA Scholarships', 'AJK Scholarships']);
+  assert.equal(rows[1].officialUrl, 'https://www.peef.org.pk/cmms');
+  assert.ok(!rows.some((r) => /FCDO/.test(r.name)));
+});
+
+test('DigiSkills: course cards with code and link', () => {
+  const rows = parseDigiSkillsCourses(fixture('digiskills-home.html'), 'https://digiskills.pk/');
+  assert.equal(rows.length, 3);
+  assert.ok(rows.every((r) => /^digiskills:[A-Z]{3}\d{3}$/.test(r.externalRef) && r.enrollmentUrl.startsWith('https://digiskills.pk/CourseDetails.aspx?Id=') && r.pricePkr === 0));
+});
+
+test('fake-job model: TypeScript matches the Python training code', () => {
+  const samples: { text: string; prob: number }[] = JSON.parse(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'ml', 'fakeJobModel.parity.json'), 'utf8'));
+  assert.ok(samples.length >= 25);
+  for (const s of samples) assert.ok(Math.abs(fakeJobProbability(s.text).prob - s.prob) < 1e-4, `parity: ${s.text.slice(0, 60)}`);
+});
+
+test('fake-job model beat its baseline and is registered pending approval', () => {
+  const b = fakeJobModelInfo.baselineComparison as any;
+  assert.ok(b.challengerMetricValue > b.baselineMetricValue);
+  assert.equal(fakeJobModelInfo.registeredStatus, 'PENDING');
+});
+
+test('fake-data check: Pakistani scam job is blocked, a real government ad is not', () => {
+  const scam = { title: 'Online job for students', company: 'Digital Earning Hub', description: 'Earn 5000 daily from mobile. Pay 1500 registration fee on Easypaisa and send CNIC copy on WhatsApp.' };
+  const real = { title: 'Junior Clerk (BPS-11)', company: 'Pakistan Railways', description: 'BPS-11 · 5 vacancies · Contract' };
+  assert.equal(assessSync('jobs', scam, { modelApproved: false }).verdict, 'fake'); // hard rule, model or not
+  assert.equal(assessSync('jobs', real, { modelApproved: true, officialSource: true }).verdict, 'clean');
+});
+
+test('fake-data check: model alone is advisory until approved, and never blocks official sources', () => {
+  const spammy = { title: 'Data entry typing job', company: 'Home Jobs', description: 'Work from home, weekly payment, apply now. Typing job, no experience needed.' };
+  assert.equal(assessSync('jobs', spammy, { modelApproved: false }).verdict, 'suspicious'); // one rule + pending model
+  assert.equal(assessSync('jobs', spammy, { modelApproved: true }).verdict, 'fake'); // approved model blocks it
+  const modelOnly = { title: 'Administrative assistant', company: 'Ace staffing', description: 'Work from home administrative assistant. Earn extra income. Data entry.' };
+  const pending = assessSync('jobs', modelOnly, { modelApproved: false });
+  assert.notEqual(pending.verdict, 'fake');
+  assert.notEqual(assessSync('jobs', modelOnly, { modelApproved: true, officialSource: true }).verdict, 'fake');
+});
+
+test('fake-data check: universities must be on HEC\'s list; scholarship fee scams are blocked', () => {
+  assert.equal(assessSync('universities', { name: 'Global Imperial University of Lahore', city: 'Lahore' }, { hecKnown: false }).verdict, 'suspicious');
+  assert.equal(assessSync('universities', { name: 'Air University', city: 'Islamabad' }, { hecKnown: true }).verdict, 'clean');
+  assert.equal(assessSync('scholarships', { name: 'PM Laptop & Scholarship 2027', provider: 'Govt', description: 'Pay Rs 2000 processing fee via JazzCash to confirm your scholarship.' }).verdict, 'fake');
+});
+
+test('diffRecords reports every match (for removal tracking)', () => {
+  const d = diffRecords([{ externalRef: 'njp:1', title: 'A' }, { externalRef: 'njp:3', title: 'C' }], [{ id: '1', external_id: 'njp:1', title: 'A' }, { id: '2', external_id: 'njp:2', title: 'B' }],
+    { key: (r) => String(r.externalRef ?? r.external_id ?? ''), fields: ['title'] });
+  assert.deepEqual(d.matched.map((m) => m.targetId), ['1']);
+  assert.deepEqual(d.creates.map((c) => c.externalRef), ['njp:3']); // njp:2 is the one that went missing
 });

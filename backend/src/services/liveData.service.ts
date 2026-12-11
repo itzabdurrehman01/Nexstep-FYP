@@ -12,7 +12,8 @@
 import crypto from 'node:crypto';
 import { pool, query, queryOne } from '../routes/db.js';
 import { ensureWebImportTable } from '../routes/webImport.routes.js';
-import { createContent, updateContent } from '../routes/education.routes.js';
+import { createContent, LIVE_TABLES, updateContent } from '../routes/education.routes.js';
+import { assessRecord, ensureOfficialRegistry, type Assessment } from '../ml/fraudCheck.js';
 import { cutoffValues, syncUniversityMerit, upsertCutoff } from '../routes/adminScope.routes.js';
 import { ensureMeritSchema } from './merit.service.js';
 import { ensureSampleSchema } from './sampleData.service.js';
@@ -129,36 +130,63 @@ interface Plan {
   fields: string[];
   column: (field: string) => string;
   label: (r: Record<string, any>) => string;
+  /** Rows of this type that a source stops listing are proposed for removal (soft delete). */
+  tracksRemovals: boolean;
 }
 
 const meritKey = (r: Record<string, any>) => [r.institutionType ?? r.institution_type, String(r.institutionName ?? r.university_name ?? '').toLowerCase().trim(), String(r.programName ?? r.program_name ?? '').toLowerCase().trim(), r.academicYear ?? r.academic_year].join('|');
+const colMap = (m: Record<string, string>) => (f: string) => m[f] ?? f;
+const TRACKING = 'is_active, source_slug, missing_count';
 
 const PLANS: Record<LiveSource['contentType'], Plan> = {
   universities: {
     table: 'universities',
-    load: () => query(`SELECT id, name, city, province, type, is_hec_recognized, is_sample FROM universities`),
+    load: () => query(`SELECT id, name, city, province, type, is_hec_recognized, is_sample, ${TRACKING} FROM universities`),
     key: universityKey,
     // Same name, other city (HEC: "University of Malakand, Malakand"; NexStep: Chakdara) is the same university.
     fallbackKey: (r) => nameKey(String(r.name ?? '')),
     fields: ['province', 'type'], // city is part of the key; a different city is not proposed as a change
     column: (f) => f,
     label: (r) => r.name,
+    tracksRemovals: true,
   },
   scholarships: {
     table: 'scholarships',
-    load: () => query(`SELECT id, name, official_url, deadline::date::text AS deadline FROM scholarships`),
+    load: () => query(`SELECT id, name, official_url, description, deadline::date::text AS deadline, ${TRACKING} FROM scholarships`),
     key: (r) => nameKey(r.name),
-    fields: ['officialUrl', 'deadline'],
-    column: (f) => ({ officialUrl: 'official_url' } as Record<string, string>)[f] ?? f,
+    fields: ['officialUrl', 'deadline', 'description'],
+    column: colMap({ officialUrl: 'official_url' }),
     label: (r) => r.name,
+    tracksRemovals: true,
+  },
+  jobs: {
+    table: 'jobs',
+    load: () => query(`SELECT id, external_id, title, company, province, employment_type, description, application_url, expires_at::date::text AS expires_at, ${TRACKING} FROM jobs`),
+    key: (r) => String(r.externalRef ?? r.external_id ?? ''),
+    fallbackKey: (r) => String(r.applicationUrl ?? r.application_url ?? ''),
+    fields: ['title', 'company', 'description', 'employmentType', 'province', 'expiresAt'],
+    column: colMap({ employmentType: 'employment_type', expiresAt: 'expires_at' }),
+    label: (r) => `${r.title} — ${r.company}`,
+    tracksRemovals: true,
+  },
+  courses: {
+    table: 'courses',
+    load: () => query(`SELECT id, external_id, title, provider, enrollment_url, ${TRACKING} FROM courses`),
+    key: (r) => String(r.externalRef ?? r.external_id ?? ''),
+    fallbackKey: (r) => nameKey(String(r.title ?? '')),
+    fields: ['title', 'enrollmentUrl'],
+    column: colMap({ enrollmentUrl: 'enrollment_url' }),
+    label: (r) => r.title,
+    tracksRemovals: true,
   },
   entry_tests: {
     table: 'entry_tests',
     load: () => query(`SELECT id, name, registration_deadline::text AS registration_deadline, test_date::text AS test_date FROM entry_tests`),
     key: (r) => String(r.id),
     fields: ['registrationDeadline', 'testDate'],
-    column: (f) => ({ registrationDeadline: 'registration_deadline', testDate: 'test_date' } as Record<string, string>)[f] ?? f,
+    column: colMap({ registrationDeadline: 'registration_deadline', testDate: 'test_date' }),
     label: (r) => r.name ?? r.id,
+    tracksRemovals: false,
   },
   merit_cutoffs: {
     table: 'merit_cutoffs',
@@ -167,6 +195,7 @@ const PLANS: Record<LiveSource['contentType'], Plan> = {
     fields: ['meritPct'],
     column: (f) => (f === 'meritPct' ? 'merit_pct' : f),
     label: (r) => `${r.institutionName} — ${r.programName} (${r.academicYear})`,
+    tracksRemovals: false,
   },
 };
 
@@ -184,8 +213,18 @@ function toQueueData(type: LiveSource['contentType'], r: Record<string, any>, pu
   }
 }
 
+/** A published row's display fields, for a "remove" proposal. */
+function removalData(type: LiveSource['contentType'], p: Record<string, any>) {
+  if (type === 'jobs') return { title: p.title, company: p.company, expiresAt: p.expires_at ?? null };
+  if (type === 'courses') return { title: p.title, provider: p.provider };
+  return { name: p.name, ...(p.city ? { city: p.city } : {}) };
+}
+
 // ── One run ─────────────────────────────────────────────────────────────────
-export interface RunSummary { slug: string; status: string; recordsFound: number; unchanged: number; queued: number; importId?: number | null; error?: string; notes: string[] }
+export interface RunSummary {
+  slug: string; status: string; recordsFound: number; unchanged: number; queued: number; autoApplied?: number;
+  importId?: number | null; error?: string; notes: string[];
+}
 
 /** JSON with sorted keys, so a record read back from JSONB (which reorders keys) hashes the same. */
 const stable = (v: unknown): string => Array.isArray(v) ? `[${v.map(stable).join(',')}]`
@@ -193,6 +232,13 @@ const stable = (v: unknown): string => Array.isArray(v) ? `[${v.map(stable).join
   : JSON.stringify(v ?? null);
 const checksum = (v: unknown) => crypto.createHash('sha256').update(stable(v)).digest('hex');
 const recordSum = (r: any) => checksum([r?.action, r?.targetId ?? null, r?.data ?? null]);
+
+type Action = 'create' | 'update' | 'restore' | 'remove';
+interface Proposal { action: Action; targetId?: string; changes?: Record<string, any>; sourceUrl: string; data: Record<string, any>; notes: string[]; assessment?: Assessment; reason?: string }
+
+/** Turned off with LIVE_AUTO_PUBLISH=off: then every change waits for review. */
+const autoPublishOn = () => process.env.LIVE_AUTO_PUBLISH !== 'off';
+const policyKey = (a: Action) => (a === 'create' ? 'creates' : a === 'remove' ? 'removals' : 'updates') as 'creates' | 'updates' | 'removals';
 
 export async function runLiveSource(slug: string, trigger: 'schedule' | 'admin' | 'cron' = 'schedule', who = 'scheduler'): Promise<RunSummary> {
   const source = liveSource(slug);
@@ -211,27 +257,72 @@ export async function runLiveSource(slug: string, trigger: 'schedule' | 'admin' 
     const previousLinks: string[] = Array.isArray(ds?.seen_links) ? ds.seen_links : [];
     const now = new Date();
     const result = await source.collect(fetcher, { now, previousLinks });
+    const type = source.contentType;
+    const plan = PLANS[type];
 
-    const plan = PLANS[source.contentType];
+    // HEC's list is also the reference for spotting fake universities (src/ml/fraudCheck.ts).
+    if (slug === 'hec-recognised-universities') await saveHecRegistry(result.records, result.sourceUrl);
+
     const published = await plan.load();
     const diff = diffRecords(result.records, published, { key: plan.key, fallbackKey: plan.fallbackKey, fields: plan.fields, publishedField: plan.column });
     const byId = new Map(published.map((p) => [String(p.id), p]));
     const notes = [...result.notices, ...result.pageErrors.map((e) => `Could not read: ${e}`)];
+    const sourceUrlOf = (r: Record<string, any>) => r.hecPageUrl || r.noticeUrl || r.applicationUrl || r.enrollmentUrl || r.sourceUrl || r.officialUrl || result.sourceUrl;
 
-    if (source.contentType === 'universities') {
+    if (type === 'universities') {
       const listed = new Set(result.records.map(plan.key));
-      const missing = published.filter((p) => !p.is_sample && !listed.has(plan.key(p))).map((p) => p.name);
-      if (missing.length) notes.push(`${missing.length} published universit${missing.length === 1 ? 'y is' : 'ies are'} not matched on HEC's recognised list (check spelling or recognition): ${missing.slice(0, 8).join('; ')}${missing.length > 8 ? '…' : ''}`);
+      const unmatched = published.filter((p) => !p.is_sample && p.is_active !== false && !p.source_slug && !listed.has(plan.key(p))).map((p) => p.name);
+      if (unmatched.length) notes.push(`${unmatched.length} hand-entered universit${unmatched.length === 1 ? 'y is' : 'ies are'} not on HEC's recognised list (check spelling or recognition): ${unmatched.slice(0, 8).join('; ')}${unmatched.length > 8 ? '…' : ''}`);
     }
 
-    // Confirmed unchanged: renew freshness only.
-    if (diff.unchangedIds.length && source.contentType !== 'merit_cutoffs') {
+    // Unchanged rows still listed: renew freshness only.
+    const unchangedActive = diff.unchangedIds.filter((id) => byId.get(id)?.is_active !== false);
+    if (unchangedActive.length && type !== 'merit_cutoffs') {
       await query(
         `UPDATE ${plan.table} SET retrieved_at = NOW(), freshness_status = 'FRESH',
            source_slug = COALESCE(source_slug, $2), source_url = COALESCE(source_url, $3)
-         WHERE id::text = ANY($1)`, [diff.unchangedIds, slug, result.sourceUrl]);
-    } else if (diff.unchangedIds.length) {
-      await query(`UPDATE merit_cutoffs SET retrieved_at = NOW() WHERE id::text = ANY($1)`, [diff.unchangedIds]);
+         WHERE id::text = ANY($1)`, [unchangedActive, slug, result.sourceUrl]);
+    } else if (unchangedActive.length) {
+      await query(`UPDATE merit_cutoffs SET retrieved_at = NOW() WHERE id::text = ANY($1)`, [unchangedActive]);
+    }
+
+    const proposals: Proposal[] = [
+      ...diff.updates.map((u) => ({
+        action: (byId.get(u.targetId)?.is_active === false ? 'restore' : 'update') as Action,
+        targetId: u.targetId, changes: u.changes, sourceUrl: sourceUrlOf(u.record), data: toQueueData(type, u.record, byId.get(u.targetId)), notes: [] as string[],
+      })),
+      // Listed again after being removed, unchanged otherwise.
+      ...diff.unchangedIds.filter((id) => byId.get(id)?.is_active === false).map((id) => {
+        const r = diff.matched.find((m) => m.targetId === id)!.record;
+        return { action: 'restore' as Action, targetId: id, changes: {}, sourceUrl: sourceUrlOf(r), data: toQueueData(type, r, byId.get(id)), notes: [] as string[], reason: 'Listed again on the official site.' };
+      }),
+      ...diff.creates.map((r) => ({ action: 'create' as Action, sourceUrl: sourceUrlOf(r), data: toQueueData(type, r), notes: [] as string[] })),
+    ];
+
+    // ── Removed from the source ──
+    // A row this source published that it no longer lists: counted per run, proposed for removal after
+    // two runs in a row (one missing page is not enough). If a large share vanishes at once the page
+    // probably changed layout, so nothing is removed and an admin is told.
+    let removedCount = 0;
+    if (plan.tracksRemovals) {
+      const matchedIds = diff.matched.map((m) => m.targetId);
+      const owned = published.filter((p) => p.source_slug === slug && p.is_active !== false);
+      const missing = owned.filter((p) => !matchedIds.includes(String(p.id)));
+      const today = now.toISOString().slice(0, 10);
+      if (matchedIds.length) await query(`UPDATE ${plan.table} SET missing_count = 0 WHERE id::text = ANY($1) AND missing_count <> 0`, [matchedIds]);
+      if (missing.length > Math.max(5, Math.ceil(owned.length * 0.3))) {
+        notes.push(`${missing.length} of ${owned.length} items from this source were not found this time — more than expected, so none were removed (the page layout may have changed). Check the source page.`);
+      } else if (missing.length) {
+        const counted = await query<any>(`UPDATE ${plan.table} SET missing_count = missing_count + 1 WHERE id::text = ANY($1) RETURNING id, missing_count`, [missing.map((p) => String(p.id))]);
+        const countOf = new Map(counted.map((c) => [String(c.id), Number(c.missing_count)]));
+        for (const p of missing) {
+          const expired = type === 'jobs' && p.expires_at && String(p.expires_at) < today;
+          if (expired || (countOf.get(String(p.id)) ?? 0) >= 2) {
+            proposals.push({ action: 'remove', targetId: String(p.id), sourceUrl: result.sourceUrl, data: removalData(type, p), notes: [], reason: expired ? 'Closing date has passed and the official site no longer lists it.' : 'No longer listed on the official site (missing in two checks in a row).' });
+            removedCount += 1;
+          }
+        }
+      }
     }
 
     // Records an admin turned down in the last 60 days are not proposed again unless they change.
@@ -243,30 +334,52 @@ export async function runLiveSource(slug: string, trigger: 'schedule' | 'admin' 
       const approved = new Set<number>(Array.isArray(imp.approved_indexes) ? imp.approved_indexes : []);
       (Array.isArray(imp.records) ? imp.records : []).forEach((r: any, i: number) => { if (!approved.has(i)) dismissed.add(recordSum(r)); });
     }
-    const sourceUrlOf = (r: Record<string, any>) => r.hecPageUrl || r.noticeUrl || r.sourceUrl || r.officialUrl || result.sourceUrl;
-    const proposed = [
-      ...diff.updates.map((u) => ({ action: 'update', targetId: u.targetId, changes: u.changes, sourceUrl: sourceUrlOf(u.record), data: toQueueData(source.contentType, u.record, byId.get(u.targetId)), notes: [] as string[] })),
-      ...diff.creates.map((r) => ({ action: 'create', targetId: undefined as string | undefined, changes: undefined, sourceUrl: sourceUrlOf(r), data: toQueueData(source.contentType, r), notes: [] as string[] })),
-    ];
-    const records = proposed.filter((r) => !dismissed.has(recordSum(r)));
-    if (records.length < proposed.length) notes.push(`${proposed.length - records.length} change(s) an admin already turned down were not proposed again.`);
+    const fresh = proposals.filter((r) => !dismissed.has(recordSum(r)));
+    if (fresh.length < proposals.length) notes.push(`${proposals.length - fresh.length} change(s) an admin already turned down were not proposed again.`);
+
+    // Fake-data check on everything that would be published.
+    for (const p of fresh) {
+      if (p.action !== 'remove' && (LIVE_TABLES as readonly string[]).includes(type)) {
+        p.assessment = await assessRecord(type, { ...(p.targetId ? byId.get(p.targetId) ?? {} : {}), ...p.data }, { officialSource: source.official });
+      }
+    }
+
+    // ── Auto-publish (per source policy) or review ──
+    const policy = autoPublishOn() ? source.autoPublish ?? {} : {};
+    const auto = fresh.filter((p) => policy[policyKey(p.action)] && (p.assessment?.verdict ?? 'clean') === 'clean');
+    const review = fresh.filter((p) => !auto.includes(p));
+    const impLike = { content_type: type, source_slug: slug, created_at: now, url: result.sourceUrl };
+    const applied: (Proposal & { result?: string })[] = [];
+    for (const p of auto) {
+      try { await applyLiveRecord(impLike, p, {}, { who: 'auto-publish' }); applied.push(p); }
+      catch (e: any) { review.push({ ...p, notes: [...p.notes, `Automatic publishing failed: ${String(e?.message ?? e).slice(0, 200)}`] }); }
+    }
+    await ensureWebImportTable();
+    if (applied.length) {
+      await query(
+        `INSERT INTO web_imports (url, content_type, page_title, summary, risk, issues, records, created_by, origin, source_slug, status, reviewed_by, reviewed_at, approved_indexes)
+         VALUES ($1,$2,$3,$4,'low','[]',$5,$6,'scheduled',$7,'AUTO_APPLIED','auto-publish',NOW(),$8)`,
+        [result.sourceUrl, type, source.name, `${source.name}: published automatically — ${countBy(applied)}.`, JSON.stringify(applied),
+          trigger === 'admin' ? who : `scheduler:${slug}`, slug, JSON.stringify(applied.map((_, i) => i))]);
+    }
 
     let importId: number | null = null;
-    let status = 'NO_CHANGE';
-    if (records.length || result.notices.length) {
-      const sum = checksum({ records: records.map(recordSum), notices: result.notices });
-      await ensureWebImportTable();
+    let status = applied.length ? 'AUTO_APPLIED' : 'NO_CHANGE';
+    if (review.length || result.notices.length) {
+      const sum = checksum({ records: review.map(recordSum), notices: result.notices });
       const same = await queryOne<any>(`SELECT id FROM web_imports WHERE origin = 'scheduled' AND source_slug = $1 AND status = 'PENDING' AND checksum = $2`, [slug, sum]);
       if (same) { importId = Number(same.id); status = 'ALREADY_QUEUED'; }
       else {
         // A newer reading replaces an older one nobody has reviewed yet.
         await query(`UPDATE web_imports SET status = 'SUPERSEDED', reviewed_at = NOW(), reviewed_by = 'scheduler' WHERE origin = 'scheduled' AND source_slug = $1 AND status = 'PENDING'`, [slug]);
-        const risk = result.pageErrors.length || diff.updates.length > 25 ? 'medium' : 'low';
-        const summary = `${source.name}: ${diff.creates.length} new, ${diff.updates.length} changed, ${diff.unchangedIds.length} unchanged${result.notices.length ? `, ${result.notices.length} notice(s)` : ''}.`;
+        const flagged = review.filter((p) => p.assessment && p.assessment.verdict !== 'clean').length;
+        const risk = review.some((p) => p.assessment?.verdict === 'fake') ? 'high' : flagged || result.pageErrors.length || diff.updates.length > 25 || removedCount > 10 ? 'medium' : 'low';
+        if (flagged) notes.unshift(`${flagged} record(s) were flagged by the fake-data check — see the reasons under each one.`);
+        const summary = `${source.name}: ${countBy(review)} to review${applied.length ? `; ${applied.length} published automatically` : ''}; ${diff.unchangedIds.length} unchanged${result.notices.length ? `; ${result.notices.length} notice(s)` : ''}.`;
         const row = await queryOne<any>(
           `INSERT INTO web_imports (url, content_type, page_title, summary, risk, issues, records, created_by, origin, source_slug, checksum)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'scheduled',$9,$10) RETURNING id`,
-          [result.sourceUrl, source.contentType, source.name, summary, risk, JSON.stringify(notes), JSON.stringify(records), trigger === 'admin' ? who : `scheduler:${slug}`, slug, sum]);
+          [result.sourceUrl, type, source.name, summary, risk, JSON.stringify(notes), JSON.stringify(review), trigger === 'admin' ? who : `scheduler:${slug}`, slug, sum]);
         importId = Number(row.id);
         status = 'QUEUED';
       }
@@ -280,8 +393,8 @@ export async function runLiveSource(slug: string, trigger: 'schedule' | 'admin' 
     await markStale(source);
     await query(
       `UPDATE scrape_runs SET finished_at = NOW(), status = $2, pages_fetched = $3, records_found = $4, unchanged = $5, queued = $6, import_id = $7, notes = $8 WHERE id = $1`,
-      [run!.id, status, fetcher.pagesFetched(), result.records.length, diff.unchangedIds.length, records.length, importId, JSON.stringify(notes)]);
-    return { slug, status, recordsFound: result.records.length, unchanged: diff.unchangedIds.length, queued: records.length, importId, notes };
+      [run!.id, status, fetcher.pagesFetched(), result.records.length, diff.unchangedIds.length, review.length, importId, JSON.stringify([...notes, ...(applied.length ? [`Published automatically: ${countBy(applied)}.`] : [])])]);
+    return { slug, status, recordsFound: result.records.length, unchanged: diff.unchangedIds.length, queued: review.length, autoApplied: applied.length, importId, notes };
   } catch (err: any) {
     const message = String(err?.message ?? err).slice(0, 500);
     console.error(`[live-data] ${slug} failed:`, message);
@@ -294,6 +407,28 @@ export async function runLiveSource(slug: string, trigger: 'schedule' | 'admin' 
   } finally {
     await lock.query(`SELECT pg_advisory_unlock(hashtext($1))`, [`live-source:${slug}`]).catch(() => {});
     lock.release();
+  }
+}
+
+/** "3 new, 1 changed, 2 removed" */
+function countBy(list: { action: Action }[]) {
+  const n = (a: Action) => list.filter((p) => p.action === a).length;
+  const parts = [[n('create'), 'new'], [n('update'), 'changed'], [n('restore'), 'listed again'], [n('remove'), 'removed']].filter(([c]) => c).map(([c, l]) => `${c} ${l}`);
+  return parts.join(', ') || 'nothing';
+}
+
+/** Keeps NexStep's copy of HEC's recognised list current (used to flag universities that are not on it). */
+async function saveHecRegistry(records: Record<string, any>[], sourceUrl: string) {
+  await ensureOfficialRegistry();
+  for (let i = 0; i < records.length; i += 100) {
+    const chunk = records.slice(i, i + 100);
+    await query(
+      `INSERT INTO official_registry (kind, key, name_key, name, city, province, sector, source_url, last_seen_at)
+       SELECT 'hec_university', k, nk, n, c, p, s, u, NOW() FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[]) AS t(k, nk, n, c, p, s, u)
+       ON CONFLICT (kind, key) DO UPDATE SET name = EXCLUDED.name, name_key = EXCLUDED.name_key, city = EXCLUDED.city, province = EXCLUDED.province,
+         sector = EXCLUDED.sector, source_url = EXCLUDED.source_url, last_seen_at = NOW()`,
+      [chunk.map(universityKey), chunk.map((r) => nameKey(String(r.name ?? ''))), chunk.map((r) => r.name), chunk.map((r) => r.city ?? null),
+        chunk.map((r) => r.province ?? null), chunk.map((r) => r.type ?? null), chunk.map((r) => r.hecPageUrl ?? sourceUrl)]);
   }
 }
 
@@ -323,29 +458,49 @@ export async function runDueLiveSources(opts: { limit?: number; trigger?: 'sched
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const badRequest = (m: string) => Object.assign(new Error(m), { status: 400 });
 
+/** Tables whose rows a scraper can create, change, take down or bring back. */
+const TRACKED = ['universities', 'scholarships', 'jobs', 'courses'];
+
 /**
- * Publishes one approved record from a scheduled import, with the same checks as the admin forms,
- * and stamps where it came from and when it was read.
+ * Publishes one approved (or auto-published) record from a scheduled import, with the same checks as the
+ * admin forms and the fake-data check, and stamps where it came from and when it was read.
+ * Actions: create · update · restore (listed again) · remove (no longer listed: hidden, never deleted).
  */
-export async function applyLiveRecord(imp: { content_type: string; source_slug: string | null; created_at: Date; url: string }, rec: any, edit: Record<string, any> = {}) {
+export async function applyLiveRecord(
+  imp: { content_type: string; source_slug: string | null; created_at: Date; url: string },
+  rec: any, edit: Record<string, any> = {}, opts: { overrideFraud?: boolean; who?: string } = {},
+) {
   const data = { ...(rec?.data ?? {}), ...(edit ?? {}) };
   const sourceUrl = String(rec?.sourceUrl || imp.url).slice(0, 500);
   const type = imp.content_type;
-  if (type === 'universities' || type === 'scholarships') {
+  const official = imp.source_slug ? liveSource(imp.source_slug)?.official === true : false;
+  const save = { officialSource: official, overrideFraud: opts.overrideFraud, who: opts.who };
+
+  if (TRACKED.includes(type)) {
+    if (rec.action === 'remove') {
+      const row = await queryOne<any>(
+        `UPDATE ${type} SET is_active = FALSE, delisted_at = NOW(), verification_status = 'DELISTED', updated_at = NOW() WHERE id = $1 RETURNING id`, [String(rec.targetId)]);
+      if (!row) throw badRequest('This item was deleted after the scan.');
+      return { id: String(row.id) };
+    }
     let saved: any;
-    if (rec.action === 'update') {
+    if (rec.action === 'update' || rec.action === 'restore') {
       const body = Object.fromEntries(Object.keys(rec.changes ?? {}).map((k) => [k, data[k]]));
-      saved = await updateContent(type, String(rec.targetId), body);
+      if (rec.action === 'restore') await query(`UPDATE ${type} SET is_active = TRUE, delisted_at = NULL, missing_count = 0 WHERE id = $1`, [String(rec.targetId)]);
+      saved = Object.keys(body).length ? await updateContent(type, String(rec.targetId), body, save) : await queryOne<any>(`SELECT id FROM ${type} WHERE id = $1`, [String(rec.targetId)]);
       if (!saved) throw badRequest('This item was deleted after the scan.');
     } else {
-      // Names are unique in the published tables (idx_universities_name_unique), whatever the city.
-      const exists = await queryOne<any>(`SELECT id FROM ${type} WHERE LOWER(name) = LOWER($1) LIMIT 1`, [data.name]);
-      if (exists) throw badRequest('NexStep already lists an item with this name (perhaps under another city). Edit that one instead.');
-      saved = await createContent(type, data);
+      // Names / titles / source ids are unique in the published tables.
+      const exists = type === 'jobs' ? await queryOne<any>(`SELECT id FROM jobs WHERE external_id = $1 LIMIT 1`, [data.externalRef])
+        : type === 'courses' ? await queryOne<any>(`SELECT id FROM courses WHERE LOWER(title) = LOWER($1) OR external_id = $2 LIMIT 1`, [data.title, data.externalRef ?? null])
+          : await queryOne<any>(`SELECT id FROM ${type} WHERE LOWER(name) = LOWER($1) LIMIT 1`, [data.name]);
+      if (exists) throw badRequest('NexStep already lists this item (perhaps under another city or title). Edit that one instead.');
+      saved = await createContent(type, data, save);
     }
     await query(
-      `UPDATE ${type} SET source_url = $2, source_slug = $3, retrieved_at = $4, last_verified_at = NOW(), verification_status = 'VERIFIED', freshness_status = 'FRESH' WHERE id = $1`,
-      [saved.id, sourceUrl, imp.source_slug, imp.created_at]);
+      `UPDATE ${type} SET source_url = $2, source_slug = $3, retrieved_at = $4, last_verified_at = NOW(), verification_status = 'VERIFIED',
+         freshness_status = 'FRESH', is_active = TRUE, missing_count = 0, external_id = COALESCE($5, external_id) WHERE id = $1`,
+      [saved.id, sourceUrl, imp.source_slug, imp.created_at, data.externalRef ?? null]);
     return { id: String(saved.id) };
   }
   if (type === 'entry_tests') {
@@ -446,4 +601,70 @@ export async function updateEntryTestDates(id: string, body: any) {
     [id, registrationDeadline, testDate, notice, sourceUrl]);
   if (!row) throw Object.assign(new Error('Entry test not found.'), { status: 404 });
   return entryTestToApi(row);
+}
+
+// ── Fake-data check on content already published ────────────────────────────
+/** Published row (snake_case) → the field names the fake-data check reads. */
+function rowForCheck(type: string, r: any) {
+  switch (type) {
+    case 'jobs': return { title: r.title, company: r.company, description: r.description, location: r.location, city: r.city, employmentType: r.employment_type, requiredSkills: r.required_skills, applicationUrl: r.application_url };
+    case 'scholarships': return { name: r.name, provider: r.provider, description: r.description, eligibility: r.eligibility, coverage: r.coverage, applicationUrl: r.application_url, officialUrl: r.official_url };
+    case 'courses': return { title: r.title, provider: r.provider, description: r.description, enrollmentUrl: r.enrollment_url };
+    default: return { name: r.name, city: r.city, description: r.description, officialWebsite: r.official_website, admissionsUrl: r.admissions_url };
+  }
+}
+
+/**
+ * Checks published rows that have not been checked yet (or all, with `all`). Rows an admin cleared stay cleared.
+ * A row found "fake" is hidden from students at once (publicRowFilter) and listed for admins under Flagged content.
+ */
+export async function rescanPublished(opts: { all?: boolean; limit?: number } = {}) {
+  await ensureLiveDataSchema();
+  const out: Record<string, { checked: number; fake: number; suspicious: number }> = {};
+  for (const type of TRACKED) {
+    const rows = await query<any>(
+      `SELECT * FROM ${type} WHERE fraud_cleared_by IS NULL ${opts.all ? '' : 'AND fraud_checked_at IS NULL'} ORDER BY created_at DESC LIMIT $1`, [opts.limit ?? 500]);
+    const stats = { checked: 0, fake: 0, suspicious: 0 };
+    for (const r of rows) {
+      const official = r.source_slug ? liveSource(r.source_slug)?.official === true : false;
+      const a = await assessRecord(type, rowForCheck(type, r), { officialSource: official });
+      await query(
+        `UPDATE ${type} SET fraud_verdict = $2, fraud_score = $3, fraud_reasons = $4, fraud_checked_at = NOW(), fraud_model_version = $5 WHERE id = $1`,
+        [r.id, a.verdict, a.score, JSON.stringify(a.reasons), a.modelVersion ?? null]);
+      stats.checked += 1;
+      if (a.verdict === 'fake') stats.fake += 1;
+      if (a.verdict === 'suspicious') stats.suspicious += 1;
+    }
+    out[type] = stats;
+  }
+  return out;
+}
+
+export async function listFlagged() {
+  await ensureLiveDataSchema();
+  const out: any[] = [];
+  for (const type of TRACKED) {
+    const label = type === 'jobs' ? `title || ' — ' || company` : type === 'courses' ? 'title' : 'name';
+    const rows = await query<any>(
+      `SELECT id, ${label} AS label, fraud_verdict, fraud_score, fraud_reasons, fraud_checked_at, source_slug, source_url, is_active
+       FROM ${type} WHERE fraud_verdict IN ('fake', 'suspicious') ORDER BY fraud_score DESC NULLS LAST LIMIT 100`);
+    for (const r of rows) out.push({ type, id: r.id, label: r.label, verdict: r.fraud_verdict, score: r.fraud_score, reasons: r.fraud_reasons ?? [], checkedAt: r.fraud_checked_at, sourceSlug: r.source_slug, sourceUrl: r.source_url, isActive: r.is_active !== false });
+  }
+  return out.sort((a, b) => (b.verdict === 'fake' ? 1 : 0) - (a.verdict === 'fake' ? 1 : 0) || (b.score ?? 0) - (a.score ?? 0));
+}
+
+/** An admin confirmed a flagged item is genuine: it shows to students again and is not re-flagged. */
+export async function clearFlag(type: string, id: string, who: string) {
+  if (!TRACKED.includes(type)) throw badRequest('Unknown content type.');
+  const row = await queryOne<any>(`UPDATE ${type} SET fraud_verdict = 'cleared', fraud_cleared_by = $2 WHERE id::text = $1 RETURNING id`, [id, who]);
+  if (!row) throw Object.assign(new Error('Item not found.'), { status: 404 });
+  return { id: String(row.id) };
+}
+
+/** Admin takes a flagged item down (hidden, kept for the record). */
+export async function hideFlagged(type: string, id: string) {
+  if (!TRACKED.includes(type)) throw badRequest('Unknown content type.');
+  const row = await queryOne<any>(`UPDATE ${type} SET is_active = FALSE, delisted_at = NOW(), verification_status = 'REJECTED' WHERE id::text = $1 RETURNING id`, [id]);
+  if (!row) throw Object.assign(new Error('Item not found.'), { status: 404 });
+  return { id: String(row.id) };
 }

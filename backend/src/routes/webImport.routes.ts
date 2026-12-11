@@ -22,6 +22,7 @@ import { load } from 'cheerio';
 import { query, queryOne } from './db.js';
 import { CONTENT_TYPES, contentFields, createContent } from './education.routes.js';
 import { applyLiveRecord } from '../services/liveData.service.js';
+import { assessRecord } from '../ml/fraudCheck.js';
 
 // ── Allow-list ───────────────────────────────────────────────────────────────
 /** Whole public suffixes that are official in Pakistan, plus named official sites. */
@@ -273,9 +274,12 @@ export function createWebImportRouter(deps: Deps) {
       const flags = ruleFlags(page.text);
       if (!deps.geminiEnabled()) return res.status(503).json({ error: 'The AI is offline right now. Please try again in a few minutes.' });
       const ai = parseAi(await deps.generate(buildPrompt(type, page, url)));
-      const records = ai.records.map((r: any) => sanitizeRecord(type, r, url));
-      const issues = [...flags, ...ai.issues];
-      const risk = flags.length ? 'high' : ai.risk;
+      const records: any[] = ai.records.map((r: any) => sanitizeRecord(type, r, url));
+      // Fake-data check (scam rules, the fake-job model, HEC's list) on every record before review.
+      for (const r of records) r.assessment = await assessRecord(type, r.data).catch(() => undefined);
+      const fakes = records.filter((r) => r.assessment?.verdict === 'fake').length;
+      const issues = [...flags, ...(fakes ? [`${fakes} record(s) look fake and are blocked unless you override them — see the reasons under each.`] : []), ...ai.issues];
+      const risk = flags.length || fakes ? 'high' : ai.risk;
       await table();
       const row = await queryOne<any>(
         `INSERT INTO web_imports (url, content_type, page_title, summary, risk, issues, records, created_by)
@@ -309,18 +313,20 @@ export function createWebImportRouter(deps: Deps) {
       if (imp.status !== 'PENDING') return res.status(409).json({ error: 'This import was already reviewed.' });
       const picks: number[] = Array.isArray(req.body?.indexes) ? req.body.indexes.map(Number).filter((n: number) => Number.isInteger(n)) : [];
       const edits: Record<string, any> = req.body?.edits && typeof req.body.edits === 'object' ? req.body.edits : {};
+      // Records the fake-data check blocked that the admin confirmed are genuine.
+      const overrides = new Set<number>(Array.isArray(req.body?.overrides) ? req.body.overrides.map(Number).filter((n: number) => Number.isInteger(n)) : []);
       const results: { index: number; ok: boolean; error?: string; id?: string }[] = [];
       for (const i of picks) {
         const rec = imp.records[i];
         if (!rec) { results.push({ index: i, ok: false, error: 'No such record.' }); continue; }
         if (imp.origin === 'scheduled') {
           // Scraped by the scheduler: create or update the published item (or merit / entry-test dates).
-          try { const saved = await applyLiveRecord(imp, rec, edits[i]); results.push({ index: i, ok: true, id: saved.id }); }
+          try { const saved = await applyLiveRecord(imp, rec, edits[i], { overrideFraud: overrides.has(i), who: who(req) }); results.push({ index: i, ok: true, id: saved.id }); }
           catch (e: any) { results.push({ index: i, ok: false, error: e?.status === 400 ? e.message : 'Could not save.' }); if (e?.status !== 400) console.error('[web-import] live apply', e?.message); }
           continue;
         }
         const merged = sanitizeRecord(imp.content_type, { ...rec.data, ...(edits[i] || {}) }, new URL(imp.url)).data;
-        try { const saved = await createContent(imp.content_type, merged); results.push({ index: i, ok: true, id: saved.id }); }
+        try { const saved = await createContent(imp.content_type, merged, { overrideFraud: overrides.has(i), who: who(req) }); results.push({ index: i, ok: true, id: saved.id }); }
         catch (e: any) { results.push({ index: i, ok: false, error: e?.status === 400 ? e.message : 'Could not save.' }); }
       }
       await query(`UPDATE web_imports SET status = 'REVIEWED', reviewed_by = $2, reviewed_at = NOW(), approved_indexes = $3 WHERE id = $1`,

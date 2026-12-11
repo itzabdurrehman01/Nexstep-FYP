@@ -33,3 +33,6 @@ scripts/staging_smoke_results.json
 
 # Port the running backend chose (read by the website and APK scripts)
 .nexstep-port
+
+# Raw ML datasets (downloaded, not committed)
+backend/ml/datasets/raw/

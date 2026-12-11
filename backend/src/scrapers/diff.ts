@@ -10,6 +10,8 @@ export interface DiffResult<T> {
   creates: T[];
   updates: { targetId: string; record: T; changes: Record<string, FieldChange> }[];
   unchangedIds: string[];
+  /** Every scraped record that found its published row (unchanged or changed). */
+  matched: { targetId: string; record: T }[];
 }
 
 const norm = (v: unknown) => {
@@ -46,7 +48,7 @@ export function diffRecords<T extends Record<string, any>>(
   if (fb) for (const p of published) { const k = fb(p); if (k && fbPublished!.get(k) === 1) byFallback.set(k, p); }
   const usedIds = new Set<string>();
   const matchedPrimary = new Set(scraped.map(opts.key).filter((k) => byKey.has(k)).map((k) => String(byKey.get(k)!.id)));
-  const out: DiffResult<T> = { creates: [], updates: [], unchangedIds: [] };
+  const out: DiffResult<T> = { creates: [], updates: [], unchangedIds: [], matched: [] };
   const seen = new Set<string>();
   for (const r of scraped) {
     const k = opts.key(r);
@@ -60,6 +62,7 @@ export function diffRecords<T extends Record<string, any>>(
     }
     if (!p) { out.creates.push(r); continue; }
     usedIds.add(String(p.id));
+    out.matched.push({ targetId: String(p.id), record: r });
     const changes: Record<string, FieldChange> = {};
     for (const f of opts.fields) {
       const to = r[f];

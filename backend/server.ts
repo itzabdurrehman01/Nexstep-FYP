@@ -59,7 +59,7 @@ import { createCvRouter }      from './src/routes/cv.routes.js';
 import { createWebImportRouter } from './src/routes/webImport.routes.js';
 import { translationRouter }   from './src/routes/translation.routes.js';
 import { requireAuth, requirePlan, requireRole, optionalAuth } from './src/routes/auth.middleware.js';
-import { educationRouter, ensureEducationSchema, requestLevel, levelClause } from './src/routes/education.routes.js';
+import { educationRouter, ensureEducationSchema, requestLevel, levelClause, publicRowFilter } from './src/routes/education.routes.js';
 import { mentorshipRouter, ensureMentorshipSchema } from './src/routes/mentorship.routes.js';
 import { alertsRouter, ensureAlertsSchema, startAlertScheduler } from './src/routes/alerts.routes.js';
 import { startDeadlineMailer } from './src/services/deadlineMail.service.js';
@@ -1080,7 +1080,7 @@ app.get('/api/universities', optionalAuth(), async (req, res) => {
              ds.name AS "sourceName", ds.source_type AS "sourceType", ds.base_url AS "sourceUrl", ds.is_official AS "isOfficial"
       FROM universities u
       LEFT JOIN data_sources ds ON u.source_id = ds.id
-      WHERE 1=1
+      WHERE 1=1 ${publicRowFilter('u')}
     `;
     const params: any[] = [];
     if (city && city !== 'All') { params.push(city); query += ` AND LOWER(u.city) = LOWER($${params.length})`; }
@@ -1121,7 +1121,7 @@ app.get('/api/scholarships', optionalAuth(), async (req, res) => {
              ds.name AS "sourceName", ds.source_type AS "sourceType", ds.base_url AS "sourceUrl", ds.is_official AS "isOfficial"
       FROM scholarships s
       LEFT JOIN data_sources ds ON s.source_id = ds.id
-      WHERE 1=1
+      WHERE 1=1 ${publicRowFilter('s')}
     `;
     const params: any[] = [];
     if (province && province !== 'All') { params.push(`%${province}%`); query += ` AND (s.province ILIKE $${params.length} OR s.province ILIKE '%Federal%')`; }
@@ -1205,6 +1205,7 @@ app.get('/api/transnational', (_req, res) => res.json({ data: TRANSNATIONAL_PATH
 
 app.get('/api/jobs', optionalAuth(), async (req, res) => {
   try {
+    await ensureLiveDataSchema();
     const { search, keyword, type, city, location, page = '1', limit = '100' } = req.query as Record<string, string>;
     const p = Math.max(1, parseInt(page, 10) || 1);
     const l = Math.min(200, Math.max(1, parseInt(limit, 10) || 100));
@@ -1217,10 +1218,12 @@ app.get('/api/jobs', optionalAuth(), async (req, res) => {
              j.salary_max AS "salaryMax", j.application_url AS "applyUrl",
              j.freshness_status AS "freshnessStatus", j.verification_status AS "verificationStatus",
              j.last_verified_at AS "lastVerifiedAt", j.is_sample AS "isSample",
+             j.expires_at::date::text AS "expiresAt", j.source_url AS "sourcePageUrl",
+             CASE WHEN j.source_slug IS NOT NULL THEN j.retrieved_at END AS "retrievedAt", j.fraud_verdict AS "fraudVerdict",
              ds.name AS "sourceName", ds.source_type AS "sourceType", ds.base_url AS "sourceUrl", ds.is_official AS "isOfficial"
       FROM jobs j
       LEFT JOIN data_sources ds ON j.source_id = ds.id
-      WHERE 1=1
+      WHERE 1=1 ${publicRowFilter('j', { expires: true })}
     `;
     const params: any[] = [];
     const qTerm = (search || keyword || '').trim().toLowerCase();
@@ -1270,10 +1273,11 @@ app.get('/api/courses', optionalAuth(), async (req, res) => {
       SELECT c.id, c.title, c.provider, c.description, c.skills_covered AS "skillsCovered",
              c.duration, c.format, c.price_pkr AS "pricePkr", c.enrollment_url AS "enrollUrl",
              c.verification_status AS "verificationStatus", c.last_verified_at AS "lastVerifiedAt", c.is_sample AS "isSample",
+             c.source_url AS "sourcePageUrl", CASE WHEN c.source_slug IS NOT NULL THEN c.retrieved_at END AS "retrievedAt",
              ds.name AS "sourceName", ds.source_type AS "sourceType", ds.base_url AS "sourceUrl", ds.is_official AS "isOfficial"
       FROM courses c
       LEFT JOIN data_sources ds ON c.source_id = ds.id
-      WHERE 1=1 ${courseLevel}
+      WHERE 1=1 ${publicRowFilter('c')} ${courseLevel}
       ORDER BY c.title ASC
     `, courseParams);
     const databaseRecords = rows.map((course: any) => ({

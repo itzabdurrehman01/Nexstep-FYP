@@ -28,6 +28,7 @@ import { Router, Request, Response } from 'express';
 import { pool, query, queryOne } from './db.js';
 import { requireAuth } from './auth.middleware.js';
 import { percentProblem } from '../utils/accountValidation.js';
+import { assessRecord, FraudBlockedError, type Assessment } from '../ml/fraudCheck.js';
 
 // ── Levels ───────────────────────────────────────────────────────────────────
 export const EDUCATION_LEVELS = ['class8', 'class9', 'class10', 'class11', 'class12', 'dae', 'university'] as const;
@@ -115,9 +116,39 @@ export function ensureEducationSchema(): Promise<void> {
         ALTER TABLE universities ADD COLUMN IF NOT EXISTS verified_year INTEGER;
         ALTER TABLE scholarships ADD COLUMN IF NOT EXISTS verified_year INTEGER;
       `);
+      // Live data (scraped sources: added / removed tracking) and the fake-data check, on every published table.
+      for (const t of LIVE_TABLES) {
+        await pool.query(`
+          ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
+          ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS delisted_at TIMESTAMPTZ;
+          ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS missing_count INTEGER NOT NULL DEFAULT 0;
+          ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS source_slug VARCHAR(100);
+          ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS source_url VARCHAR(500);
+          ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS retrieved_at TIMESTAMPTZ;
+          ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS freshness_status VARCHAR(50);
+          ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS fraud_verdict VARCHAR(20);
+          ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS fraud_score REAL;
+          ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS fraud_reasons JSONB;
+          ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS fraud_checked_at TIMESTAMPTZ;
+          ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS fraud_model_version TEXT;
+          ALTER TABLE ${t} ADD COLUMN IF NOT EXISTS fraud_cleared_by TEXT;
+        `);
+      }
     })().catch((err) => { schemaReady = null; throw err; });
   }
   return schemaReady;
+}
+
+/** Tables that hold published, possibly scraped content (checked for fakes, tracked for removal). */
+export const LIVE_TABLES = ['universities', 'scholarships', 'courses', 'jobs'] as const;
+
+/**
+ * SQL condition for rows students may see: still listed at the source, not blocked as fake,
+ * and (jobs) not past their closing date. `alias` is the table alias in the query.
+ */
+export function publicRowFilter(alias: string, opts: { expires?: boolean } = {}) {
+  return ` AND COALESCE(${alias}.is_active, TRUE) AND COALESCE(${alias}.fraud_verdict, 'clean') <> 'fake'`
+    + (opts.expires ? ` AND (${alias}.expires_at IS NULL OR ${alias}.expires_at >= CURRENT_DATE)` : '');
 }
 
 // ── Date helpers (all dates are calendar dates, YYYY-MM-DD) ─────────────────
@@ -457,7 +488,10 @@ function cleanLevels(raw: unknown): string[] {
 }
 
 function rowToApi(def: ContentDef, row: any) {
-  const out: any = { id: row.id, educationLevels: row.education_levels ?? [], updatedAt: row.updated_at, isSample: row.is_sample === true, lastVerifiedAt: row.last_verified_at || null };
+  const out: any = {
+    id: row.id, educationLevels: row.education_levels ?? [], updatedAt: row.updated_at, isSample: row.is_sample === true, lastVerifiedAt: row.last_verified_at || null,
+    isActive: row.is_active !== false, fraudVerdict: row.fraud_verdict ?? null, fraudReasons: row.fraud_reasons ?? [], sourceSlug: row.source_slug ?? null,
+  };
   for (const [key, f] of Object.entries(def.fields)) {
     let v = row[f.column];
     if (f.kind === 'date' && v) v = iso(toDate(v));
@@ -516,70 +550,106 @@ export function contentFields(type: string): Record<string, { kind: string; requ
   const def = CONTENT[type];
   return def ? Object.fromEntries(Object.entries(def.fields).map(([k, f]) => [k, { kind: f.kind, required: !!f.required }])) : {};
 }
-/** Creates one item with the same checks as the admin content form. Throws a message on bad data. */
-export async function createContent(type: string, body: any) {
+export interface SaveOptions {
+  /** Publish even if the fake-data check says "fake" (an admin confirmed it with the organisation). */
+  overrideFraud?: boolean;
+  /** Read from an official government portal (the model alone does not block it). */
+  officialSource?: boolean;
+  who?: string;
+}
+
+/** Runs the fake-data check; throws FraudBlockedError on "fake" unless an admin overrides. */
+async function fraudGate(type: string, data: any, opts: SaveOptions): Promise<Assessment | null> {
+  if (!(LIVE_TABLES as readonly string[]).includes(type)) return null;
+  const a = await assessRecord(type, data, { officialSource: opts.officialSource });
+  if (a.verdict === 'fake' && !opts.overrideFraud) throw new FraudBlockedError(a);
+  return a;
+}
+
+async function stampFraud(type: string, id: string, a: Assessment | null, opts: SaveOptions) {
+  if (!a) return;
+  const cleared = opts.overrideFraud && a.verdict !== 'clean';
+  await query(
+    `UPDATE ${CONTENT[type].table} SET fraud_verdict = $2, fraud_score = $3, fraud_reasons = $4, fraud_checked_at = NOW(),
+       fraud_model_version = $5, fraud_cleared_by = $6 WHERE id = $1`,
+    [id, cleared ? 'cleared' : a.verdict, a.score, JSON.stringify(a.reasons), a.modelVersion ?? null, cleared ? (opts.who || 'admin') : null]);
+}
+
+const asClientError = (err: any) => {
+  if (err instanceof ValidationError) return Object.assign(new Error(err.message), { status: 400 });
+  return err;
+};
+
+/** Creates one item with the same checks as the admin content form, including the fake-data check. */
+export async function createContent(type: string, body: any, opts: SaveOptions = {}) {
   const def = CONTENT[type];
   if (!def) throw new Error('Unknown content type.');
   await ensureEducationSchema();
   try {
     const { cols, vals } = buildValues(def, body ?? {}, false);
+    const assessment = await fraudGate(type, body ?? {}, opts);
     const placeholders = vals.map((_, i) => `$${i + 1}`).join(', ');
     const row = await queryOne<any>(`INSERT INTO ${def.table} (${cols.join(', ')}) VALUES (${placeholders}) RETURNING *`, vals);
-    return rowToApi(def, row);
+    await stampFraud(type, row.id, assessment, opts);
+    return { ...rowToApi(def, row), fraud: assessment };
   } catch (err: any) {
-    if (err instanceof ValidationError) throw Object.assign(new Error(err.message), { status: 400 });
-    throw err;
+    throw asClientError(err);
   }
 }
 
-/** Changes only the given fields of one item, with the admin form's checks. Null when the item is gone. */
-export async function updateContent(type: string, id: string, body: any) {
+/**
+ * Updates one item with the admin form's checks and the fake-data check (run on the item as it will be).
+ * `full` replaces every field (the admin form); otherwise only the given fields change. Null when the item is gone.
+ */
+export async function updateContent(type: string, id: string, body: any, opts: SaveOptions & { full?: boolean } = {}) {
   const def = CONTENT[type];
   if (!def) throw new Error('Unknown content type.');
   await ensureEducationSchema();
   try {
-    const { cols, vals } = buildValues(def, body ?? {}, true);
+    const { cols, vals } = buildValues(def, body ?? {}, !opts.full);
     if (!cols.length) return null;
+    const current = await queryOne<any>(`SELECT * FROM ${def.table} WHERE id = $1`, [id]);
+    if (!current) return null;
+    const assessment = await fraudGate(type, opts.full ? body : { ...rowToApi(def, current), ...body }, opts);
     const sets = cols.map((c, i) => `${c} = $${i + 1}`).join(', ');
     vals.push(id);
     const row = await queryOne<any>(`UPDATE ${def.table} SET ${sets}, updated_at = NOW() WHERE id = $${vals.length} RETURNING *`, vals);
-    return row ? rowToApi(def, row) : null;
+    if (!row) return null;
+    await stampFraud(type, row.id, assessment, opts);
+    return { ...rowToApi(def, row), fraud: assessment };
   } catch (err: any) {
-    if (err instanceof ValidationError) throw Object.assign(new Error(err.message), { status: 400 });
-    throw err;
+    throw asClientError(err);
   }
 }
 
+function sendContentError(res: Response, err: any, what: string) {
+  if (err instanceof FraudBlockedError) return res.status(400).json({ error: err.message, code: err.code, fraud: err.assessment });
+  if (err?.status === 400) return res.status(400).json({ error: err.message });
+  console.error(`[admin content] ${what}`, err?.message);
+  return res.status(500).json({ error: 'Could not save this item.' });
+}
+
+const adminWho = (req: Request) => (req as any).admin?.email || 'admin';
+
 adminContentRouter.post('/content/:type', async (req, res) => {
-  const def = CONTENT[req.params.type];
   try {
-    const { cols, vals } = buildValues(def, req.body ?? {}, false);
-    const placeholders = vals.map((_, i) => `$${i + 1}`).join(', ');
-    const row = await queryOne<any>(`INSERT INTO ${def.table} (${cols.join(', ')}) VALUES (${placeholders}) RETURNING *`, vals);
-    res.status(201).json({ data: rowToApi(def, row) });
+    const data = await createContent(req.params.type, req.body ?? {}, { overrideFraud: req.body?.overrideFraudCheck === true, who: adminWho(req) });
+    res.status(201).json({ data });
   } catch (err: any) {
-    if (err instanceof ValidationError) return res.status(400).json({ error: err.message });
-    console.error('[admin content] create', err?.message);
-    res.status(500).json({ error: 'Could not save this item.' });
+    sendContentError(res, err, 'create');
   }
 });
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 adminContentRouter.put('/content/:type/:id', async (req, res) => {
-  const def = CONTENT[req.params.type];
   if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Item not found.' });
   try {
-    const { cols, vals } = buildValues(def, req.body ?? {}, false);
-    const sets = cols.map((c, i) => `${c} = $${i + 1}`).join(', ');
-    vals.push(req.params.id);
-    const row = await queryOne<any>(`UPDATE ${def.table} SET ${sets}, updated_at = NOW() WHERE id = $${vals.length} RETURNING *`, vals);
-    if (!row) return res.status(404).json({ error: 'Item not found.' });
-    res.json({ data: rowToApi(def, row) });
+    const data = await updateContent(req.params.type, req.params.id, req.body ?? {}, { full: true, overrideFraud: req.body?.overrideFraudCheck === true, who: adminWho(req) });
+    if (!data) return res.status(404).json({ error: 'Item not found.' });
+    res.json({ data });
   } catch (err: any) {
-    if (err instanceof ValidationError) return res.status(400).json({ error: err.message });
-    console.error('[admin content] update', err?.message);
-    res.status(500).json({ error: 'Could not save this item.' });
+    sendContentError(res, err, 'update');
   }
 });
 

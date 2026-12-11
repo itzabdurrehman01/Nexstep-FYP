@@ -234,3 +234,98 @@ export function findMeritListLinks(html: string, pageUrl: string): { text: strin
   });
   return [...out.values()].slice(0, 25);
 }
+
+// ── National Jobs Portal (njp.gov.pk) ───────────────────────────────────────
+export interface JobRecord {
+  externalRef: string; title: string; company: string; province?: string; location?: string; employmentType?: string;
+  description: string; applicationUrl: string; expiresAt?: string; grade?: string; vacancies?: number;
+}
+
+const PK_PROVINCES = ['Punjab', 'Sindh', 'Khyber Pakhtunkhwa', 'Balochistan', 'Islamabad', 'Gilgit Baltistan', 'Azad Jammu & Kashmir', 'AJK', 'Federal'];
+
+/**
+ * njp.gov.pk/jobs/live: one card per job (div.job-card) with the title link (/jobs/<id>), "by <employer>",
+ * badges (province, Regular/Contract, BPS grade, "N Vacancy") and "Available Till <date>".
+ * Returns the jobs and the next page link, if any.
+ */
+export function parseNjpJobs(html: string, pageUrl: string): { jobs: JobRecord[]; nextPage: string | null } {
+  const $ = load(html);
+  const out = new Map<string, JobRecord>();
+  $('div.job-card').each((_, el) => {
+    const card = $(el);
+    const a = card.find('h2 a[href*="/jobs/"]').first();
+    const url = absUrl(a.attr('href'), pageUrl)?.replace(/^http:/, 'https:');
+    const id = url?.match(/\/jobs\/(\d+)(?:[/?#]|$)/)?.[1];
+    const title = clean(a.text(), 200);
+    const company = clean(card.find('p').filter((_, p) => /^\s*by\s/i.test($(p).text())).first().text().replace(/^\s*by\s+/i, ''), 200);
+    if (!url || !id || title.length < 3 || !company) return;
+    const badges = card.find('.job-badges-container span').toArray().map((s) => clean($(s).text(), 80)).filter(Boolean);
+    const deadlineBadge = badges.find((b) => /available till|deadline|last date/i.test(b)) ?? '';
+    const expiresAt = findDates(deadlineBadge)[0]?.date;
+    const province = badges.find((b) => PK_PROVINCES.some((p) => b.toLowerCase() === p.toLowerCase()));
+    const employmentType = badges.find((b) => /^(regular|contract|temporary|internship|daily wages|part[- ]time)$/i.test(b));
+    // Pay scale badges: BPS-17, SPPS-I, NPS-5, Grade-12, MP-II …
+    const grade = badges.find((b) => /^(?:[A-Z]{1,6}[- ]?(?:\d{1,2}|[IVX]{1,4})(?:\s*\([A-Z]\))?|grade[- ]?\w+)$/i.test(b) && b !== province && b !== employmentType);
+    const vac = badges.map((b) => b.match(/^(\d+)\s+vacanc/i)?.[1]).find(Boolean);
+    const rec: JobRecord = {
+      externalRef: `njp:${id}`, title, company, applicationUrl: url,
+      description: [grade, vac ? `${vac} ${Number(vac) === 1 ? 'vacancy' : 'vacancies'}` : '', employmentType, province ? `Domicile/region: ${province}` : ''].filter(Boolean).join(' · '),
+      ...(province ? { province: province === 'AJK' ? 'Azad Jammu & Kashmir' : province, location: province } : {}),
+      ...(employmentType ? { employmentType } : {}),
+      ...(grade ? { grade } : {}),
+      ...(vac ? { vacancies: Number(vac) } : {}),
+      ...(expiresAt ? { expiresAt } : {}),
+    };
+    out.set(rec.externalRef, rec);
+  });
+  // Pagination: the link to page N+1 (NJP writes http:// links; fetched over https).
+  const current = Number(new URL(pageUrl).searchParams.get('page') || '1');
+  let nextPage: string | null = null;
+  $('a[href*="page="]').each((_, a) => {
+    const href = absUrl($(a).attr('href'), pageUrl);
+    if (!href) return;
+    const n = Number(new URL(href).searchParams.get('page'));
+    if (n === current + 1) nextPage = href.replace(/^http:/, 'https:');
+  });
+  return { jobs: [...out.values()], nextPage };
+}
+
+// ── PEEF scholarships ───────────────────────────────────────────────────────
+/** peef.org.pk/scholarships: tiles with h3.tile-title, p.tile-text and a "Read More" link. */
+export function parsePeefScholarships(html: string, pageUrl: string): ScholarshipRecord[] {
+  const $ = load(html);
+  const out = new Map<string, ScholarshipRecord & { description?: string }>();
+  $('.tile-wrap').each((_, el) => {
+    const tile = $(el);
+    const name = clean(tile.find('.tile-title').first().text(), 200);
+    if (name.length < 4 || !/scholar|fellowship|grant|programme|program/i.test(name)) return;
+    const description = clean(tile.find('.tile-text').first().text(), 1000);
+    const link = absUrl(tile.find('.read-more-lnk a, a[href]').first().attr('href'), pageUrl);
+    out.set(nameKey(name), {
+      name, provider: 'Punjab Educational Endowment Fund (PEEF)', province: 'Punjab',
+      ...(description ? { description } : {}), ...(link ? { officialUrl: link } : {}),
+    });
+  });
+  return [...out.values()];
+}
+
+// ── DigiSkills.pk free courses ──────────────────────────────────────────────
+export interface CourseRecord { externalRef: string; title: string; provider: string; format: string; pricePkr: number; enrollmentUrl: string; description?: string }
+
+/** digiskills.pk: course cards (.lpr_course) with h2.course-title linking to CourseDetails.aspx?Id=<code>. */
+export function parseDigiSkillsCourses(html: string, pageUrl: string): CourseRecord[] {
+  const $ = load(html);
+  const out = new Map<string, CourseRecord>();
+  $('.lpr_course, .course-item').each((_, el) => {
+    const a = $(el).find('.course-title a, h2 a').first();
+    const title = clean(a.text() || $(el).find('img[title]').attr('title'), 200);
+    const href = absUrl(a.attr('href') || $(el).find('a[href*="CourseDetails"]').attr('href'), pageUrl);
+    const id = href ? new URL(href).searchParams.get('Id') : null;
+    if (!title || !href || !id) return;
+    out.set(id, {
+      externalRef: `digiskills:${id}`, title, provider: 'DigiSkills.pk (Government of Pakistan)', format: 'Online', pricePkr: 0,
+      enrollmentUrl: href, description: `Free online course by DigiSkills.pk (course code ${id}).`,
+    });
+  });
+  return [...out.values()];
+}

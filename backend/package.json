@@ -23,6 +23,8 @@
     "db:check": "node node_modules/tsx/dist/cli.mjs db/check_integrity.ts",
     "guardrails": "node node_modules/tsx/dist/cli.mjs scripts/check_hardcoded_route_scores.ts && node node_modules/tsx/dist/cli.mjs scripts/test_hardcoded_score_scanner.ts && node node_modules/tsx/dist/cli.mjs scripts/test_pure_formula_verification.ts && node node_modules/tsx/dist/cli.mjs scripts/check_test_authenticity.ts && node node_modules/tsx/dist/cli.mjs scripts/test_serving_approval_gate.ts && node node_modules/tsx/dist/cli.mjs scripts/test_verification_counter_guardrail.ts",
     "test": "npm run guardrails && npm run test:scrapers",
+    "ml:collect-njp": "node node_modules/tsx/dist/cli.mjs scripts/collect_njp_training.ts",
+    "ml:train-fake-jobs": "D:/FYP/.venv-py312/Scripts/python.exe ml/src/fraud/train_fake_jobs.py",
     "test:scrapers": "node node_modules/tsx/dist/cli.mjs --test scripts/test_scrape_parsers.ts",
     "data:live:run": "node node_modules/tsx/dist/cli.mjs scripts/run_live_sources.ts",
     "lint": "tsc --noEmit -p tsconfig.json",
