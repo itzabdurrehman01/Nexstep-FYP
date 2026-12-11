@@ -152,6 +152,7 @@ function LiveSources({ onRan }) {
     try {
       const d = await adminFetch(`/admin/live-sources/${slug}/run`, { method: 'POST' });
       const r = d.data;
+      if (r.status === 'BUSY') { setErr(r.notes?.[0] || 'A check of this source is already running.'); load(); return; }
       setMsg(r.status === 'FAILED' ? '' : `${r.recordsFound} read, ${r.unchanged} unchanged${r.autoApplied ? `, ${r.autoApplied} published automatically` : ''}, ${r.queued} queued for review.`);
       if (r.status === 'FAILED') setErr(`The check failed: ${r.error}. Published data was not changed.`);
       load(); onRan();
