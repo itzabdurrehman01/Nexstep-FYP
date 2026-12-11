@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useRestoredValue } from '../../hooks/useRestoredValue.js';
 import { SearchableSelect, SampleDataNotice } from '../common/SearchableSelect.jsx';
 import { optionsWithSaved } from '../../utils/profileFields.js';
-import { profileStream, programmesForStream } from '../../utils/streamMatch.js';
+import { profileStream, programmesForStream, programmeRouteNote } from '../../utils/streamMatch.js';
 import { motion, AnimatePresence } from 'motion/react';
 import { Calculator, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Search, ExternalLink, Info, ListOrdered, Minus, PencilLine } from 'lucide-react';
 
@@ -89,8 +89,11 @@ export function MeritCalculatorTab({ profile, lang = 'en' }) {
     });
     const list = [...m].sort((a, b) => a[0].localeCompare(b[0]))
       .map(([p, s]) => ({ value: p, label: p, count: s.size, hint: `${s.size} ${s.size === 1 ? pluralOf(type).replace(/ies$/, 'y').replace(/s$/, '') : pluralOf(type)}` }));
-    // Universities: only programmes the student's group can apply to, best matches first (same rule on mobile).
-    return isUni ? programmesForStream(list, stream, (o) => o.value) : list;
+    // Universities: every programme, the student's direct routes first; others are labelled, not hidden (same on mobile).
+    return isUni ? programmesForStream(list, stream, (o) => o.value).map((o) => {
+      const note = programmeRouteNote(o.value, stream);
+      return note ? { ...o, hint: `${o.hint} · ${note}` } : o;
+    }) : list;
   }, [cutoffs, year, stream, isUni, type]); // eslint-disable-line react-hooks/exhaustive-deps
   const institutionOptions = useMemo(() => {
     const set = new Map(); cutoffs.forEach((c) => { if (c.program_name === program && inYear(c)) set.set(c.university_name, c.city); });

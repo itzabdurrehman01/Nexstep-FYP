@@ -13,8 +13,8 @@ import { DynamicTranslationProvider }  from './context/DynamicTranslationContext
 import './index.css';
 import './styles/marketing.css';
 import './styles/pro-theme.css';
-import './styles/brand.css';
 import './styles/sidebar.css';
+import './styles/brand.css'; // last: the brand layer wins
 
 // After a new deploy, a tab that was already open still asks for the old page
 // files, which no longer exist. Reload once to pick up the new version instead

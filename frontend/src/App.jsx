@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { useLocation, useNavigate, Routes, Route, Navigate } from 'react-router-dom';
 import { Sidebar } from './components/Sidebar.jsx';
 import { MobileBottomNav } from './components/MobileBottomNav.jsx';
@@ -231,6 +231,7 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
   const { theme, setTheme, isDark } = useTheme();
   const { user, authStatus, logout, refreshUser } = useAuth();
 
+  const reduceMotion = useReducedMotion();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -495,9 +496,9 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
               <motion.div
                 key={location.pathname}
                 className={`portal-route-shell portal-route-${activeTab} ${isMarketing ? 'portal-route-marketing' : 'portal-route-product'}`}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.12, ease: 'easeOut' }}
+                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: reduceMotion ? 0.12 : 0.42, ease: [0.2, 0.7, 0.2, 1] }}
               >
                 <Suspense fallback={<PageLoader />}>
                   {studentLevel && location.pathname !== '/pathway' && (

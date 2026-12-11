@@ -1,75 +1,45 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import {
-  Sparkles, Target, TrendingUp, Award, Briefcase,
-  GraduationCap, ChevronRight, BarChart3, Mic,
-  FileText, Bot, ArrowRight, Circle, CheckCircle2,
-  AlertTriangle, Clock, CalendarDays, UserCheck,
-  BookOpen, Rocket, ClipboardCheck, Search,
-  Lightbulb, PlayCircle, DollarSign, Users
+  Target, FileText, GraduationCap, Mic, Bot, ArrowRight, ArrowUpRight, Check, Search, Lightbulb,
 } from 'lucide-react';
 import { translations }          from '../../data/translations.js';
 import { DashboardSkeleton }      from '../common/Skeletons.jsx';
 import { JourneyPanel }           from '../dashboard/JourneyPanel.jsx';
+import { RouteNote }              from '../career/RouteNote.jsx';
 import { computeRoadmapProgress, loadRoadmapAsync } from '../../services/roadmapService.js';
 import { useLiveRefresh } from '../../utils/liveData.js';
-import { isPageAllowedForLevel, normalizeStream } from '../../config/educationLevels.js';
+import { isPageAllowedForLevel, normalizeStream, levelLabel } from '../../config/educationLevels.js';
 import { quickActionsForLevel } from '../../config/classSuggestions.js';
 import { NAV_ITEMS, navLabel } from '../../config/navigation.js';
-
-const QUICK_ACTION_TONES = [
-  { col: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/60' },
-  { col: 'text-blue-600 dark:text-blue-400', bg: 'bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-950/60' },
-  { col: 'text-amber-600 dark:text-amber-400', bg: 'bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60' },
-];
 import { useAuth } from '../../context/AuthContext.jsx';
 
-function ReadinessRing({ score }) {
-  const r = 54, circ = 2 * Math.PI * r;
-  const offset = circ - (score / 100) * circ;
-  const col = score >= 70 ? '#179068' : score >= 40 ? '#d4910f' : '#d14a3f';
+/** Ten segments that fill in: a calmer readiness meter than a ring. */
+function SegmentMeter({ value }) {
+  const reduce = useReducedMotion();
+  const filled = Math.round(Math.max(0, Math.min(100, value)) / 10);
   return (
-    <svg width="100%" height="100%" viewBox="0 0 140 140" aria-hidden="true" className="rotate-[-90deg]">
-      <defs>
-        <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor={col} stopOpacity="1" />
-          <stop offset="100%" stopColor={col} stopOpacity="0.7" />
-        </linearGradient>
-      </defs>
-      <circle cx="70" cy="70" r={r} fill="none" strokeWidth="9"
-        className="dashboard-ring-track" />
-      <motion.circle cx="70" cy="70" r={r} fill="none" strokeWidth="9"
-        stroke="url(#ringGrad)" strokeLinecap="round" strokeDasharray={circ}
-        initial={{ strokeDashoffset: circ }}
-        animate={{ strokeDashoffset: offset }}
-        transition={{ duration: 1.2, ease: 'easeOut' }} />
-    </svg>
-  );
-}
-
-function FactorBar({ label, score, max, color = 'bg-emerald-500' }) {
-  const pct = Math.round((score / max) * 100);
-  return (
-    <div className="space-y-1.5">
-      <div className="flex justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-        <span>{label}</span>
-        <span className="font-bold text-slate-800 dark:text-slate-200">{score}/{max}</span>
-      </div>
-      <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-        <motion.div
-          className={`h-full ${color} rounded-full`}
-          initial={{ width: 0 }}
-          animate={{ width: `${pct}%` }}
-          transition={{ duration: 0.7, ease: 'easeOut' }}
-        />
-      </div>
+    <div className="dash-meter" role="img" aria-label={`${value} out of 100`}>
+      {Array.from({ length: 10 }, (_, i) => (
+        <motion.span key={i} className={i < filled ? 'is-on' : ''}
+          initial={reduce ? false : { scaleY: 0.2, opacity: 0 }} animate={{ scaleY: 1, opacity: 1 }}
+          transition={{ duration: 0.35, delay: 0.25 + i * 0.05 }} />
+      ))}
     </div>
   );
 }
 
-function AnimatedCounter({ value, suffix = '' }) {
-  return <span>{value}{suffix}</span>;
+/** A thin bar that draws itself in. */
+function Bar({ pct, tone = 'green' }) {
+  const reduce = useReducedMotion();
+  return (
+    <div className="dash-bar" aria-hidden="true">
+      <motion.span className={`tone-${tone}`} initial={reduce ? false : { width: 0 }} animate={{ width: `${Math.max(0, Math.min(100, pct))}%` }} transition={{ duration: 0.8, ease: [0.2, 0.7, 0.2, 1] }} />
+    </div>
+  );
 }
+
+const todayLabel = (lang) => new Date().toLocaleDateString(lang === 'ur' ? 'ur-PK' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
 export function DashboardTab({ profile, onNavigate, lang }) {
   const t = translations[lang];
@@ -252,589 +222,271 @@ export function DashboardTab({ profile, onNavigate, lang }) {
       ? 'Good foundation — complete your profile and build your roadmap.'
       : 'Start by completing your profile to unlock personalized guidance.';
 
-  const stagger = { hidden: { opacity: 0 }, show: { opacity: 1, transition: { staggerChildren: 0.06 } } };
-  const item    = { hidden: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0, transition: { duration: 0.35, ease: 'easeOut' } } };
 
   if (loading) return <DashboardSkeleton />;
 
+  // ── What to do next: one clear step, then the two after it ──
+  const nextSteps = [
+    ...(studentLevel && placement && !placement.completed
+      ? [{ title: lang === 'ur' ? 'اپنی جماعت کا آغاز کا ٹیسٹ دیں' : 'Take your starting test', note: lang === 'ur' ? 'تقریباً 12 سوال — پتہ چلے گا کس مضمون پر توجہ دیں۔' : 'About 12 questions. It shows which subjects need your attention first.', tab: 'entryTestPrep', cta: lang === 'ur' ? 'ٹیسٹ شروع کریں' : 'Start the test' }]
+      : []),
+    ...upcomingActions.map((a) => ({ title: a.title, note: '', tab: a.tab, cta: 'Do it now' })),
+    ...(topCareer && can('careerRoadmap') && !roadmapData ? [{ title: `Plan your way to ${topCareer.title}`, note: 'Turn your top match into a roadmap of tasks and deadlines.', tab: 'careerRoadmap', cta: 'Build roadmap' }] : []),
+  ].filter((s) => can(s.tab));
+  const focus = nextSteps[0] || { title: topCareer ? `Keep going towards ${topCareer.title}` : 'Explore careers that fit you', note: 'Your profile is complete. Compare careers, universities and scholarships.', tab: can('careerAi') ? 'careerAi' : 'universities', cta: 'Open' };
+  const then = nextSteps.slice(1, 3);
+
+  const ledger = [
+    { label: 'Best career match', value: careerScore, suffix: '%', sub: topCareer?.title ?? 'Take the quiz to see matches', tab: 'careerAi' },
+    { label: 'Profile complete', value: profilePct, suffix: '%', sub: `${profileChecks.filter((c) => c.done).length} of ${profileChecks.length} details`, tab: 'onboarding' },
+    { label: 'Roadmap done', value: roadmapData?.pct ?? 0, suffix: '%', sub: roadmapData ? `${roadmapData.doneTasks} of ${roadmapData.totalTasks} tasks` : 'Not started', tab: 'careerRoadmap' },
+    { label: 'Skills you have', value: topCareer ? skillMatchPct : 0, suffix: '%', sub: `${missingSkills.length} to learn`, tab: 'skillGap', needsSkills: true },
+  ].filter((s) => can(s.tab) && (hasSkills || !s.needsSkills));
+
+  const shortcuts = [...new Set([...quickActionsForLevel(studentLevel), ...recommendedActions.map((a) => a.tab)])]
+    .filter((tab) => can(tab) && NAV_ITEMS[tab]).slice(0, 7);
+
+  const levelName = studentLevel ? levelLabel(studentLevel, lang) : null;
+  const stream = profile?.preferredStream || profile?.education?.stream;
+  const context = [levelName, stream ? normalizeStream(stream) : null, profile?.city].filter(Boolean).join(' · ');
+  const doneSteps = setupSteps.filter((s) => s.done).length;
+  const reveal = { hidden: { opacity: 0, y: 14 }, show: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.2, 0.7, 0.2, 1] } } };
+
   return (
-    <motion.div variants={stagger} initial="hidden" animate="show" className="space-y-6 pb-8">
+    <motion.div variants={{ hidden: {}, show: { transition: { staggerChildren: 0.07 } } }} initial="hidden" animate="show" className="dash pb-10">
 
-      {/* ── Starting test: the first thing a student does for each class ── */}
-      {studentLevel && placement && !placement.completed && (
-        <motion.section variants={item} className="ns-card p-5 sm:p-6 border-2 border-emerald-300 dark:border-emerald-700 flex flex-col sm:flex-row sm:items-center gap-4">
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">{lang === 'ur' ? 'پہلا قدم' : 'Start here'}</p>
-            <h2 className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">{lang === 'ur' ? 'اپنی جماعت کا آغاز کا ٹیسٹ دیں' : 'Take your starting test'}</h2>
-            <p className="text-sm text-slate-600 dark:text-slate-400">{lang === 'ur' ? 'چند منٹ کا ٹیسٹ جو بتائے گا کہ کس مضمون پر توجہ دیں۔' : 'A few minutes, about 12 questions, to see which subjects to focus on in your class.'}</p>
-          </div>
-          <button type="button" onClick={() => onNavigate('entryTestPrep')} className="ns-btn-solid shrink-0">
-            {lang === 'ur' ? 'ٹیسٹ شروع کریں' : 'Start test'} <ChevronRight className="w-4 h-4" aria-hidden="true" />
-          </button>
-        </motion.section>
-      )}
-
-      {/* ── Hero Section ── */}
-      <motion.section variants={item} className="ns-card p-5 sm:p-7">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-          <div className="min-w-0 max-w-2xl">
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              {greet()}, <span className="font-semibold text-slate-900 dark:text-white">{firstName}</span>
-            </p>
-            <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">
-              Your career dashboard
-            </h1>
-            <p className="mt-2 text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
-              {(profile?.preferredStream || profile?.education?.stream)
-                ? `${normalizeStream(profile.preferredStream || profile.education.stream)} · ${profile?.city || 'Pakistan'} · ${readinessLabel.toLowerCase()}`
-                : 'Complete your profile to unlock personalised career guidance and recommendations.'}
-            </p>
-            <div className="flex flex-wrap gap-2.5 mt-5">
-              <button onClick={() => onNavigate('aiChatbot')} className="ns-btn-solid">
-                <Bot className="w-4 h-4" aria-hidden="true" strokeWidth={1.75} />
-                Ask AI Counselor
-              </button>
-              <button onClick={() => onNavigate(can('careerRoadmap') ? 'careerRoadmap' : 'pathway')} className="ns-btn-outline">
-                <Target className="w-4 h-4" aria-hidden="true" strokeWidth={1.75} />
-                {can('careerRoadmap') ? (profilePct < 80 ? `Complete profile · ${profilePct}%` : 'View roadmap') : 'My pathway'}
-              </button>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4 md:flex-col md:gap-2 md:text-center shrink-0 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-4 md:px-6">
-            <div className="relative w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center shrink-0" aria-label={`Career readiness score: ${readinessScore} out of 100`}>
-              <ReadinessRing score={readinessScore} />
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-2xl sm:text-3xl font-semibold leading-none text-slate-900 dark:text-white tabular-nums">{readinessScore}</span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">of 100</span>
-              </div>
-            </div>
-            <div className="min-w-0 md:max-w-[12rem]">
-              <p className="text-xs text-slate-500 dark:text-slate-400">Career readiness</p>
-              <p className="text-sm font-semibold text-slate-900 dark:text-white">{readinessLabel}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mt-0.5">{readinessNote}</p>
-            </div>
-          </div>
+      {/* ── Header: where the student stands, in one sentence ── */}
+      <motion.header variants={reveal} className="dash-head">
+        <div className="min-w-0">
+          <p className="dash-date">{todayLabel(lang)}</p>
+          <h1 className="dash-title">{greet()}, <em>{firstName}</em>.</h1>
+          <p className="dash-context">
+            {context || (lang === 'ur' ? 'اپنی جماعت اور شہر شامل کریں تاکہ رہنمائی آپ کے مطابق ہو۔' : 'Add your class and city so NexStep can tailor everything to you.')}
+            {context && <> — {readinessNote.charAt(0).toLowerCase() + readinessNote.slice(1)}</>}
+          </p>
         </div>
-      </motion.section>
+        <div className="dash-ready" aria-label={`Career readiness ${readinessScore} of 100`}>
+          <div className="flex items-baseline gap-1.5">
+            <span className="dash-ready-n">{readinessScore}</span>
+            <span className="dash-ready-of">/ 100</span>
+          </div>
+          <SegmentMeter value={readinessScore} />
+          <p className="dash-ready-label">Readiness · <b>{readinessLabel}</b></p>
+        </div>
+      </motion.header>
 
-      <motion.div variants={item}>
-        <JourneyPanel profile={profile} onNavigate={onNavigate} careerTitles={topCareers.map((c) => c.title).filter(Boolean)} />
-      </motion.div>
-
-      {/* ── Top three recommended career paths ── */}
-      {topCareers.length > 0 && (
-        <motion.section variants={item} className="ns-card p-5 sm:p-6">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">{lang === 'ur' ? 'آپ کے تین بہترین کیریئر' : 'Your top 3 career paths'}</h2>
-            {can('careerAi') && (
-              <button type="button" onClick={() => onNavigate('careerAi')} className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">
-                {lang === 'ur' ? 'سب دیکھیں' : 'See all matches'}
+      {/* ── The one next step ── */}
+      <motion.section variants={reveal} className="dash-focus">
+        <div className="min-w-0">
+          <p className="dash-kicker">{lang === 'ur' ? 'آپ کا اگلا قدم' : 'Your next step'}</p>
+          <h2 className="dash-focus-title">{focus.title}</h2>
+          {focus.note && <p className="dash-focus-note">{focus.note}</p>}
+          <div className="flex flex-wrap items-center gap-3 mt-5">
+            <button type="button" className="dash-focus-cta" onClick={() => onNavigate(focus.tab)}>
+              {focus.cta} <span><ArrowRight className="w-4 h-4" strokeWidth={2.2} /></span>
+            </button>
+            {can('aiChatbot') && (
+              <button type="button" className="dash-focus-link" onClick={() => onNavigate('aiChatbot')}>
+                <Bot className="w-4 h-4" strokeWidth={1.75} /> Ask the counsellor
               </button>
             )}
           </div>
-          <ol className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {topCareers.map((career, i) => (
-              <li key={career.id || career.title} className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3">
-                <p className="text-xs text-slate-500">#{i + 1}</p>
-                <p className="text-sm font-semibold text-slate-900 dark:text-white">{lang === 'ur' && career.titleUr ? career.titleUr : career.title}</p>
-                <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5">{career.score}% match</p>
+        </div>
+        {then.length > 0 && (
+          <ol className="dash-then" aria-label="After that">
+            <li className="dash-then-head">After that</li>
+            {then.map((s, i) => (
+              <li key={s.title}>
+                <button type="button" onClick={() => onNavigate(s.tab)}>
+                  <span className="dash-then-n">{String(i + 2).padStart(2, '0')}</span>
+                  <span className="flex-1">{s.title}</span>
+                  <ArrowUpRight className="w-4 h-4 opacity-60" />
+                </button>
               </li>
             ))}
           </ol>
-        </motion.section>
+        )}
+      </motion.section>
+
+      {/* ── Ledger: the few numbers that matter ── */}
+      {ledger.length > 0 && (
+        <motion.div variants={reveal} className="dash-ledger" style={{ '--cols': ledger.length }}>
+          {ledger.map((s) => (
+            <button key={s.label} type="button" onClick={() => onNavigate(s.tab)} className="dash-ledger-cell">
+              <span className="dash-ledger-label">{s.label}</span>
+              <span className="dash-ledger-n">{s.value}<small>{s.suffix}</small></span>
+              <span className="dash-ledger-sub">{s.sub}</span>
+            </button>
+          ))}
+        </motion.div>
       )}
 
-      {/* ── KPI Cards ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-        {[
-          {
-            label: 'Career Match', value: careerScore, suffix: '%',
-            sub: topCareer?.title?.split(' ').slice(0, 3).join(' ') ?? 'Analysis ready',
-            icon: Sparkles,
-            iconBg: ' bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/20',
-            valueColor: 'text-emerald-600 dark:text-emerald-400',
-            tab: 'careerAi',
-          },
-          {
-            label: 'Profile Completion', value: profilePct, suffix: '%',
-            sub: profilePct >= 80 ? 'Excellent setup' : `${profileChecks.filter(c => c.done).length} of ${profileChecks.length} fields`,
-            icon: Target,
-            iconBg: ' bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/20',
-            valueColor: profilePct >= 70 ? 'text-amber-600 dark:text-amber-400' : 'text-red-500 dark:text-red-400',
-            tab: 'onboarding',
-          },
-          {
-            label: 'Roadmap Progress', value: roadmapData?.pct ?? 0, suffix: '%',
-            sub: roadmapData ? `${roadmapData.doneTasks}/${roadmapData.totalTasks} tasks` : 'Build your roadmap',
-            icon: TrendingUp,
-            iconBg: ' bg-blue-500/20 text-blue-600 dark:text-blue-400 border-blue-500/20',
-            valueColor: 'text-blue-600 dark:text-blue-400',
-            tab: 'careerRoadmap',
-          },
-          {
-            label: 'Skill Match', value: topCareer ? skillMatchPct : 0, suffix: '%',
-            sub: `${missingSkills.length} skill${missingSkills.length === 1 ? '' : 's'} to develop`,
-            icon: Award,
-            iconBg: ' bg-blue-500/20 text-blue-600 dark:text-blue-400 border-blue-500/20',
-            valueColor: 'text-blue-600 dark:text-blue-400',
-            tab: 'skillGap',
-          },
-        ].filter((s) => can(s.tab) && (hasSkills || s.label !== 'Skill Match')).map((s, i) => {
-          const Icon = s.icon;
-          return (
-            <motion.div key={i} variants={item}
-              onClick={() => onNavigate(s.tab)}
-              role="button" tabIndex={0}
-              onKeyDown={e => e.key === 'Enter' && onNavigate(s.tab)}
-              className="ns-card ns-card-hover p-5 flex flex-col gap-4 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50">
-              <div className="flex items-start justify-between">
-                <div className={`w-11 h-11 rounded-2xl flex items-center justify-center border ${s.iconBg}`}>
-                  <Icon className="w-5.5 h-5.5" aria-hidden="true" />
-                </div>
-                <ChevronRight className="w-4 h-4 text-slate-300 dark:text-slate-600 group-hover:text-emerald-500 transition-colors" aria-hidden="true" />
+      <div className="dash-grid">
+        <div className="space-y-6 min-w-0">
+
+          {/* ── Careers that fit ── */}
+          {topCareers.length > 0 && (
+            <motion.section variants={reveal} className="dash-panel">
+              <div className="dash-panel-head">
+                <h2>{lang === 'ur' ? 'آپ کے لیے موزوں کیریئر' : 'Careers that fit you'}</h2>
+                {can('careerAi') && <button type="button" onClick={() => onNavigate('careerAi')} className="dash-more">All matches <ArrowRight className="w-3.5 h-3.5" /></button>}
               </div>
-              <div className="space-y-1">
-                <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{s.label}</p>
-                <div className={`text-2xl sm:text-3xl font-black tracking-tight ${s.valueColor}`}>
-                  <AnimatedCounter value={s.value} suffix={s.suffix} />
-                </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate pt-0.5">{s.sub}</p>
-              </div>
-            </motion.div>
-          );
-        })}
-      </div>
-
-      {/* ── Main 2/3 + 1/3 Layout ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 sm:gap-6">
-
-        {/* ── Left Column (2/3) ── */}
-        <div className="lg:col-span-2 space-y-5 sm:space-y-6">
-
-          {/* Top Career Match */}
-          {topCareer && (
-            <motion.div variants={item} className="ns-card p-5 sm:p-6 space-y-6">
-              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/50 flex items-center justify-center">
-                      <Sparkles className="w-4.5 h-4.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+              <ol className="dash-careers">
+                {topCareers.map((career, i) => (
+                  <li key={career.id || career.title}>
+                    <div className="dash-career-row">
+                      <span className="dash-rank">{String(i + 1).padStart(2, '0')}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="dash-career-title">{lang === 'ur' && career.titleUr ? career.titleUr : career.title}</p>
+                        <p className="dash-career-meta">
+                          {matches[i]?.route && <><RouteNote route={matches[i].route} compact />{' '}</>}
+                          {[career.category, Number(career.avgSalaryPkr) > 0 ? `PKR ${Number(career.avgSalaryPkr).toLocaleString()}/month` : null, career.demandLevel ? `${career.demandLevel} demand` : null].filter(Boolean).join(' · ')}
+                        </p>
+                      </div>
+                      <div className="dash-career-score">
+                        <b>{career.score}%</b>
+                        <Bar pct={career.score} tone={i === 0 ? 'green' : 'ink'} />
+                      </div>
                     </div>
-                    <h2 className="text-sm font-extrabold text-slate-900 dark:text-white tracking-tight">Top Career Match</h2>
-                  </div>
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                        {topCareer.title}
-                      </h3>
-                      <span className="inline-flex items-center px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-extrabold border border-emerald-200 dark:border-emerald-800">
-                        {careerScore}% Match
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-                      {topCareer.category && (
-                        <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400 font-semibold">
-                          <Briefcase className="w-3.5 h-3.5" />
-                          {topCareer.category}
-                        </span>
-                      )}
-                      {Number(topCareer.avgSalaryPkr) > 0 && (
-                        <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-bold">
-                          <DollarSign className="w-3.5 h-3.5" />
-                          PKR {Number(topCareer.avgSalaryPkr).toLocaleString()}/mo
-                        </span>
-                      )}
-                      {topCareer.demandLevel && (
-                        <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-400 font-semibold">
-                          <TrendingUp className="w-3.5 h-3.5" />
-                          {topCareer.demandLevel} demand
-                        </span>
-                      )}
-                    </div>
-                    {topCareer.description && (
-                      <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">{topCareer.description}</p>
-                    )}
-                  </div>
-                </div>
-              </div>
 
-              {/* Why this matches — factors */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-4">
-                <h4 className="text-xs font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Why This Matches</h4>
-                {factors && (
-                  <div className="space-y-3">
-                    {factors.map((f, i) => (
-                      <FactorBar key={f.key || f.label} label={f.label} score={Number(f.score) || 0} max={Number(f.max) || 1}
-                        color={[' bg-blue-500 ', ' bg-blue-500 ', ' bg-emerald-500 ', ' bg-amber-500 '][i % 4]} />
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Skills — only once the student has added some */}
-              {hasSkills ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="p-4 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200 dark:border-emerald-800/60 space-y-2.5">
-                    <h5 className="text-xs font-extrabold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
-                      <CheckCircle2 className="w-4 h-4" /> Matching Skills
-                    </h5>
-                    {matchingSkills.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5">
-                        {matchingSkills.slice(0, 6).map((sk, i) => (
-                          <span key={i} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
-                            <CheckCircle2 className="w-3 h-3 shrink-0" />
-                            {sk}
-                          </span>
-                        ))}
-                        {matchingSkills.length > 6 && (
-                          <span className="text-[11px] text-emerald-600 dark:text-emerald-400 self-center font-bold">+{matchingSkills.length - 6} more</span>
+                    {i === 0 && (
+                      <div className="dash-why">
+                        {matches[0]?.route && (matches[0].route.kind === 'bridge' || matches[0].route.kind === 'switch') && <RouteNote route={matches[0].route} />}
+                        {factors && (
+                          <div className="dash-factors">
+                            <p className="dash-sublabel">Why it fits</p>
+                            {factors.map((f) => (
+                              <div key={f.key || f.label} className="dash-factor">
+                                <span>{f.label}</span>
+                                <Bar pct={Math.round(((Number(f.score) || 0) / (Number(f.max) || 1)) * 100)} tone="marigold" />
+                                <b>{Number(f.score) || 0}/{Number(f.max) || 1}</b>
+                              </div>
+                            ))}
+                          </div>
                         )}
-                      </div>
-                    ) : (
-                      <p className="text-[11px] text-emerald-700/70 dark:text-emerald-300/60 italic">Build your skills list to see matches.</p>
-                    )}
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/60 space-y-2.5">
-                    <h5 className="text-xs font-extrabold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
-                      <AlertTriangle className="w-4 h-4" /> Skills to Develop
-                    </h5>
-                    {missingSkills.length > 0 ? (
-                      <div className="flex flex-wrap gap-1.5">
-                        {missingSkills.slice(0, 6).map((sk, i) => (
-                          <span key={i} className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-[11px] font-bold">
-                            <AlertTriangle className="w-3 h-3 shrink-0" />
-                            {sk}
-                          </span>
-                        ))}
-                        {missingSkills.length > 6 && (
-                          <span className="text-[11px] text-amber-700 dark:text-amber-400 self-center font-bold">+{missingSkills.length - 6} more</span>
-                        )}
-                      </div>
-                    ) : (
-                      <p className="text-[11px] text-amber-800/70 dark:text-amber-300/60 italic font-semibold">No critical skill gaps detected.</p>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center gap-3">
-                  <p className="text-xs text-slate-600 dark:text-slate-300 flex-1">
-                    You haven't added any skills yet. Add them to your profile to see which skills you already have for {topCareer?.title || 'this career'} and which ones to build.
-                  </p>
-                  {can('onboarding') && (
-                    <button onClick={() => onNavigate('onboarding')}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50">
-                      Add skills
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {/* CTA row */}
-              <div className="flex flex-wrap gap-2.5 pt-1">
-                {[
-                  ['careerAi',      'Full Analysis',      ' bg-emerald-600 hover:bg-emerald-500 text-white shadow-md'],
-                  ['careerRoadmap', 'Build Roadmap',      'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700'],
-                  ['skillGap',      'Skill Gap Analysis', 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700'],
-                ].filter(([tab]) => can(tab)).map(([tab, lbl, cls]) => (
-                  <button key={tab} onClick={() => onNavigate(tab)}
-                    className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-extrabold cursor-pointer transition-all hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 ${cls}`}>
-                    {lbl}
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          )}
-
-          {can('careerRoadmap') && (<>
-{/* Roadmap Progress */}
-          <motion.div variants={item} className="ns-card p-5 sm:p-6 space-y-5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950/50 flex items-center justify-center">
-                  <Rocket className="w-4.5 h-4.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-                </div>
-                <h2 className="text-sm font-extrabold text-slate-900 dark:text-white tracking-tight">Career Roadmap Progress</h2>
-              </div>
-              <button onClick={() => onNavigate('careerRoadmap')}
-                className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline cursor-pointer inline-flex items-center gap-1 focus:outline-none focus-visible:ring-1 focus-visible:ring-emerald-500">
-                View full <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
-              </button>
-            </div>
-
-            {roadmapData ? (
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <div className="flex justify-between text-xs font-bold text-slate-600 dark:text-slate-400">
-                    <span className="inline-flex items-center gap-1.5">
-                      <ClipboardCheck className="w-3.5 h-3.5" />
-                      {roadmapData.doneTasks} of {roadmapData.totalTasks} tasks complete
-                    </span>
-                    <span className="text-slate-800 dark:text-slate-200">{roadmapData.pct}%</span>
-                  </div>
-                  <div className="w-full h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden" role="progressbar" aria-valuenow={roadmapData.pct} aria-valuemin={0} aria-valuemax={100}>
-                    <motion.div className="h-full bg-blue-500 rounded-full"
-                      initial={{ width: 0 }} animate={{ width: `${roadmapData.pct}%` }}
-                      transition={{ duration: 0.9, ease: 'easeOut' }} />
-                  </div>
-                </div>
-
-                <div className="space-y-2.5 pt-1">
-                  <p className="text-[11px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Upcoming Tasks</p>
-                  <div className="space-y-2">
-                    {roadmapData.upcomingTasks?.slice(0, 3).map((task, i) => (
-                      <div key={i} className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700/50 group hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
-                        <Circle className="w-4 h-4 text-blue-400 shrink-0 mt-0.5 group-hover:text-blue-500 transition-colors" aria-hidden="true" />
-                        <span className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed font-medium pt-0.5">{task.text}</span>
-                      </div>
-                    ))}
-                    {(!roadmapData.upcomingTasks || roadmapData.upcomingTasks.length === 0) && (
-                      <p className="text-xs text-slate-500 dark:text-slate-400 italic px-3">All tasks complete — great progress!</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="text-center py-8 space-y-4">
-                <div className="w-16 h-16 mx-auto rounded-2xl bg-blue-500/20 flex items-center justify-center">
-                  <Rocket className="w-8 h-8 text-blue-500" aria-hidden="true" />
-                </div>
-                <div className="space-y-1.5">
-                  <p className="text-sm font-bold text-slate-800 dark:text-slate-200">No roadmap started yet</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs mx-auto leading-relaxed">Build a step-by-step personalized roadmap to your dream career.</p>
-                </div>
-                <button onClick={() => onNavigate('careerRoadmap')}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold cursor-pointer transition-all shadow-md hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                  <Rocket className="w-4 h-4" aria-hidden="true" /> Start your career roadmap
-                </button>
-              </div>
-            )}
-          </motion.div>
-</>)}
-
-          {/* Recommended Next Actions */}
-          <motion.div variants={item} className="ns-card p-5 sm:p-6 space-y-5">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950/50 flex items-center justify-center">
-                <Lightbulb className="w-4.5 h-4.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-              </div>
-              <div className="space-y-0.5">
-                <h2 className="text-sm font-extrabold text-slate-900 dark:text-white tracking-tight">Recommended Next Actions</h2>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">Personalized steps to advance your career journey</p>
-              </div>
-            </div>
-
-            <div className="space-y-2.5">
-              {recommendedActions.filter((a) => can(a.tab)).map((action, i) => {
-                const Icon = action.icon;
-                return (
-                  <div key={i}
-                    onClick={() => onNavigate(action.tab)}
-                    role="button" tabIndex={0}
-                    onKeyDown={e => e.key === 'Enter' && onNavigate(action.tab)}
-                    className="flex items-start gap-3.5 p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-700/50 hover:bg-white dark:hover:bg-slate-800 hover:border-slate-200 dark:hover:border-slate-600 cursor-pointer transition-all group focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${action.iconBg}`}>
-                      <Icon className="w-5 h-5" aria-hidden="true" />
-                    </div>
-                    <div className="flex-1 min-w-0 space-y-0.5 pt-0.5">
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">{action.title}</h3>
-                        {action.done && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-[11px] font-black">
-                            <CheckCircle2 className="w-3 h-3" /> Completed
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">{action.desc}</p>
-                    </div>
-                    <div className="shrink-0 self-center flex items-center gap-1 text-[11px] font-extrabold text-emerald-600 dark:text-emerald-400 group-hover:gap-2 transition-all">
-                      {action.cta}
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </motion.div>
-        </div>
-
-        {/* ── Right Column (1/3) ── */}
-        <div className="space-y-5 sm:space-y-6">
-
-          {/* Profile Completion Checklist */}
-          <motion.div variants={item} className="ns-card p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-amber-100 dark:bg-amber-950/50 flex items-center justify-center">
-                  <UserCheck className="w-4.5 h-4.5 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                </div>
-                <div className="space-y-0.5">
-                  <h2 className="text-sm font-extrabold text-slate-900 dark:text-white tracking-tight">Profile Completion</h2>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {profileChecks.filter(c => c.done).length} of {profileChecks.length} complete
-                  </p>
-                </div>
-              </div>
-              <span className={`text-lg font-black ${profilePct >= 70 ? 'text-amber-600 dark:text-amber-400' : 'text-red-500'}`}>
-                {profilePct}%
-              </span>
-            </div>
-
-            <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-              <motion.div
-                className={`h-full rounded-full ${profilePct >= 70 ? ' bg-amber-500 ' : ' bg-red-500 '}`}
-                initial={{ width: 0 }} animate={{ width: `${profilePct}%` }}
-                transition={{ duration: 0.8, ease: 'easeOut' }}
-              />
-            </div>
-
-            <div className="space-y-2 pt-1">
-              {profileChecks.map((check, i) => (
-                <div key={i} className="flex items-center gap-2.5 text-xs">
-                  {check.done ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Circle className="w-4 h-4 text-slate-300 dark:text-slate-600 shrink-0" aria-hidden="true" />
-                  )}
-                  <span className={check.done ? 'text-slate-600 dark:text-slate-400 font-medium' : 'text-slate-500 dark:text-slate-500 font-medium'}>
-                    {check.label}
-                  </span>
-                </div>
-              ))}
-            </div>
-
-            <button onClick={() => onNavigate('onboarding')}
-              className="w-full mt-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-extrabold cursor-pointer transition-all border border-slate-200 dark:border-slate-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50">
-              <Target className="w-3.5 h-3.5" /> Continue onboarding
-            </button>
-          </motion.div>
-
-          {/* Quick Actions */}
-          <motion.div variants={item} className="ns-card p-5 sm:p-6 space-y-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
-                <PlayCircle className="w-4.5 h-4.5 text-slate-600 dark:text-slate-400" aria-hidden="true" />
-              </div>
-              <h2 className="text-sm font-extrabold text-slate-900 dark:text-white tracking-tight">Quick Actions</h2>
-            </div>
-            <div className="space-y-1.5">
-              {quickActionsForLevel(studentLevel).filter((tab) => can(tab) && NAV_ITEMS[tab]).map((tab, i) => ({
-                tab,
-                label: navLabel(NAV_ITEMS[tab], lang),
-                icon: NAV_ITEMS[tab].icon,
-                ...QUICK_ACTION_TONES[i % QUICK_ACTION_TONES.length],
-              })).map((a, i) => {
-                const Icon = a.icon;
-                return (
-                  <button key={i} onClick={() => onNavigate(a.tab)}
-                    className={`w-full flex items-center gap-3 p-3 rounded-xl ${a.bg} cursor-pointer transition-all text-left group focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50`}>
-                    <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${a.bg} ${a.col}`}>
-                      <Icon className="w-4 h-4" aria-hidden="true" />
-                    </div>
-                    <span className={`text-xs font-bold ${a.col} flex-1`}>{a.label}</span>
-                    <ChevronRight className={`w-4 h-4 ${a.col} opacity-40 group-hover:opacity-100 group-hover:translate-x-0.5 transition-all`} aria-hidden="true" />
-                  </button>
-                );
-              })}
-            </div>
-          </motion.div>
-
-          {can('mockInterview') && (<>
-{/* Recent Interview Scores */}
-          <motion.div variants={item} className="ns-card p-5 sm:p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-blue-100 dark:bg-blue-950/50 flex items-center justify-center">
-                  <Mic className="w-4.5 h-4.5 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-                </div>
-                <h2 className="text-sm font-extrabold text-slate-900 dark:text-white tracking-tight">Recent Interviews</h2>
-              </div>
-              <button onClick={() => onNavigate('analytics')}
-                className="text-[11px] font-bold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer focus:outline-none">
-                All
-              </button>
-            </div>
-
-            {interviews.length > 0 ? (
-              <div className="space-y-3">
-                {interviews.map((iv, i) => {
-                  const score = Number(iv.overallScore) || 0;
-                  return (
-                    <div key={i} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-slate-700 dark:text-slate-300 font-bold truncate max-w-[140px]">
-                          {iv.category || 'General'}
-                        </span>
-                        <span className={`text-sm font-black ${score >= 70 ? 'text-emerald-600 dark:text-emerald-400' : score >= 40 ? 'text-amber-500 dark:text-amber-400' : 'text-red-500'}`}>
-                          {score}%
-                        </span>
-                      </div>
-                      <div className="flex gap-0.5 items-end h-7">
-                        <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden self-center">
-                          <motion.div initial={{ width: 0 }} animate={{ width: `${Math.min(100, Math.max(0, score))}%` }} transition={{ duration: 0.5, ease: 'easeOut' }}
-                            className={`h-full rounded-full ${score >= 70 ? 'bg-emerald-500' : score >= 40 ? 'bg-amber-500' : 'bg-red-500'}`} />
+                        <div>
+                          <p className="dash-sublabel">Skills</p>
+                          {hasSkills ? (
+                            <div className="flex flex-wrap gap-1.5">
+                              {matchingSkills.slice(0, 6).map((sk) => <span key={`h-${sk}`} className="dash-chip is-have"><Check className="w-3 h-3" />{sk}</span>)}
+                              {missingSkills.slice(0, 6).map((sk) => <span key={`m-${sk}`} className="dash-chip is-missing">{sk}</span>)}
+                              {missingSkills.length === 0 && <span className="text-xs text-[color:var(--ns-text-subtle)]">No gaps for this career.</span>}
+                            </div>
+                          ) : (
+                            <p className="text-sm text-[color:var(--ns-text-muted)]">
+                              Add your skills to see which ones you already have for {career.title}.{' '}
+                              {can('onboarding') && <button type="button" className="dash-inline-link" onClick={() => onNavigate('onboarding')}>Add skills</button>}
+                            </p>
+                          )}
+                        </div>
+                        <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1">
+                          {[['careerAi', 'Full analysis'], ['careerRoadmap', 'Build a roadmap'], ['skillGap', 'Skill gap']].filter(([tab]) => can(tab)).map(([tab, label]) => (
+                            <button key={tab} type="button" className="dash-inline-link" onClick={() => onNavigate(tab)}>{label} <ArrowRight className="w-3.5 h-3.5" /></button>
+                          ))}
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
-                <button onClick={() => onNavigate('mockInterview')}
-                  className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-950/60 text-blue-700 dark:text-blue-300 text-xs font-extrabold cursor-pointer transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/50">
-                  <PlayCircle className="w-3.5 h-3.5" /> Practice again
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-3 text-center py-2">
-                <div className="w-14 h-14 mx-auto rounded-2xl bg-blue-50 dark:bg-blue-950/40 flex items-center justify-center">
-                  <Mic className="w-7 h-7 text-blue-500 opacity-60" aria-hidden="true" />
-                </div>
-                <div className="space-y-1">
-                  <p className="text-xs font-bold text-slate-700 dark:text-slate-300">No interviews yet</p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">Record practice interviews and get feedback from your mentor.</p>
-                </div>
-                <button onClick={() => onNavigate('mockInterview')}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold cursor-pointer transition-all shadow-md hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">
-                  <Mic className="w-3.5 h-3.5" /> Start Mock Interview
-                </button>
-              </div>
-            )}
-          </motion.div>
-</>)}
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </motion.section>
+          )}
 
-          {/* Completed steps and upcoming actions */}
-          <motion.div variants={item} className="ns-card p-5 sm:p-6 space-y-4">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-rose-100 dark:bg-rose-950/50 flex items-center justify-center">
-                <CalendarDays className="w-4.5 h-4.5 text-rose-600 dark:text-rose-400" aria-hidden="true" />
+          {/* ── Roadmap ── */}
+          {can('careerRoadmap') && (
+            <motion.section variants={reveal} className="dash-panel">
+              <div className="dash-panel-head">
+                <h2>Your roadmap</h2>
+                <button type="button" onClick={() => onNavigate('careerRoadmap')} className="dash-more">Open <ArrowRight className="w-3.5 h-3.5" /></button>
               </div>
-              <h2 className="text-sm font-extrabold text-slate-900 dark:text-white tracking-tight">Your steps</h2>
-            </div>
-            <div className="space-y-2">
-              {setupSteps.map((s) => (
-                <div key={s.label} className="flex items-center gap-2 text-sm">
-                  {s.done ? <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" /> : <Circle className="w-4 h-4 text-slate-300 shrink-0" />}
-                  <span className={s.done ? 'text-slate-700 dark:text-slate-200' : 'text-slate-400'}>{s.label}</span>
-                </div>
-              ))}
-            </div>
-            <div className="space-y-2.5 pt-1">
-              <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Upcoming actions</p>
-              {upcomingActions.length === 0 && (
-                <p className="text-xs text-slate-500 dark:text-slate-400">Profile and quiz are complete. Open Career AI for matches that use both.</p>
-              )}
-              {upcomingActions.map((dl) => (
-                <button key={dl.title} type="button" onClick={() => onNavigate(dl.tab)}
-                  className="w-full flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-700/50 text-left cursor-pointer hover:border-emerald-300">
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-extrabold text-slate-800 dark:text-slate-200">{dl.title}</p>
+              {roadmapData ? (
+                <>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="text-sm text-[color:var(--ns-text-muted)]">{roadmapData.doneTasks} of {roadmapData.totalTasks} tasks done</p>
+                    <b className="dash-big">{roadmapData.pct}%</b>
                   </div>
-                  <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
-                </button>
-              ))}
-            </div>
+                  <Bar pct={roadmapData.pct} />
+                  <ul className="dash-tasks">
+                    {roadmapData.upcomingTasks?.slice(0, 3).map((task, i) => <li key={i}><span className="dash-box" />{task.text}</li>)}
+                    {(!roadmapData.upcomingTasks || roadmapData.upcomingTasks.length === 0) && <li className="is-done">Every task is done. Well done.</li>}
+                  </ul>
+                </>
+              ) : (
+                <div className="dash-empty">
+                  <p>No roadmap yet. A roadmap breaks a career into tasks with dates, so you always know what this week is for.</p>
+                  <button type="button" className="dash-inline-link" onClick={() => onNavigate('careerRoadmap')}>Start a roadmap <ArrowRight className="w-3.5 h-3.5" /></button>
+                </div>
+              )}
+            </motion.section>
+          )}
+
+          <motion.div variants={reveal} className="dash-journey">
+            <JourneyPanel profile={profile} onNavigate={onNavigate} careerTitles={topCareers.map((c) => c.title).filter(Boolean)} />
           </motion.div>
         </div>
+
+        {/* ── Side rail ── */}
+        <aside className="space-y-6 min-w-0">
+          <motion.section variants={reveal} className="dash-panel">
+            <div className="dash-panel-head">
+              <h2>Getting set up</h2>
+              <span className="dash-count">{doneSteps}/{setupSteps.length}</span>
+            </div>
+            <Bar pct={setupSteps.length ? (doneSteps / setupSteps.length) * 100 : 0} />
+            <ul className="dash-checklist">
+              {setupSteps.map((s) => (
+                <li key={s.label} className={s.done ? 'is-done' : ''}>
+                  {s.done ? <span className="dash-tick"><Check className="w-3 h-3" strokeWidth={3} /></span> : <span className="dash-box" />}
+                  {s.done ? <span>{s.label}</span> : <button type="button" onClick={() => onNavigate(s.tab)}>{s.action}</button>}
+                </li>
+              ))}
+            </ul>
+          </motion.section>
+
+          <motion.section variants={reveal} className="dash-panel">
+            <div className="dash-panel-head"><h2>Go to</h2></div>
+            <ul className="dash-links">
+              {shortcuts.map((tab) => {
+                const Icon = NAV_ITEMS[tab].icon;
+                return (
+                  <li key={tab}>
+                    <button type="button" onClick={() => onNavigate(tab)}>
+                      <Icon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                      <span className="flex-1">{navLabel(NAV_ITEMS[tab], lang)}</span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </motion.section>
+
+          {can('mockInterview') && (
+            <motion.section variants={reveal} className="dash-panel">
+              <div className="dash-panel-head">
+                <h2>Interview practice</h2>
+                {interviews.length > 0 && <button type="button" onClick={() => onNavigate('analytics')} className="dash-more">History <ArrowRight className="w-3.5 h-3.5" /></button>}
+              </div>
+              {interviews.length > 0 ? (
+                <ul className="dash-scores">
+                  {interviews.map((iv, i) => {
+                    const score = Number(iv.overallScore) || 0;
+                    return (
+                      <li key={i}>
+                        <span className="flex-1 truncate">{iv.category || 'General'}</span>
+                        <Bar pct={score} tone={score >= 70 ? 'green' : score >= 40 ? 'marigold' : 'clay'} />
+                        <b>{score}</b>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p className="text-sm text-[color:var(--ns-text-muted)]">Practise answering out loud; your mentor can review the recording.</p>
+              )}
+              <button type="button" className="dash-inline-link mt-3" onClick={() => onNavigate('mockInterview')}><Mic className="w-3.5 h-3.5" /> {interviews.length ? 'Practise again' : 'Start a practice interview'}</button>
+            </motion.section>
+          )}
+        </aside>
       </div>
     </motion.div>
   );

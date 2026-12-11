@@ -14,6 +14,7 @@ import {
   FileText
 } from 'lucide-react';
 import { SourceStamp, formatDay } from '../common/SourceStamp.jsx';
+import { RouteNote } from '../career/RouteNote.jsx';
 import { translations } from '../../data/translations.js';
 import { tr } from '../../utils/translator.js';
 import { SampleDataNotice } from '../common/SearchableSelect.jsx';
@@ -237,6 +238,7 @@ export function FscMapperTab({ profile, onNavigate, lang }) {
                     <div><strong>Monthly Salary PKR:</strong> {car.avgSalaryPkr}</div>
                   </div>
 
+                  {car.route && (car.route.kind === 'bridge' || car.route.kind === 'switch') && <div className="mt-2"><RouteNote route={car.route} /></div>}
                   {Array.isArray(car.why) && (
                     <ul className="text-[11px] leading-5 text-slate-600 dark:text-slate-400 list-disc ps-4">
                       {car.why.slice(0, 3).map((reason, reasonIndex) => <li key={reasonIndex}>{reason}</li>)}

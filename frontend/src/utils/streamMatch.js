@@ -86,9 +86,17 @@ export function programmeEligible(programme, stream) {
   return true;
 }
 
-/** Programmes this group can apply to, best matches first. Falls back to all if none qualify. */
+/**
+ * Every programme, those this group can apply to directly first, best matches first. Nothing is hidden:
+ * a group is a route, not a wall (an Arts student can reach Software Engineering with a bridge).
+ */
 export function programmesForStream(programmes, stream, nameOf = (p) => p) {
-  const eligible = programmes.filter((p) => programmeEligible(nameOf(p), stream));
-  const list = eligible.length ? eligible : programmes;
-  return [...list].sort((a, b) => Number(matchesStream(nameOf(b), stream)) - Number(matchesStream(nameOf(a), stream)));
+  const rank = (p) => (programmeEligible(nameOf(p), stream) ? 2 : 0) + (matchesStream(nameOf(p), stream) ? 1 : 0);
+  return [...programmes].sort((a, b) => rank(b) - rank(a));
+}
+
+/** Short note for a programme the group cannot enter directly ('' when it can). */
+export function programmeRouteNote(programme, stream) {
+  if (programmeEligible(programme, stream)) return '';
+  return MEDICAL_PROGRAMME.test(programme) ? 'needs Pre-Medical subjects — long route' : 'needs Maths/Physics — bridge route';
 }

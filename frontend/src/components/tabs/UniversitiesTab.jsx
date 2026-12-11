@@ -106,9 +106,10 @@ export function UniversitiesTab({ profile, lang }) {
         .sort((a, b) => b.m.meritPct - a.m.meritPct)
         .map((x) => x.u);
     }
-    if (!studentStream) return base;
-    const matched = base.filter((u) => matchesStream(`${u.name} ${(u.programs || []).join(' ')} ${u.description || ''}`, studentStream));
-    return matched.length ? matched : base;
+    // Group matches first, nothing hidden: a student's interests can lead outside their group.
+    if (!studentStream || selectedField !== 'All') return base;
+    const fits = (u) => matchesStream(`${u.name} ${(u.programs || []).join(' ')} ${u.description || ''}`, studentStream);
+    return [...base].sort((a, b) => Number(fits(b)) - Number(fits(a)));
   }, [allUnis, search, selectedCity, selectedType, selectedTier, selectedField, maxFee, studentStream, selectedDegree, meritIndex]);
 
   const meritDegreeOptions = useMemo(() => degreeOptions(meritIndex)
@@ -223,7 +224,7 @@ export function UniversitiesTab({ profile, lang }) {
                   {t.universities.title}
                 </h1>
                 {studentStream && (
-                  <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Showing programmes related to {studentStream}</p>
+                  <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">{studentStream} matches first — every university is still listed</p>
                 )}
                 <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl">
                   Filter Pakistani universities by HEC rank tier, annual fee budget, city, and offered programs

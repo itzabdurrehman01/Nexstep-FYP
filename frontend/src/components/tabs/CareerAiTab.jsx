@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { RouteNote } from '../career/RouteNote.jsx';
 import {
   Sparkles, Loader2, AlertCircle, RefreshCw, Target, ListChecks, UserCog, CheckCircle2, Circle, ChevronDown,
   GraduationCap, Route, Columns3, X, Star, ArrowRight, Info,
@@ -60,7 +61,7 @@ function MatchCard({ m, rank, isTarget, onTarget, onGap, selectable, selected, o
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">{c.title}</h3>
             {isTarget && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"><Star className="w-3 h-3 fill-current" />My target</span>}
           </div>
-          <p className="text-xs text-slate-500 mt-0.5">{c.category} · {m.fit} · Interests {c.riasecCode}</p>
+          <p className="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-1.5">{c.category} · {m.fit} · Interests {c.riasecCode} <RouteNote route={m.route} compact /></p>
           {c.description && <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{c.description}</p>}
         </div>
         {selectable && (
@@ -79,6 +80,8 @@ function MatchCard({ m, rank, isTarget, onTarget, onGap, selectable, selected, o
           </div>
         ))}
       </div>
+
+      {m.route && (m.route.kind === 'bridge' || m.route.kind === 'switch') && <RouteNote route={m.route} />}
 
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
         <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />{open ? 'Hide details' : 'Why this career & how to get there'}

@@ -94,9 +94,10 @@ export function ScholarshipsTab({ profile = {}, lang }) {
       }
       return true;
     });
-    if (!studentStream) return base;
-    const matched = base.filter((sch) => matchesStream(`${sch.title} ${sch.provider} ${sch.description || ''} ${sch.category || ''}`, studentStream));
-    return matched.length ? matched : base;
+    // Group matches first, nothing hidden.
+    if (!studentStream || selectedField !== 'All') return base;
+    const fits = (sch) => matchesStream(`${sch.title} ${sch.provider} ${sch.description || ''} ${sch.category || ''}`, studentStream);
+    return [...base].sort((a, b) => Number(fits(b)) - Number(fits(a)));
   }, [allScholarships, selectedProvince, selectedCategory, selectedField, incomeFilter, meritFilter, search, studentStream]);
 
   // Dropdown options are built from the scholarships themselves.
