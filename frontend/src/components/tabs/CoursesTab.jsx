@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { IndusLink } from '../common/IndusLink.jsx';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   BookOpen, 
@@ -43,6 +44,10 @@ export function CoursesTab({ lang = 'en' }) {
   const [courses, setCourses] = useState([]);
   const [enrolledIds, setEnrolledIds] = useState([]);
   const [fetchError, setFetchError] = useState(null);
+  // Hundreds of official courses: show them a page at a time.
+  const PAGE = 24;
+  const [shown, setShown] = useState(PAGE);
+  useEffect(() => { setShown(PAGE); }, [searchTerm, selectedCategory, selectedSkill]);
 
   useEffect(() => {
     setFetchError(null);
@@ -115,6 +120,7 @@ export function CoursesTab({ lang = 'en' }) {
               <p className="dash-context">
                 Free DigiSkills, Google Career Certificates, NAVTTC Diplomas &amp; HEC-Recognized Micro-Credentials
               </p>
+              <IndusLink section="courses" />
             </div>
           </div>
 
@@ -186,7 +192,7 @@ export function CoursesTab({ lang = 'en' }) {
             </div>
           </motion.div>
         ) : (
-          <motion.div
+          <><motion.div
             key="course-grid"
             initial="hidden"
             animate="visible"
@@ -196,7 +202,7 @@ export function CoursesTab({ lang = 'en' }) {
             }}
             className="grid grid-cols-1 md:grid-cols-2 gap-5 min-w-0"
           >
-            {filteredCourses.map((c, idx) => {
+            {filteredCourses.slice(0, shown).map((c, idx) => {
               const isEnrolled = enrolledIds.includes(c.id);
               const isFree = c.price === 'FREE' || c.price === 'Free' || String(c.price).toUpperCase().includes('FREE');
               return (
@@ -307,6 +313,12 @@ export function CoursesTab({ lang = 'en' }) {
               );
             })}
           </motion.div>
+          {filteredCourses.length > shown && (
+            <div className="flex flex-col items-center gap-2 pt-2">
+              <p className="text-sm text-[var(--ns-text-muted)]">Showing {shown} of {filteredCourses.length} courses</p>
+              <button type="button" onClick={() => setShown((n) => n + PAGE)} className="ns-headbtn">Show {Math.min(PAGE, filteredCourses.length - shown)} more</button>
+            </div>
+          )}</>
         )}
       </AnimatePresence>
     </div>
