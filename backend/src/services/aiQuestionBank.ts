@@ -1,0 +1,149 @@
+/**
+ * Mock-test questions written by Gemini, in the pattern of each entry test's past papers.
+ *
+ * Gemini is given the test's official pattern and syllabus (ENTRY_TESTS[id].pattern) and asked for
+ * questions on the topics that test's past papers keep covering, at the same level. They are NexStep's
+ * practice questions in past-paper style, not copies of real past papers (those belong to the testing
+ * bodies, and the model cannot reliably recall them).
+ *
+ * Every answer key is checked: a second Gemini call answers each question without seeing the key, and
+ * only questions where both agree are stored (source = 'gemini'). Sessions draw these first.
+ */
+import { pool, query, queryOne } from '../routes/db.js';
+import { ENTRY_TESTS } from '../data/mockTests.js';
+
+export type Generate = (prompt: string) => Promise<string>;
+
+/** Questions each test should hold, so a 20-question session rarely repeats. */
+export const TARGET_PER_TEST = 60;
+const BATCH = 10;
+
+let ready: Promise<void> | null = null;
+export function ensureQuestionSourceColumns(): Promise<void> {
+  ready ??= pool.query(`
+    ALTER TABLE entry_test_questions ADD COLUMN IF NOT EXISTS source VARCHAR(20) NOT NULL DEFAULT 'curated';
+    ALTER TABLE entry_test_questions ADD COLUMN IF NOT EXISTS generated_at TIMESTAMPTZ;
+    CREATE INDEX IF NOT EXISTS idx_etq_type_source ON entry_test_questions (test_type, source);
+  `).then(() => undefined).catch((e) => { ready = null; throw e; });
+  return ready;
+}
+
+export interface Mcq { subject: string; difficulty: 'Easy' | 'Medium' | 'Hard'; question: string; options: [string, string, string, string]; answer: 0 | 1 | 2 | 3; explanation: string }
+
+export function writePrompt(testId: string, subject: string, n: number, avoid: string[]): string {
+  const t = ENTRY_TESTS[testId];
+  return `You write practice multiple-choice questions for Pakistani students preparing for the ${t.label} (${t.desc}).
+About the test: ${t.pattern}
+
+Write exactly ${n} questions for the section "${subject}".
+- Base them on the topics and question types that this test's past papers have repeatedly covered, at the same difficulty and syllabus level. Write new questions; do not copy any real past-paper question word for word.
+- Single best answer: exactly four options, exactly one correct. Wrong options must be plausible. No "all of the above" or "none of the above".
+- Facts must be correct and stable over time (no current affairs that change). Calculations must work out exactly; no calculator needed.
+- Mix difficulty: about 30% Easy, 50% Medium, 20% Hard. Keep each question under 70 words.
+- Each question must be different from the others and from these existing ones:
+${avoid.slice(0, 25).map((q) => `  * ${q.slice(0, 120)}`).join('\n') || '  (none yet)'}
+
+Return ONLY a JSON array, no markdown. Each item:
+{"question":"...","options":["...","...","...","..."],"answer":<0-3>,"difficulty":"Easy|Medium|Hard","explanation":"one or two sentences why the answer is right"}`;
+}
+
+export function checkPrompt(testId: string, qs: Pick<Mcq, 'question' | 'options'>[]): string {
+  return `You are an expert examiner for the ${ENTRY_TESTS[testId].label}. Answer each multiple-choice question independently and carefully.
+${qs.map((q, i) => `Q${i + 1}. ${q.question}\n${q.options.map((o, j) => `   ${'ABCD'[j]}) ${o}`).join('\n')}`).join('\n')}
+
+Return ONLY a JSON array with one item per question, in order: {"q":<number>,"answer":"A|B|C|D","sure":true|false}`;
+}
+
+const jsonArray = (text: string): any[] => {
+  const s = text.indexOf('['); const e = text.lastIndexOf(']');
+  if (s < 0 || e <= s) return [];
+  try { const v = JSON.parse(text.slice(s, e + 1)); return Array.isArray(v) ? v : []; } catch { return []; }
+};
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Well-formed questions only: four distinct non-empty options, a valid key, no "all/none of the above". */
+export function parseGenerated(text: string, subject: string): Mcq[] {
+  const out: Mcq[] = [];
+  for (const q of jsonArray(text)) {
+    const question = String(q?.question ?? '').trim();
+    const options = (Array.isArray(q?.options) ? q.options : []).map((o: any) => String(o ?? '').trim());
+    const answer = Number(q?.answer);
+    if (question.length < 8 || question.length > 600 || options.length !== 4 || options.some((o: string) => !o || o.length > 200)) continue;
+    if (new Set(options.map(norm)).size !== 4 || options.some((o: string) => /\b(all|none) of the above\b/i.test(o))) continue;
+    if (!Number.isInteger(answer) || answer < 0 || answer > 3) continue;
+    const difficulty = ['Easy', 'Medium', 'Hard'].includes(q?.difficulty) ? q.difficulty : 'Medium';
+    out.push({ subject, difficulty, question, options: options as Mcq['options'], answer: answer as Mcq['answer'], explanation: String(q?.explanation ?? '').trim().slice(0, 600) });
+  }
+  return out;
+}
+
+/** Keeps the questions whose key the independent check confirms (sure, same letter). */
+export function keepConfirmed(qs: Mcq[], checkText: string): Mcq[] {
+  const answers = jsonArray(checkText);
+  return qs.filter((q, i) => {
+    const a = answers.find((x) => Number(x?.q) === i + 1) ?? answers[i];
+    return a && a.sure !== false && String(a.answer ?? '').trim().toUpperCase() === 'ABCD'[q.answer];
+  });
+}
+
+/** Counts per test: AI (Gemini) questions and others. */
+export async function bankStatus() {
+  await ensureQuestionSourceColumns();
+  const rows = await query<any>(`SELECT test_type, COUNT(*) FILTER (WHERE source = 'gemini')::int AS ai, COUNT(*) FILTER (WHERE source <> 'gemini')::int AS other
+    FROM entry_test_questions WHERE test_type = ANY($1) GROUP BY test_type`, [Object.keys(ENTRY_TESTS)]);
+  const by = new Map(rows.map((r) => [r.test_type, r]));
+  return Object.entries(ENTRY_TESTS).map(([id, t]) => ({ id, label: t.label, subjects: t.subjects, ai: by.get(id)?.ai ?? 0, other: by.get(id)?.other ?? 0, target: TARGET_PER_TEST }));
+}
+
+/**
+ * Adds up to `max` checked Gemini questions to one test, spread over its sections (the emptiest first).
+ * Stops early when time runs out. Returns how many were stored and how many the check rejected.
+ */
+export async function topUpTest(testId: string, generate: Generate, opts: { max?: number; deadline?: number } = {}) {
+  const t = ENTRY_TESTS[testId];
+  if (!t) throw Object.assign(new Error('Unknown test.'), { status: 404 });
+  await ensureQuestionSourceColumns();
+  const have = await queryOne<any>(`SELECT COUNT(*)::int AS n FROM entry_test_questions WHERE test_type = $1 AND source = 'gemini'`, [testId]);
+  let need = Math.min(opts.max ?? BATCH * 2, Math.max(0, TARGET_PER_TEST - (have?.n ?? 0)));
+  let added = 0; let rejected = 0; let failed = 0;
+  while (need > 0 && (!opts.deadline || Date.now() < opts.deadline) && failed < 3) {
+    // The section with the fewest AI questions so far.
+    const per = await query<any>(`SELECT subject, COUNT(*)::int AS n FROM entry_test_questions WHERE test_type = $1 AND source = 'gemini' GROUP BY subject`, [testId]);
+    const count = new Map(per.map((r) => [r.subject, r.n]));
+    const subject = [...t.subjects].sort((a, b) => (count.get(a) ?? 0) - (count.get(b) ?? 0))[0];
+    const avoid = (await query<any>(`SELECT question FROM entry_test_questions WHERE test_type = $1 AND subject = $2 ORDER BY RANDOM() LIMIT 25`, [testId, subject])).map((r) => r.question);
+    const n = Math.min(BATCH, need);
+    try {
+      const made = parseGenerated(await generate(writePrompt(testId, subject, n, avoid)), subject);
+      if (!made.length) { failed += 1; continue; }
+      const kept = keepConfirmed(made, await generate(checkPrompt(testId, made)));
+      rejected += made.length - kept.length;
+      for (const q of kept) {
+        const r = await pool.query(
+          `INSERT INTO entry_test_questions (test_type, subject, difficulty, question, option_a, option_b, option_c, option_d, correct, explanation, chapter, marks, negative_marks, is_sample, source, generated_at)
+           SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'Past-paper style',1,0,FALSE,'gemini',NOW()
+            WHERE NOT EXISTS (SELECT 1 FROM entry_test_questions WHERE test_type = $1 AND LOWER(question) = LOWER($4))`,
+          [testId, q.subject, q.difficulty, q.question, ...q.options, 'ABCD'[q.answer], q.explanation]);
+        added += r.rowCount ?? 0;
+      }
+      if (!kept.length) failed += 1; // nothing survived the check: count it, so a bad run stops after three tries
+      need -= kept.length;
+    } catch (e: any) {
+      failed += 1;
+      if (e?.code === 'AI_UNAVAILABLE') throw Object.assign(new Error('Gemini is not available right now.'), { status: 503 });
+    }
+  }
+  return { testId, added, rejected };
+}
+
+/** Daily: fills the emptiest tests first, within the time budget. */
+export async function topUpAll(generate: Generate, budgetMs = 200_000) {
+  const deadline = Date.now() + budgetMs;
+  const status = (await bankStatus()).filter((s) => s.ai < s.target).sort((a, b) => a.ai - b.ai);
+  const results = [];
+  for (const s of status) {
+    if (Date.now() > deadline) break;
+    results.push(await topUpTest(s.id, generate, { max: 20, deadline }));
+  }
+  return results;
+}

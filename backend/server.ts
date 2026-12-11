@@ -26,6 +26,8 @@ import { createRiasecRouter } from './src/routes/riasec.routes.js';
 import { ensureClassScopeSchema } from './src/services/classScope.js';
 import { ensurePlacementQuestions } from './src/data/mockTests.js';
 import { ensureEntryTestBank } from './src/data/entryTestBank.js';
+import { createQuestionBankAdminRouter, questionBankCron } from './src/routes/questionBank.routes.js';
+import { ensureQuestionSourceColumns } from './src/services/aiQuestionBank.js';
 import { officialCourseUrl, officialJobUrl, officialScholarshipUrl, officialUniversityUrl } from './src/data/officialLinks.js';
 import { CAREER_KNOWLEDGE_BASE } from './src/data/careerKnowledgeBase.js';
 
@@ -115,6 +117,7 @@ ensureSampleData().catch((err) => console.warn('[BOOTSTRAP] Sample data note:', 
 ensureCareerAiSchema().catch((err) => console.warn('[BOOTSTRAP] Career AI schema note:', err?.message?.slice(0, 200)));
 ensureManualPaymentsSchema().catch((err) => console.warn('[BOOTSTRAP] Payments schema note:', err?.message?.slice(0, 200)));
 ensurePlacementQuestions().catch((err) => console.warn('[BOOTSTRAP] Starting-test questions note:', err?.message?.slice(0, 200)));
+ensureQuestionSourceColumns().catch((err) => console.warn('[BOOTSTRAP] Question source columns:', err?.message?.slice(0, 200)));
 ensureEntryTestBank().catch((err) => console.warn('[BOOTSTRAP] Entry-test bank note:', err?.message?.slice(0, 200)));
 ensureAlertsSchema().then(() => { startAlertScheduler(); startDeadlineMailer(); }).then(() => ensureClassScopeSchema()).catch((err) => console.warn('[BOOTSTRAP] Alerts schema note:', err?.message?.slice(0, 200)));
 ensureMentorshipSchema().then(() => ensureMockInterviewSchema()).catch((err) => console.warn('[BOOTSTRAP] Mock interview schema note:', err?.message?.slice(0, 200)));
@@ -910,6 +913,8 @@ app.use('/api/admin-auth', adminAuthRouter);
 // Live data from official sites: public freshness status and the Vercel cron hook.
 app.use('/api/live-data', liveDataPublicRouter);
 app.get('/api/cron/live-data', liveDataCron);
+// Daily: Gemini writes checked, past-paper-style mock-test questions for the tests with the fewest.
+app.get('/api/cron/question-bank', questionBankCron({ generate: (p) => generateGeminiContent(p, { fast: true }), geminiEnabled }));
 app.use('/api/payments', manualPaymentsRouter);
 app.use('/api/payments', paymentsRouter);
 
@@ -1670,6 +1675,7 @@ app.use('/api/mentor', mentorRouter);
 app.use('/api/admin/live-sources', requireAdmin, liveDataAdminRouter);
 // Admin web import: safe fetch of one official page + Gemini extraction + review queue.
 app.use('/api/admin/web-import', requireAdmin, createWebImportRouter({ generate: (prompt) => generateGeminiContent(prompt, { fast: true }), geminiEnabled, limiter: aiLimiter }));
+app.use('/api/admin/question-bank', requireAdmin, createQuestionBankAdminRouter({ generate: (p) => generateGeminiContent(p, { fast: true }), geminiEnabled }));
 app.use('/api/admin', adminRouter);
 
 // Quick health-check for Gemini — hit GET /api/chat/test to verify the key works

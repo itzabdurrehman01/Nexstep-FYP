@@ -4,13 +4,29 @@
   "installCommand": "npm ci --include=dev",
   "buildCommand": "npm run build && mkdir -p public && printf 'User-agent: *\nDisallow: /\n' > public/robots.txt",
   "outputDirectory": "public",
-  "regions": ["sin1"],
+  "regions": [
+    "sin1"
+  ],
   "functions": {
     "api/index.js": {
       "maxDuration": 300,
       "includeFiles": "dist/**"
     }
   },
-  "crons": [{ "path": "/api/cron/live-data", "schedule": "0 3 * * *" }],
-  "rewrites": [{ "source": "/(.*)", "destination": "/api" }]
+  "crons": [
+    {
+      "path": "/api/cron/live-data",
+      "schedule": "0 3 * * *"
+    },
+    {
+      "path": "/api/cron/question-bank",
+      "schedule": "0 4 * * *"
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api"
+    }
+  ]
 }

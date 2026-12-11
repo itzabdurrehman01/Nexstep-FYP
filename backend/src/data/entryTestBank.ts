@@ -5,6 +5,7 @@
  */
 import { pool } from '../routes/db.js';
 import { balanceOptions } from './answerBalance.js';
+import { MORE_BANK } from './entryTestBankMore.js';
 
 // [subject, difficulty, question, A, B, C, D, correct, explanation]
 type Q = [string, string, string, string, string, string, string, 'A' | 'B' | 'C' | 'D', string];
@@ -129,7 +130,7 @@ const BANK: Record<string, Q[]> = {
 /** Adds the questions above, skipping any the bank already has. Returns how many were added. */
 export async function ensureEntryTestBank(): Promise<number> {
   let added = 0;
-  for (const [testType, questions] of Object.entries(BANK)) {
+  for (const [testType, questions] of Object.entries({ ...BANK, ...MORE_BANK })) {
     for (const [i, [subject, difficulty, question, ...rest]] of questions.entries()) {
       // Spread the answer key across A–D so guessing one letter doesn't pay off.
       const [a0, b0, c0, d0, key, explanation] = rest as [string, string, string, string, Q[7], string];
