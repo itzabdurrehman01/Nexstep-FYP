@@ -4,10 +4,11 @@
  * from our ADBMS "AI Resume Screening" project and returns related jobs, careers and courses.
  */
 import React, { useState } from 'react';
-import { ActivityIndicator, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
-import { AlertCircle, BookOpen, Briefcase, CheckCircle2, ExternalLink, FileUp, GraduationCap, RotateCcw, ScanSearch, Sparkles, Target, XCircle } from 'lucide-react-native';
+import { AlertCircle, FileUp, ScanSearch } from 'lucide-react-native';
+import { CvResults } from '../../components/CvResults';
 import { useTheme } from '../../context/ThemeContext';
 import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { apiClient } from '../../api/client';
@@ -30,16 +31,6 @@ async function toBase64(p: Picked): Promise<string> {
   return new File(p.uri).base64();
 }
 
-function Chips({ items, amber }: { items: string[]; amber?: boolean }) {
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-      {items.map((s) => <Text key={s} style={[styles.chip, amber && { backgroundColor: '#f8e9c9', color: '#855413' }]}>{s}</Text>)}
-    </View>
-  );
-}
-
-const open = (url?: string) => { if (url) Linking.openURL(url).catch(() => {}); };
-
 export function CvMatchScreen() {
   const { colors: c } = useTheme();
   const [mode, setMode] = useState<'file' | 'text'>('file');
@@ -49,7 +40,6 @@ export function CvMatchScreen() {
   const [error, setError] = useState('');
   const [result, setResult] = useState<any>(null);
   const card = [styles.card, { backgroundColor: c.surface, borderColor: c.border }];
-  const soft = { backgroundColor: c.surface2, borderRadius: Radius.lg, padding: 12 };
 
   const pick = async () => {
     setError('');
@@ -82,7 +72,7 @@ export function CvMatchScreen() {
         <Text style={styles.kicker}>CV READER</Text>
         <Text style={{ color: c.text, fontSize: FontSize.xl, fontWeight: FontWeight.extrabold }}>CV Match</Text>
         <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>
-          Upload your CV. NexStep finds your skills, education and experience from its keywords, then shows jobs, careers and courses related to them. Your file is read once and not saved.
+          Upload your CV. NexStep finds your skills, education and experience from its keywords, then shows jobs, careers, degrees and courses related to them. Your file is read once and not saved.
         </Text>
       </View>
 
@@ -114,72 +104,7 @@ export function CvMatchScreen() {
         </View>
       )}
 
-      {result && (
-        <>
-          <View style={card}>
-            <Text style={[styles.h2, { color: c.text }]}>What we found in your CV</Text>
-            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{result.words} words read · {result.method}</Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Sparkles size={15} color={GREEN} /><Text style={{ color: c.text, fontWeight: FontWeight.bold }}>Skills ({result.skills.length})</Text></View>
-            {result.skills.length ? <Chips items={result.skills} /> : <Text style={{ color: c.muted, fontSize: FontSize.sm }}>No known skills found. Add a clear “Skills” section to your CV.</Text>}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Briefcase size={15} color={GREEN} /><Text style={{ color: c.text, fontWeight: FontWeight.bold }}>Experience</Text></View>
-            <Text style={{ color: c.text, fontSize: FontSize.sm }}>{result.experience.years ? `About ${result.experience.years} year${result.experience.years === 1 ? '' : 's'}` : 'No work years found'}</Text>
-            {result.experience.roles.slice(0, 3).map((r: string) => <Text key={r} numberOfLines={1} style={{ color: c.muted, fontSize: FontSize.xs }}>{r}</Text>)}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><GraduationCap size={15} color={GREEN} /><Text style={{ color: c.text, fontWeight: FontWeight.bold }}>Education</Text></View>
-            {result.education.length ? result.education.slice(0, 3).map((e: any) => (
-              <Text key={e.line} style={{ color: c.muted, fontSize: FontSize.xs }}>{[e.degree, e.institution, e.year].filter(Boolean).join(' · ') || e.line}</Text>
-            )) : <Text style={{ color: c.muted, fontSize: FontSize.sm }}>No education lines found</Text>}
-            <TouchableOpacity onPress={reset} style={[styles.btnGhost, { borderColor: c.border }]}>
-              <RotateCcw size={14} color={c.text} /><Text style={{ color: c.text, fontWeight: FontWeight.semibold }}>Read another CV</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={card}>
-            <Text style={[styles.h2, { color: c.text }]}>Jobs that match your CV</Text>
-            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Score = Skill 50% + Experience 30% + Education 20%.</Text>
-            {result.jobs.length === 0 ? <Text style={{ color: c.muted }}>No job in NexStep matches these skills yet.</Text> : result.jobs.map((j: any) => (
-              <View key={j.id} style={[soft, { gap: 4 }]}>
-                <View style={{ flexDirection: 'row', gap: 8 }}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>{j.title}{j.isSample ? '  · SAMPLE' : ''}</Text>
-                    <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{[j.company, j.city, j.type].filter(Boolean).join(' · ')}</Text>
-                  </View>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text style={{ color: GREEN, fontSize: 20, fontWeight: FontWeight.extrabold }}>{j.score.overall}%</Text>
-                    <Text style={{ color: c.muted, fontSize: 10 }}>S{j.score.skill} · E{j.score.experience} · Ed{j.score.education}</Text>
-                  </View>
-                </View>
-                <View style={{ flexDirection: 'row', gap: 4, alignItems: 'flex-start' }}><CheckCircle2 size={13} color={GREEN} style={{ marginTop: 2 }} /><Text style={{ color: '#0d6349', fontSize: FontSize.xs, flex: 1 }}>{j.score.matched.join(', ')}</Text></View>
-                {j.score.missing.length > 0 && <View style={{ flexDirection: 'row', gap: 4, alignItems: 'flex-start' }}><XCircle size={13} color="#a96c15" style={{ marginTop: 2 }} /><Text style={{ color: '#a96c15', fontSize: FontSize.xs, flex: 1 }}>Missing: {j.score.missing.join(', ')}</Text></View>}
-                <TouchableOpacity onPress={() => open(j.applyUrl)} accessibilityRole="link" style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <Text style={{ color: GREEN, fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>Apply</Text><ExternalLink size={13} color={GREEN} />
-                </TouchableOpacity>
-              </View>
-            ))}
-          </View>
-
-          <View style={card}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Target size={16} color={GREEN} /><Text style={[styles.h2, { color: c.text }]}>Careers that fit</Text></View>
-            {result.careers.length === 0 ? <Text style={{ color: c.muted }}>No career matches yet.</Text> : result.careers.map((cr: any) => (
-              <View key={cr.id} style={{ gap: 4 }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: c.text, fontWeight: FontWeight.semibold, flex: 1 }}>{cr.title}</Text><Text style={{ color: c.muted }}>{cr.fit}%</Text></View>
-                <View style={[styles.bar, { backgroundColor: c.surface2 }]}><View style={{ width: `${cr.fit}%`, height: '100%', backgroundColor: '#179068', borderRadius: 4 }} /></View>
-                <Text style={{ color: c.muted, fontSize: FontSize.xs }}>You have: {cr.matched.join(', ')}</Text>
-              </View>
-            ))}
-          </View>
-
-          <View style={card}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><BookOpen size={16} color={GREEN} /><Text style={[styles.h2, { color: c.text, flex: 1 }]}>Skills to add, and courses for them</Text></View>
-            {result.missingSkills.length > 0 ? <Chips items={result.missingSkills} amber /> : <Text style={{ color: c.muted }}>No missing skills for your best matches.</Text>}
-            {result.courses.map((co: any) => (
-              <TouchableOpacity key={co.id} onPress={() => open(co.url)} accessibilityRole="link" style={soft}>
-                <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>{co.title}</Text>
-                <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{[co.provider, co.price].filter(Boolean).join(' · ')} · Teaches {co.teaches.join(', ')}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </>
-      )}
+      {result && <CvResults result={result} onReset={reset} />}
     </ScrollView>
   );
 }

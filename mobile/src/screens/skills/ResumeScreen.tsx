@@ -10,8 +10,10 @@ import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import {
   FileText, Edit3, Eye, User, RotateCcw, Printer, AlertTriangle, ChevronDown, AlignLeft, GraduationCap, Briefcase, Code2,
-  FolderKanban, Award, Plus, Trash2, X, Check, Loader2,
+  FolderKanban, Award, Plus, Trash2, X, Check, Loader2, ScanSearch,
 } from 'lucide-react-native';
+import { apiClient } from '../../api/client';
+import { CvResults } from '../../components/CvResults';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
@@ -71,6 +73,54 @@ function resumeHtml(r: Resume) {
     ${r.certifications.length ? h2('Certifications') + r.certifications.map((c) => `<div class="item row"><div><span class="b">${esc(c.name)}</span> — ${esc(c.issuer)}</div><div class="m">${esc(c.year)}</div></div>`).join('') : ''}
     ${r.skills.length ? h2('Core Skills') + r.skills.map((s) => `<span class="tag">${esc(s)}</span>`).join('') : ''}
     </body></html>`;
+}
+
+/** The CV being built as plain text, one line per entry, the way an uploaded CV reads. */
+export function resumeToText(r: Resume): string {
+  const lines: string[] = [];
+  if (r.personal.jobTitle) lines.push(r.personal.jobTitle);
+  if (r.objective) lines.push(r.objective);
+  if (r.education.length) { lines.push('Education'); r.education.forEach((e) => { lines.push([e.degree, e.institution, e.yearRange, e.cgpa].filter(Boolean).join(' · ')); if (e.description) lines.push(e.description); }); }
+  if (r.experience.length) { lines.push('Experience'); r.experience.forEach((e) => { lines.push([e.role, e.company, e.dateRange].filter(Boolean).join(' · ')); lines.push(...e.bullets.filter(Boolean)); }); }
+  if (r.projects.length) { lines.push('Projects'); r.projects.forEach((p) => { lines.push([p.title, p.techStack.join(', ')].filter(Boolean).join(' · ')); if (p.description) lines.push(p.description); }); }
+  if (r.certifications.length) { lines.push('Certifications'); r.certifications.forEach((x) => lines.push([x.name, x.issuer, x.year].filter(Boolean).join(' · '))); }
+  if (r.skills.length) lines.push(`Skills: ${r.skills.join(', ')}`);
+  return lines.join('\n');
+}
+
+/** Reads the keywords of the CV being built and shows what they match (jobs, careers, degrees, courses). */
+function ResumeMatches({ resume }: { resume: Resume }) {
+  const { colors: c } = useTheme();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState<any>(null);
+  const text = resumeToText(resume);
+  const enough = text.replace(/\s/g, '').length >= 40;
+  const run = async () => {
+    setBusy(true); setError('');
+    try {
+      const { data } = await apiClient.post('/api/cv/analyze', { text, targetTitle: resume.personal.jobTitle || '' }, { timeout: 60000 });
+      setResult(data.data);
+    } catch (e: any) {
+      setError(e?.response?.data?.error || e?.message || 'Could not read this CV. Please try again.');
+    } finally { setBusy(false); }
+  };
+  return (
+    <View style={{ gap: Spacing.md }}>
+      <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, gap: Spacing.sm }]}>
+        <Text style={{ color: c.text, fontWeight: FontWeight.extrabold, fontSize: FontSize.lg }}>What this CV matches</Text>
+        <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>NexStep reads the skills, roles and subjects in your CV and finds related jobs, careers, degrees and courses.</Text>
+        <TouchableOpacity onPress={run} disabled={!enough || busy} accessibilityRole="button"
+          style={{ flexDirection: 'row', gap: 8, backgroundColor: c.primary, borderRadius: Radius.lg, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', opacity: !enough || busy ? 0.5 : 1 }}>
+          {busy ? <ActivityIndicator color={c.onPrimary} size="small" /> : <ScanSearch size={16} color={c.onPrimary} />}
+          <Text style={{ color: c.onPrimary, fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>{busy ? 'Reading your CV…' : result ? 'Check again' : 'Find matches'}</Text>
+        </TouchableOpacity>
+        {!enough && <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Add your education, experience or skills first.</Text>}
+        {!!error && <Text style={{ color: c.danger, fontSize: FontSize.sm }} accessibilityRole="alert">{error}</Text>}
+      </View>
+      {result && <CvResults result={result} title="Keywords in your CV" />}
+    </View>
+  );
 }
 
 export function ResumeScreen() {
@@ -368,6 +418,8 @@ export function ResumeScreen() {
           {open[key] && body}
         </View>
       ))}
+
+      <ResumeMatches resume={data} />
     </ScrollView>
   );
 }
