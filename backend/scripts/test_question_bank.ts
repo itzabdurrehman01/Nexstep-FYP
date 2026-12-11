@@ -1,8 +1,8 @@
 /** Mock-test questions: which tests each class sees, and how Gemini output is parsed and answer-checked. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ENTRY_TESTS, entryTestsFor } from '../src/data/mockTests.js';
-import { checkPrompt, keepConfirmed, parseGenerated, writePrompt } from '../src/services/aiQuestionBank.js';
+import { ALL_TEST_IDS, ENTRY_TESTS, entryTestsFor, testSpec } from '../src/data/mockTests.js';
+import { checkPrompt, keepConfirmed, parseGenerated, targetFor, writePrompt } from '../src/services/aiQuestionBank.js';
 
 test('each class and group sees the right entry tests', () => {
   const ids = (level: any, stream: any) => entryTestsFor(level, stream).map((t) => t.id);
@@ -48,4 +48,19 @@ test('prompts ask for past-paper style, not copies, and hide the key from the ch
   const c = checkPrompt('MDCAT', parseGenerated(sample, 'Biology'));
   assert.doesNotMatch(c, /"answer":\s*[0-3]/);
   assert.doesNotMatch(c, /explanation/);
+});
+
+test('every class starting test has an AI spec on its own syllabus', () => {
+  const starting = ALL_TEST_IDS.filter((id) => id.startsWith('PLACEMENT_'));
+  assert.deepEqual(starting, ['PLACEMENT_CLASS8', 'PLACEMENT_CLASS9', 'PLACEMENT_CLASS10', 'PLACEMENT_CLASS11', 'PLACEMENT_CLASS12', 'PLACEMENT_DAE', 'PLACEMENT_UNIVERSITY']);
+  const s = testSpec('PLACEMENT_CLASS10')!;
+  assert.equal(s.kind, 'placement');
+  assert.match(s.pattern, /Class 10/);
+  assert.ok(s.subjects.includes('Physics'));
+  const p = writePrompt('PLACEMENT_CLASS10', 'Physics', 10, []);
+  assert.match(p, /textbook syllabus/);
+  assert.doesNotMatch(p, /past papers/);
+  assert.equal(targetFor('PLACEMENT_CLASS10'), 45);
+  assert.equal(targetFor('MDCAT'), 60);
+  assert.equal(testSpec('NOPE'), null);
 });

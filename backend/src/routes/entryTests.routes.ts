@@ -37,7 +37,8 @@ import { pool, query, queryOne } from './db.js';
 import { requireAuth, optionalAuth } from './auth.middleware.js';
 import { isLevel } from './education.routes.js';
 import { classClause, ensureClassScopeSchema, requestClass } from '../services/classScope.js';
-import { entryTestsFor, placementOption, placementTestId } from '../data/mockTests.js';
+import { entryTestsFor, placementOption, placementTestId, PLACEMENT_SIZE } from '../data/mockTests.js';
+import { SERVED } from '../services/aiQuestionBank.js';
 import { aggregateFor, canonicalProgram, chanceFor, ensureMeritSchema, institutionType, rowWeights } from '../services/merit.service.js';
 
 export const entryTestsRouter = Router();
@@ -61,7 +62,7 @@ entryTestsRouter.get('/entry-test/questions', async (req: Request, res: Response
     const diff     = (req.query.difficulty || '').toString();
     const limit    = Math.min(50, Number(req.query.limit) || 20);
     const params: any[] = [];
-    let where = "WHERE (test_type LIKE 'PLACEMENT\\_%' OR source = 'gemini')"; // entry tests: AI-written questions only
+    let where = `WHERE ${SERVED}`; // AI-written questions (and starting-test questions not yet replaced)
     if (testType) { params.push(testType); where += ` AND test_type = $${params.length}`; }
     if (subject)  { params.push(subject);  where += ` AND LOWER(subject) = LOWER($${params.length})`; }
     if (diff)     { params.push(diff);     where += ` AND LOWER(difficulty) = LOWER($${params.length})`; }
@@ -251,7 +252,7 @@ entryTestsRouter.post('/mock-test/start', requireAuth(), async (req: Request, re
     if (subject) { params.push(subject); whereSubj = `AND LOWER(subject) = LOWER($${params.length})`; }
     const questions = await query<any>(
       // Entry tests: only Gemini-written, answer-checked questions (starting tests keep their own set).
-      `SELECT * FROM entry_test_questions WHERE test_type=$1 AND (test_type LIKE 'PLACEMENT\\_%' OR source = 'gemini') ${whereSubj} ORDER BY RANDOM() LIMIT $2`,
+      `SELECT * FROM entry_test_questions WHERE test_type=$1 AND ${SERVED} ${whereSubj} ORDER BY RANDOM() LIMIT $2`,
       params
     );
     if (!questions.length) {
@@ -425,7 +426,7 @@ entryTestsRouter.get('/mock-test/options', requireAuth(), async (req: Request, r
     const options = [...(level ? [placementOption(level)] : []), ...entryTestsFor(level, stream)];
 
     const counts = await query<any>(
-      `SELECT test_type, COUNT(*)::int AS n FROM entry_test_questions WHERE test_type = ANY($1) AND (test_type LIKE 'PLACEMENT\\_%' OR source = 'gemini') GROUP BY test_type`,
+      `SELECT test_type, COUNT(*)::int AS n FROM entry_test_questions WHERE test_type = ANY($1) AND ${SERVED} GROUP BY test_type`,
       [options.map((o) => o.id)]
     );
     const countOf = new Map(counts.map((r: any) => [r.test_type, r.n]));
@@ -444,7 +445,8 @@ entryTestsRouter.get('/mock-test/options', requireAuth(), async (req: Request, r
     res.json({
       level, stream, placement,
       data: options
-        .map((o) => ({ ...o, questionCount: countOf.get(o.id) ?? 0 }))
+        // A starting test is a short sample of its class's bank, not the whole bank.
+        .map((o) => ({ ...o, questionCount: o.kind === 'placement' ? Math.min(PLACEMENT_SIZE, countOf.get(o.id) ?? 0) : countOf.get(o.id) ?? 0 }))
         .filter((o) => o.questionCount > 0),
     });
   } catch (err: any) {
