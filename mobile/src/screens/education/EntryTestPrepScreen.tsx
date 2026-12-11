@@ -119,6 +119,7 @@ export function EntryTestPrepScreen() {
     return (
       <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={styles.content}>
         <Text style={{ color: c.muted }}>{index + 1} / {session.questions.length} · {question.subject}</Text>
+        {(question as any).source === 'ai' && <Text style={{ color: c.muted, fontSize: 11 }}>AI-generated · past-paper style</Text>}
         <Text style={[styles.question, { color: c.text }]}>{question.question}</Text>
         {Object.entries(question.options || {}).map(([key, value]) => (
           <TouchableOpacity key={key} onPress={() => setAnswers((prev) => ({ ...prev, [question.id]: key }))} style={[styles.option, { borderColor: chosen === key ? Colors.primary : c.border, backgroundColor: chosen === key ? Colors.primary + '22' : c.surface }]}>
