@@ -17,7 +17,9 @@ export function createQuestionBankAdminRouter(deps: { generate: Generate; gemini
   });
   router.post('/:testId/top-up', async (req, res) => {
     if (!deps.geminiEnabled()) return res.status(503).json({ error: 'Gemini is not configured.' });
-    try { res.json({ data: await topUpTest(String(req.params.testId).toUpperCase(), deps.generate, { max: 20, deadline: Date.now() + 240_000 }) }); }
+    // ?max= up to 40 per request (about 1–2 minutes); the deadline stops early, well inside the 5-minute limit.
+    const max = Math.min(40, Math.max(1, Number(req.query.max) || 20));
+    try { res.json({ data: await topUpTest(String(req.params.testId).toUpperCase(), deps.generate, { max, deadline: Date.now() + 200_000 }) }); }
     catch (err: any) {
       if (err?.status) return res.status(err.status).json({ error: err.message });
       console.error('[question-bank] top-up', err?.message); res.status(500).json({ error: 'Could not add questions.' });
