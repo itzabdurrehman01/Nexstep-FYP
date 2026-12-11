@@ -1178,7 +1178,8 @@ app.get('/api/courses', optionalAuth(), async (req, res) => {
       ...course,
       category: course.category || course.format || 'Career Skills',
       skills: asStringList(course.skillsCovered),
-      price: course.pricePkr ? `PKR ${Number(course.pricePkr).toLocaleString()}` : 'FREE',
+      // No price published (e.g. NAVTTC institutes set their own): say so rather than "free".
+      price: course.pricePkr == null ? 'See provider' : Number(course.pricePkr) > 0 ? `PKR ${Number(course.pricePkr).toLocaleString()}` : 'FREE',
       officialUrl: officialCourseUrl(course),
     }));
     res.json({ count: databaseRecords.length, data: databaseRecords });

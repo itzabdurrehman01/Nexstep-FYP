@@ -444,14 +444,19 @@ async function markStale(source: LiveSource) {
 }
 
 /** Runs every source whose next sync is due. `limit` caps how many (serverless cron has a time limit). */
-export async function runDueLiveSources(opts: { limit?: number; trigger?: 'schedule' | 'cron' } = {}): Promise<RunSummary[]> {
+export async function runDueLiveSources(opts: { limit?: number; trigger?: 'schedule' | 'cron'; budgetMs?: number } = {}): Promise<RunSummary[]> {
+  const started = Date.now();
   if (process.env.LIVE_SCRAPING === 'off') return [];
   await ensureLiveDataSchema();
   const due = await query<{ slug: string }>(
     `SELECT slug FROM data_sources WHERE slug = ANY($1) AND active IS DISTINCT FROM FALSE AND (next_sync_at IS NULL OR next_sync_at <= NOW())
      ORDER BY next_sync_at NULLS FIRST`, [LIVE_SOURCES.map((s) => s.slug)]);
   const out: RunSummary[] = [];
-  for (const { slug } of due.slice(0, opts.limit ?? due.length)) out.push(await runLiveSource(slug, opts.trigger ?? 'schedule'));
+  for (const { slug } of due.slice(0, opts.limit ?? due.length)) {
+    // Start another source only while there is time left (a serverless run is cut off at its limit).
+    if (opts.budgetMs && out.length && Date.now() - started > opts.budgetMs) break;
+    out.push(await runLiveSource(slug, opts.trigger ?? 'schedule'));
+  }
   return out;
 }
 

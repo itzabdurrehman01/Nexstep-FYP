@@ -28,8 +28,9 @@ import { getWithCompletedChain, isChainError, type SimpleResponse } from '../scr
 // ── Allow-list ───────────────────────────────────────────────────────────────
 /** Whole public suffixes that are official in Pakistan, plus named official sites. */
 const ALLOWED_SUFFIXES = ['.gov.pk', '.gop.pk', '.edu.pk', '.ac.pk'];
+// industechconnect.pk is not here: its robots.txt and content signals reserve its listings against reuse.
 const ALLOWED_HOSTS = [
-  'hec.gov.pk', 'peef.org.pk', 'navttc.gov.pk', 'tevta.gop.pk', 'pseb.org.pk', 'industechconnect.pk',
+  'hec.gov.pk', 'peef.org.pk', 'navttc.gov.pk', 'tevta.gop.pk', 'pseb.org.pk',
   'digiskills.pk', 'nust.edu.pk', 'lums.edu.pk', 'fast.edu.pk', 'nu.edu.pk', 'comsats.edu.pk',
   'ehsaas.gov.pk', 'pbte.edu.pk', 'nts.org.pk', 'etea.edu.pk', 'pmdc.pk', 'pec.org.pk',
 ];

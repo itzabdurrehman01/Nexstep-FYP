@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findDates } from '../src/scrapers/dates.js';
-import { extractTestDates, findMeritListLinks, nameKey, parseDigiSkillsCourses, parseHecScholarships, parseHecUniversities, parseMeritTable, parseNjpJobs, parsePeefScholarships, universityKey } from '../src/scrapers/parsers.js';
+import { extractTestDates, findMeritListLinks, fixMojibake, nameKey, parseDigiSkillsCourses, parseFpscAdvertisements, parseKppscPosts, parseNavttcCourses, parseSpscAdvertisements, parseHecScholarships, parseHecUniversities, parseMeritTable, parseNjpJobs, parsePeefScholarships, universityKey } from '../src/scrapers/parsers.js';
 import { fakeJobProbability, fakeJobModelInfo } from '../src/ml/fakeJobModel.js';
 import { assessSync } from '../src/ml/fraudCheck.js';
 import { diffRecords } from '../src/scrapers/diff.js';
@@ -188,4 +188,58 @@ test('diffRecords reports every match (for removal tracking)', () => {
     { key: (r) => String(r.externalRef ?? r.external_id ?? ''), fields: ['title'] });
   assert.deepEqual(d.matched.map((m) => m.targetId), ['1']);
   assert.deepEqual(d.creates.map((c) => c.externalRef), ['njp:3']); // njp:2 is the one that went missing
+});
+
+test('KPPSC: each post becomes a job with grade, vacancies, department and the advertisement closing date', () => {
+  const jobs = parseKppscPosts(fixture('kppsc-advertisement.html'), 'https://www.kppsc.gov.pk/advertisement');
+  assert.equal(jobs.length, 25);
+  const acc = jobs.find((j) => j.title === 'Sub Accountant')!;
+  assert.equal(acc.grade, 'BPS-16');
+  assert.equal(acc.vacancies, 49);
+  assert.equal(acc.expiresAt, '2026-12-17');
+  assert.match(acc.company, /^Finance Department, Government of Khyber Pakhtunkhwa/);
+  assert.equal(acc.externalRef, 'kppsc:10/2026:2');
+  assert.ok(jobs.every((j) => !/[\u00e2][\u20ac]/.test(j.description)), 'double-encoded punctuation is repaired');
+  assert.ok(jobs.every((j) => !/jazz\s*cash|easy\s*paisa/i.test(j.description)), 'the fee paragraph is not copied');
+});
+
+test('KPPSC posts: none blocked by the approved model (official source); an odd one only waits for review', () => {
+  const jobs = parseKppscPosts(fixture('kppsc-advertisement.html'), 'https://www.kppsc.gov.pk/advertisement');
+  const verdicts = jobs.map((j) => assessSync('jobs', { title: j.title, company: j.company, description: j.description, applicationUrl: j.applicationUrl }, { modelApproved: true, officialSource: true }).verdict);
+  assert.equal(verdicts.filter((v) => v === 'fake').length, 0);
+  assert.ok(verdicts.filter((v) => v === 'suspicious').length <= 2, verdicts.join(','));
+});
+
+test('SPSC: only advertisements still open, with the closing date and PDF', () => {
+  const ads = parseSpscAdvertisements(fixture('spsc-advertisement.html'), 'https://spsc.gov.pk/advertisement.php', new Date('2026-12-11'));
+  assert.deepEqual(ads.map((a) => a.externalRef), ['spsc:09/2026', 'spsc:07/2026']);
+  assert.equal(ads[0].expiresAt, '2026-12-28');
+  assert.equal(ads[0].applicationUrl, 'https://spsc.gov.pk/advertisement/2026/adv-09-2026.pdf');
+  // A week later the one closing on 14 Dec is gone.
+  assert.equal(parseSpscAdvertisements(fixture('spsc-advertisement.html'), 'https://spsc.gov.pk/advertisement.php', new Date('2026-12-20')).length, 1);
+});
+
+test('FPSC: consolidated advertisements with their PDFs', () => {
+  const ads = parseFpscAdvertisements(fixture('fpsc-jobs.html'), 'https://www.fpsc.gov.pk/Jobs?section=GR');
+  assert.deepEqual(ads.map((a) => a.externalRef), ['fpsc:4A/2026', 'fpsc:4B/2026']);
+  assert.match(ads[0].applicationUrl, /^https:\/\/www\.fpsc\.gov\.pk\/uploads\/.+4A-2026\.pdf$/);
+});
+
+test('NAVTTC: courses with level or length in the title, junk rows skipped, repeats kept once', () => {
+  const cbt = parseNavttcCourses(fixture('navttc-cbt.html'), 'https://navttc.gov.pk/cbt-courses/', 'cbt');
+  assert.ok(cbt.length >= 20);
+  assert.equal(cbt[0].title, '3D Modelling and Game Development (Level 5)');
+  assert.ok(cbt.every((c) => /\(Level \d+\)$/.test(c.title) && c.enrollmentUrl.startsWith('https://navttc.gov.pk/qualifications/')));
+  assert.ok(!cbt.some((c) => /^a b/.test(c.title)), 'placeholder rows are skipped');
+  assert.equal(cbt[0].pricePkr, null, 'price is not invented');
+  const conv = parseNavttcCourses(fixture('navttc-conventional.html'), 'https://navttc.gov.pk/conventional-courses/', 'conventional');
+  const titles = conv.map((c) => c.title);
+  assert.equal(new Set(titles.map((t) => t.toLowerCase())).size, titles.length);
+  assert.ok(titles.includes('3D Animation (6 Months)'));
+  const refs = [...cbt, ...conv].map((c) => c.externalRef);
+  assert.equal(new Set(refs).size, refs.length, 'every course has its own reference');
+});
+
+test('fixMojibake repairs double-encoded quotes and dashes', () => {
+  assert.equal(fixMojibake('Master\u00e2\u20ac\u2122s'), 'Master’s');
 });

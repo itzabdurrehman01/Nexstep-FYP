@@ -310,7 +310,7 @@ export function parsePeefScholarships(html: string, pageUrl: string): Scholarshi
 }
 
 // ── DigiSkills.pk free courses ──────────────────────────────────────────────
-export interface CourseRecord { externalRef: string; title: string; provider: string; format: string; pricePkr: number; enrollmentUrl: string; description?: string }
+export interface CourseRecord { externalRef: string; title: string; provider: string; format: string; pricePkr: number | null; enrollmentUrl: string; description?: string }
 
 /** digiskills.pk: course cards (.lpr_course) with h2.course-title linking to CourseDetails.aspx?Id=<code>. */
 export function parseDigiSkillsCourses(html: string, pageUrl: string): CourseRecord[] {
@@ -325,6 +325,155 @@ export function parseDigiSkillsCourses(html: string, pageUrl: string): CourseRec
     out.set(id, {
       externalRef: `digiskills:${id}`, title, provider: 'DigiSkills.pk (Government of Pakistan)', format: 'Online', pricePkr: 0,
       enrollmentUrl: href, description: `Free online course by DigiSkills.pk (course code ${id}).`,
+    });
+  });
+  return [...out.values()];
+}
+
+// ── Provincial and federal public service commissions ───────────────────────
+/** Some official sites store punctuation double-encoded ("Master\u00e2\u20ac\u2122s" for "Master’s"): put it back. */
+const MOJIBAKE: [RegExp, string][] = [[/\u00e2\u20ac\u2122/g, '’'], [/\u00e2\u20ac\u02dc/g, '‘'], [/\u00e2\u20ac\u0153/g, '“'], [/\u00e2\u20ac\u009d|\u00e2\u20ac\u201d(?=\s|$)/g, '”'], [/\u00e2\u20ac\u201c/g, '–'], [/\u00e2\u20ac\u201d/g, '—'], [/\u00c2\u00a0/g, ' ']];
+export const fixMojibake = (s: string) => MOJIBAKE.reduce((t, [re, ch]) => t.replace(re, ch), s);
+const titleCase = (s: string) => s.toLowerCase().replace(/\b([a-z])/g, (m) => m.toUpperCase()).replace(/\b(Bps|Kp|Khyber Pakhtunkhwa)\b/g, (m) => m.toUpperCase() === 'BPS' ? 'BPS' : m);
+/** "28.12.26" or "28.12.2026" → 2026-12-28 (day first), or undefined. */
+function dmy(text: string): string | undefined {
+  const m = text.match(/\b(\d{1,2})[./-](\d{1,2})[./-](\d{2}|\d{4})\b/);
+  if (!m) return undefined;
+  const y = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+  const mo = Number(m[2]); const d = Number(m[1]);
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return undefined;
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+/**
+ * kppsc.gov.pk/advertisement: "Advertisement No: 10/2026 … by 17.12.2026", then one block per post
+ * (div.volunteer) with "Serial No: N  TITLE", the qualification and a list of BPS, department, vacancies,
+ * gender and age. Each post becomes a job. The fee paragraph is not copied.
+ */
+export function parseKppscPosts(html: string, pageUrl: string): JobRecord[] {
+  const $ = load(html);
+  const out = new Map<string, JobRecord>();
+  let adNo = ''; let lastDate: string | undefined;
+  // Walk the page in order so each post takes the advertisement heading above it.
+  $('body *').each((_, el) => {
+    const node = $(el);
+    // The advertisement's heading and paragraph (h3 "Advertisement No: 10/2026", then "… by 17.12.2026").
+    if (node.is('p, h1, h2, h3, h4, div') && node.children().length < 6 && !/Serial No/i.test(node.text())) {
+      const text = clean(node.text(), 2000);
+      const m = text.match(/Advertisement No[:.]?\s*(\d{1,2}\/\d{4})/i);
+      if (m && m[1] !== adNo) { adNo = m[1]; lastDate = undefined; }
+      // "Online applications are invited … by 17.12.2026" (often its own paragraph under the heading).
+      const by = adNo && text.length < 1500 ? text.match(/applications are invited[^.]*?\bby\s+(\d{1,2}[./-]\d{1,2}[./-]\d{4})/i) : null;
+      if (by) lastDate = dmy(by[1]);
+    }
+    // A post: a .volunteer block whose title says "Serial No", holding no other post.
+    if (!node.is('.volunteer') || !adNo || node.find('.volunteer').length || !/Serial No/i.test(node.find('h5').first().text())) return;
+    const head = clean(node.find('h5').first().text(), 300);
+    const serial = head.match(/Serial No[:.]?\s*(\d+)/i)?.[1];
+    const title = titleCase(fixMojibake(clean(head.replace(/Serial No[:.]?\s*\d+/i, ''), 200)));
+    if (!serial || title.length < 3) return;
+    const field = (label: string) => {
+      const li = node.find('li').filter((_, x) => new RegExp(`^\\s*${label}\\s*:`, 'i').test($(x).text())).first();
+      return clean(li.text().replace(new RegExp(`^\\s*${label}\\s*:`, 'i'), ''), 200);
+    };
+    const qualification = fixMojibake(clean(node.find('p').filter((_, p) => /qualification/i.test($(p).text())).first().text().replace(/^\s*Qualification\s*:\s*/i, ''), 600));
+    const bps = field('BPS').match(/\d{1,2}/)?.[0];
+    const dept = titleCase(field('Department'));
+    const vac = Number(field('Vacancy').match(/\d+/)?.[0]) || undefined;
+    const gender = field('Gender');
+    const age = node.text().match(/Minimum Age:\s*(\d+)\s*Maximum Age:\s*(\d+)/i);
+    const rec: JobRecord = {
+      externalRef: `kppsc:${adNo}:${serial}`,
+      title,
+      company: dept ? `${dept}, Government of Khyber Pakhtunkhwa (via KPPSC)` : 'Khyber Pakhtunkhwa Public Service Commission',
+      province: 'Khyber Pakhtunkhwa', location: 'Khyber Pakhtunkhwa', employmentType: 'Regular',
+      applicationUrl: pageUrl,
+      description: [
+        `KPPSC Advertisement No. ${adNo}, serial ${serial}.`,
+        bps ? `BPS-${bps}.` : '', vac ? `${vac} ${vac === 1 ? 'vacancy' : 'vacancies'}.` : '',
+        gender ? `Open to: ${gender}.` : '', age ? `Age ${age[1]}–${age[2]}.` : '',
+        qualification ? `Qualification: ${qualification}` : '', 'Apply online at kppsc.gov.pk; KP domicile required.',
+      ].filter(Boolean).join(' '),
+      ...(bps ? { grade: `BPS-${bps}` } : {}), ...(vac ? { vacancies: vac } : {}), ...(lastDate ? { expiresAt: lastDate } : {}),
+    };
+    out.set(rec.externalRef, rec);
+  });
+  return [...out.values()];
+}
+
+/** spsc.gov.pk/advertisement.php: links "Advertisement 09/26 Closing dt:28.12.26" to the PDF. Open ones only. */
+export function parseSpscAdvertisements(html: string, pageUrl: string, now = new Date()): JobRecord[] {
+  const $ = load(html);
+  const out = new Map<string, JobRecord>();
+  $('a[href$=".pdf"]').each((_, a) => {
+    const text = clean($(a).text(), 200);
+    const m = text.match(/Advertisement\s+(\d{1,2})\/(\d{2,4})/i);
+    if (!m || /\bclosed\b/i.test(text)) return;
+    const url = absUrl($(a).attr('href'), pageUrl);
+    const closing = dmy(text.replace(/^.*?closing\s*dt\.?\s*:?\s*/i, ''));
+    if (!url || !closing || closing < now.toISOString().slice(0, 10)) return;
+    const year = m[2].length === 2 ? `20${m[2]}` : m[2];
+    const no = `${m[1].padStart(2, '0')}/${year}`;
+    out.set(no, {
+      externalRef: `spsc:${no}`,
+      title: `SPSC Advertisement No. ${no} — government posts in Sindh`,
+      company: 'Sindh Public Service Commission', province: 'Sindh', location: 'Sindh', employmentType: 'Regular',
+      applicationUrl: url, expiresAt: closing,
+      description: `Sindh Public Service Commission advertisement ${no}: several posts in Sindh government departments. The PDF lists each post, its grade, qualification and quota. Closing date ${closing}. Sindh domicile required.`,
+    });
+  });
+  return [...out.values()];
+}
+
+/** fpsc.gov.pk/Jobs?section=GR: "Consolidated Advertisement No. 4A/2026 … Click here" links to the PDF. */
+export function parseFpscAdvertisements(html: string, pageUrl: string): JobRecord[] {
+  const $ = load(html);
+  const out = new Map<string, JobRecord>();
+  $('a[href*=".pdf"]').each((_, a) => {
+    const href = absUrl($(a).attr('href'), pageUrl);
+    const file = decodeURIComponent(href?.split('/').pop() ?? '');
+    const m = file.match(/Advertisement_No\.?_?(\d{1,2}[A-Z]?)[-_](\d{4})/i);
+    if (!href || !m) return;
+    const no = `${m[1].toUpperCase()}/${m[2]}`;
+    out.set(no, {
+      externalRef: `fpsc:${no}`,
+      title: `FPSC Consolidated Advertisement No. ${no} — federal government posts`,
+      company: 'Federal Public Service Commission', province: 'Federal', location: 'Pakistan (federal posts)', employmentType: 'Regular',
+      applicationUrl: href,
+      description: `Federal Public Service Commission consolidated advertisement ${no}: posts in federal ministries and departments, open to candidates from every province by quota. The PDF lists each post, grade, qualification, age limit and closing date. Apply online at fpsc.gov.pk.`,
+    });
+  });
+  return [...out.values()];
+}
+
+// ── NAVTTC courses ──────────────────────────────────────────────────────────
+/**
+ * navttc.gov.pk/cbt-courses and /conventional-courses: one table row per course —
+ * Code | Qualification / Course | Sector | Level (CBT) or Duration (conventional) | Resources,
+ * with a link to the course page. The same course listed twice (e.g. again under a youth programme) is kept once.
+ */
+export function parseNavttcCourses(html: string, pageUrl: string, kind: 'cbt' | 'conventional'): CourseRecord[] {
+  const $ = load(html);
+  const out = new Map<string, CourseRecord>();
+  $('tr').each((_, tr) => {
+    const cells = $(tr).find('td').toArray().map((td) => clean($(td).text(), 200));
+    if (cells.length < 4) return;
+    const [code, name, sector, span] = cells;
+    if (!/^[A-Z0-9]{5,12}$/i.test(code) || name.length < 4 || !/[a-z]/i.test(name)) return;
+    const link = absUrl($(tr).find('a[href*="/qualifications/"]').first().attr('href'), pageUrl);
+    if (!link) return;
+    const tag = kind === 'cbt' ? (span.match(/Level\s*\d+/i)?.[0] ?? '') : (span.match(/\d+\s*(?:Months?|Weeks?|Years?)/i)?.[0] ?? '');
+    const title = clean(tag ? `${name} (${tag})` : name, 200);
+    const key = nameKey(title);
+    if (out.has(key)) return;
+    out.set(key, {
+      // The course page's own address is unique; a code can be shared by differently named courses.
+      externalRef: `navttc:${new URL(link).pathname.replace(/^\/qualifications\/|\/$/g, '') || code}`,
+      title, provider: 'NAVTTC (Government of Pakistan)', format: 'On campus', pricePkr: null,
+      enrollmentUrl: link,
+      description: kind === 'cbt'
+        ? `${sector} · ${tag} competency-based (CBT) qualification from the National Vocational & Technical Training Commission, code ${code}. Taught at NAVTTC-accredited institutes; see the course page for the curriculum and how to apply.`
+        : `${sector} · ${tag} vocational course from the National Vocational & Technical Training Commission, code ${code}. Taught at NAVTTC-accredited institutes; see the course page for the lesson plan and how to apply.`,
     });
   });
   return [...out.values()];

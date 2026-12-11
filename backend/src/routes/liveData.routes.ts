@@ -112,7 +112,8 @@ export async function liveDataCron(req: Request, res: Response) {
   const want = Buffer.from(`Bearer ${secret}`);
   if (given.length !== want.length || !crypto.timingSafeEqual(given, want)) return res.status(401).json({ error: 'Unauthorized' });
   try {
-    const results = await runDueLiveSources({ limit: 1, trigger: 'cron' });
+    // Once a day: every due source that fits in about 3 minutes (the function may run for 5).
+    const results = await runDueLiveSources({ limit: 8, budgetMs: 180_000, trigger: 'cron' });
     const scan = await rescanPublished({ limit: 300 }).catch(() => null);
     res.json({ data: results, scan });
   } catch (err: any) {
