@@ -31,96 +31,96 @@ export function GuidedTourModal({ isOpen, onClose, onNavigateTab, lang = 'en' })
     {
       id: 'welcome',
       tabId: 'dashboard',
-      title: 'Welcome to NexStep AI',
-      subtitle: 'Pakistan\'s Premier AI Career & Education Guidance Portal',
+      title: 'Welcome to NexStep',
+      subtitle: 'Your plan from Class 8 to a first job',
       icon: Compass,
       color: 'bg-emerald-600 ',
       badge: 'Getting Started',
-      description: 'NexStep AI empowers Pakistani students after Grade 8, Matric, FSc, and Graduation with personalized career roadmaps, university matchers, and job market intelligence.',
+      description: 'Tell us your class, marks and interests. NexStep shows which streams, degrees, universities and scholarships fit — using data it reads from official sites like HEC and the National Jobs Portal.',
       keyFeatures: [
-        'Tailored guidance for Pre-Medical, Pre-Engineering, ICS & Humanities',
-        '120+ Pakistani Universities & Merit Calculator',
-        '30+ AI Tools, Skill Gap Analyzers & Scholarship Trackers'
+        'Pre-Medical, Pre-Engineering, ICS, ICom, Arts and DAE',
+        'Every HEC-recognised university, with last year’s merit',
+        'Scholarships and government jobs, checked for fakes'
       ],
       actionLabel: 'Explore Dashboard'
     },
     {
       id: 'aiCounselor',
       tabId: 'voiceAssistant',
-      title: 'Bilingual AI Voice Assistant & Counselor',
-      subtitle: 'Conversational Career Guidance in English & Urdu',
+      title: 'Ask in English or Urdu',
+      subtitle: 'A counsellor you can talk to',
       icon: Mic,
       color: 'bg-emerald-600 ',
-      badge: 'Gemini 3.6 AI',
-      description: 'Speak or text naturally with NexStep AI in both English and Urdu (اردو). Get instant advice on entry tests (MDCAT, ECAT, NUST), subject selection, and career prospects with live speech synthesis.',
+      badge: 'AI counsellor',
+      description: 'Type or speak your question in English or اردو — about MDCAT, ECAT or NET, which subjects to pick, or what a career really pays.',
       keyFeatures: [
-        'Web Speech API with live audio waveform spectrum visualizer',
-        'Bilingual Gemini 3.6 Flash reasoning model',
-        'Hands-free continuous voice counseling mode'
+        'Answers read aloud, if you like',
+        'Knows your class and stream',
+        'Hands-free voice mode'
       ],
       actionLabel: 'Try Voice Assistant'
     },
     {
       id: 'careerCompare',
       tabId: 'careerComparison',
-      title: 'Interactive Career Comparison Tool',
-      subtitle: 'Side-by-Side Salary, Skill & Growth Analysis',
+      title: 'Compare two careers',
+      subtitle: 'Pay, skills and demand side by side',
       icon: ArrowRightLeft,
       color: 'bg-emerald-700 ',
-      badge: 'Visual Analytics',
-      description: 'Compare any two career fields side-by-side! Analyze starting monthly salaries in PKR, top hiring companies in Pakistan, required skill matrix overlaps, and 5-year growth projections.',
+      badge: 'Careers',
+      description: 'Put two careers next to each other: starting pay in PKR, who hires in Pakistan, the skills each needs and how demand is changing.',
       keyFeatures: [
-        'Radar chart skill overlap comparison',
-        'Monthly starting salary trajectories in PKR',
-        'Demand level ratings & top Pakistani hiring hubs'
+        'Skills the two have in common',
+        'Starting pay in PKR',
+        'Where the jobs are'
       ],
       actionLabel: 'Compare Careers'
     },
     {
       id: 'fscStream',
       tabId: 'fscMapper',
-      title: 'FSc Stream & University Matcher',
-      subtitle: 'From Matric Group to University Admissions',
+      title: 'From your stream to a university',
+      subtitle: 'Merit, entry tests and dates',
       icon: GraduationCap,
       color: 'bg-emerald-600 ',
-      badge: 'Academic Pathways',
-      description: 'Discover every university degree unlocked by your FSc or ICS stream. Calculate aggregate scores, view last year cutoff percentages, and explore alternative career pivots.',
+      badge: 'Admissions',
+      description: 'See the degrees your group opens, work out your aggregate and compare it with last year’s closing merit.',
       keyFeatures: [
-        'Pre-Medical to IT / CS conversion eligibility rules',
-        'NUST, FAST, LUMS, GIKI, NUST, UET & AKU merit thresholds',
-        'Scholarships & financial aid eligibility checkers'
+        'Switching from Pre-Medical to CS — what is allowed',
+        'Closing merit for NUST, FAST, UET, GIKI and more',
+        'Entry test dates from the official sites'
       ],
       actionLabel: 'View Stream Mapper'
     },
     {
       id: 'resumeAts',
       tabId: 'resume',
-      title: 'AI Resume ATS & Mock Interview',
-      subtitle: 'Job-Ready Preparation for Pakistani Students',
+      title: 'CV and interview practice',
+      subtitle: 'Get ready for your first job',
       icon: FileText,
       color: 'bg-emerald-600 ',
-      badge: 'Career Readiness',
-      description: 'Upload your CV for instant ATS compatibility scoring, keyword gap recommendations, and practice simulated voice interviews tailored to tech, medical, and business roles in Pakistan.',
+      badge: 'Jobs',
+      description: 'Get feedback on your CV and practise interview questions for the jobs you are aiming at.',
       keyFeatures: [
-        'Real-time ATS score out of 100 with improvement tips',
-        'Recorded mock interviews reviewed by your mentor',
-        'TEVTA, NAVTTC & Google certification recommendations'
+        'What to fix in your CV, and why',
+        'Mock interviews your mentor can review',
+        'Free courses from DigiSkills and TEVTA'
       ],
       actionLabel: 'Check Resume ATS'
     },
     {
       id: 'quickLauncher',
       tabId: 'dashboard',
-      title: 'Command Palette & Mobile Quick Dock',
-      subtitle: 'Instant Access to All 30 Portal Modules',
+      title: 'Find anything quickly',
+      subtitle: 'Search and shortcuts',
       icon: Search,
       color: 'ns-hero ',
-      badge: 'Pro Navigation',
-      description: 'Press Ctrl + K anywhere to open the global Command Palette search, or use the mobile bottom navigation dock with simulated haptic tactile feedback.',
+      badge: 'Tip',
+      description: 'Press Ctrl + K anywhere to search every page. On your phone, the bar at the bottom takes you to the main sections.',
       keyFeatures: [
-        'Global shortcut (Ctrl+K or Cmd+K) for lightning search',
-        'Tactile haptic & sound simulation on mobile bottom dock',
-        'Dark Mode & Urdu language switchers'
+        'Ctrl + K (Cmd + K on a Mac) to search',
+        'Bottom bar on phones',
+        'Dark mode and Urdu in the top bar'
       ],
       actionLabel: 'Finish Tour'
     }

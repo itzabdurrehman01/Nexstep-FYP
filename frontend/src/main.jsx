@@ -13,6 +13,7 @@ import { DynamicTranslationProvider }  from './context/DynamicTranslationContext
 import './index.css';
 import './styles/marketing.css';
 import './styles/pro-theme.css';
+import './styles/brand.css';
 import './styles/sidebar.css';
 
 // After a new deploy, a tab that was already open still asks for the old page
