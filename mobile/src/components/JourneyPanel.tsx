@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { CalendarDays, CheckCircle2, Circle } from 'lucide-react-native';
+import { CalendarDays, CheckCircle2, Circle, Check } from 'lucide-react-native';
 import { Card } from './Card';
 import { useTheme } from '../context/ThemeContext';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../utils/theme';
@@ -31,9 +31,9 @@ export function JourneyPanel({ profile, onNavigate }: { profile: any; onNavigate
               stage.state === 'done' ? { backgroundColor: Colors.primary, borderColor: Colors.primary }
                 : stage.state === 'current' ? { backgroundColor: c.surface, borderColor: Colors.primary, borderWidth: 2 }
                   : { backgroundColor: c.surface2, borderColor: c.border }]}>
-              <Text style={{ fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: stage.state === 'done' ? '#fff' : stage.state === 'current' ? Colors.primary : c.muted }}>
-                {stage.state === 'done' ? '✓' : i + 1}
-              </Text>
+              {stage.state === 'done' ? <Check size={14} color="#fff" strokeWidth={3} accessibilityLabel="Done" /> : (
+                <Text style={{ fontSize: FontSize.xs, fontWeight: FontWeight.bold, color: stage.state === 'current' ? Colors.primary : c.muted }}>{i + 1}</Text>
+              )}
             </View>
             <Text numberOfLines={2} style={{ fontSize: 10, textAlign: 'center', color: stage.state === 'upcoming' ? c.muted : c.text }}>{stage.label}</Text>
           </View>
