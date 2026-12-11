@@ -1,7 +1,7 @@
 /**
  * Mock-test questions written by Gemini, in the pattern of each entry test's past papers.
  *
- * Gemini is given the test's official pattern and syllabus (ENTRY_TESTS[id].pattern) and asked for
+ * Gemini is given the test's official pattern and syllabus (testSpec(id).pattern) and asked for
  * questions on the topics that test's past papers keep covering, at the same level. They are NexStep's
  * practice questions in past-paper style, not copies of real past papers (those belong to the testing
  * bodies, and the model cannot reliably recall them).
@@ -10,12 +10,17 @@
  * only questions where both agree are stored (source = 'gemini'). Sessions draw these first.
  */
 import { pool, query, queryOne } from '../routes/db.js';
-import { ENTRY_TESTS } from '../data/mockTests.js';
+import { ALL_TEST_IDS, testSpec } from '../data/mockTests.js';
 
 export type Generate = (prompt: string) => Promise<string>;
 
-/** Questions each test should hold, so a 20-question session rarely repeats. */
+/** Questions each test should hold, so sessions rarely repeat: 60 for an entry test, 45 for a 15-question starting test. */
 export const TARGET_PER_TEST = 60;
+export const targetFor = (testId: string) => (testId.startsWith('PLACEMENT_') ? 45 : TARGET_PER_TEST);
+/** A starting test keeps its hand-written questions until it has at least this many AI ones. */
+const PLACEMENT_MIN_AI = 20;
+/** The questions students are served: AI-written ones, plus hand-written starting-test questions not yet replaced. */
+export const SERVED = `(source = 'gemini' OR (test_type LIKE 'PLACEMENT\\_%' AND source = 'curated'))`;
 const BATCH = 10;
 
 let ready: Promise<void> | null = null;
@@ -31,12 +36,15 @@ export function ensureQuestionSourceColumns(): Promise<void> {
 export interface Mcq { subject: string; difficulty: 'Easy' | 'Medium' | 'Hard'; question: string; options: [string, string, string, string]; answer: 0 | 1 | 2 | 3; explanation: string }
 
 export function writePrompt(testId: string, subject: string, n: number, avoid: string[]): string {
-  const t = ENTRY_TESTS[testId];
-  return `You write practice multiple-choice questions for Pakistani students preparing for the ${t.label} (${t.desc}).
+  const t = testSpec(testId)!;
+  const basis = t.kind === 'placement'
+    ? '- Base them on the official textbook syllabus for this class and the question types its board exams use, so the test shows what the student knows and what to practise. Write new questions; do not copy textbook or exam questions word for word.'
+    : '- Base them on the topics and question types that this test\'s past papers have repeatedly covered, at the same difficulty and syllabus level. Write new questions; do not copy any real past-paper question word for word.';
+  return `You write practice multiple-choice questions for Pakistani students: the ${t.label} (${t.desc}).
 About the test: ${t.pattern}
 
 Write exactly ${n} questions for the section "${subject}".
-- Base them on the topics and question types that this test's past papers have repeatedly covered, at the same difficulty and syllabus level. Write new questions; do not copy any real past-paper question word for word.
+${basis}
 - Single best answer: exactly four options, exactly one correct. Wrong options must be plausible. No "all of the above" or "none of the above".
 - Facts must be correct and stable over time (no current affairs that change). Calculations must work out exactly; no calculator needed.
 - Mix difficulty: about 30% Easy, 50% Medium, 20% Hard. Keep each question under 70 words.
@@ -48,7 +56,7 @@ Return ONLY a JSON array, no markdown. Each item:
 }
 
 export function checkPrompt(testId: string, qs: Pick<Mcq, 'question' | 'options'>[]): string {
-  return `You are an expert examiner for the ${ENTRY_TESTS[testId].label}. Answer each multiple-choice question independently and carefully.
+  return `You are an expert examiner for the ${testSpec(testId)!.label}. Answer each multiple-choice question independently and carefully.
 ${qs.map((q, i) => `Q${i + 1}. ${q.question}\n${q.options.map((o, j) => `   ${'ABCD'[j]}) ${o}`).join('\n')}`).join('\n')}
 
 Return ONLY a JSON array with one item per question, in order: {"q":<number>,"answer":"A|B|C|D","sure":true|false}`;
@@ -87,16 +95,17 @@ export function keepConfirmed(qs: Mcq[], checkText: string): Mcq[] {
 }
 
 /**
- * Entry tests are AI-only: hand-written questions are deleted, except ones a student has answered, which are
- * retired (kept so their results and answer review stay intact, never shown again). Starting tests are not touched.
- * Safe to run on every start.
+ * Tests are AI-only: hand-written questions are deleted, except ones a student has answered, which are retired
+ * (kept so their results and answer review stay intact, never shown again). A class starting test keeps its old set
+ * until it has PLACEMENT_MIN_AI AI questions, so no class is ever left without one. Safe to run on every start.
  */
 export async function retireHandWrittenEntryQuestions(): Promise<{ deleted: number; retired: number }> {
-  const del = await pool.query(`DELETE FROM entry_test_questions q
-    WHERE COALESCE(q.source, 'curated') NOT IN ('gemini', 'retired') AND q.test_type NOT LIKE 'PLACEMENT\_%'
+  // Hand-written questions to drop: every entry-test one, and a starting test's once it has enough AI questions.
+  const target = `COALESCE(q.source, 'curated') NOT IN ('gemini', 'retired') AND (q.test_type NOT LIKE 'PLACEMENT\\_%'
+      OR (SELECT COUNT(*) FROM entry_test_questions g WHERE g.test_type = q.test_type AND g.source = 'gemini') >= ${PLACEMENT_MIN_AI})`;
+  const del = await pool.query(`DELETE FROM entry_test_questions q WHERE ${target}
       AND NOT EXISTS (SELECT 1 FROM mock_test_answers a WHERE a.question_id = q.id)`);
-  const ret = await pool.query(`UPDATE entry_test_questions SET source = 'retired'
-    WHERE COALESCE(source, 'curated') NOT IN ('gemini', 'retired') AND test_type NOT LIKE 'PLACEMENT\_%'`);
+  const ret = await pool.query(`UPDATE entry_test_questions q SET source = 'retired' WHERE ${target}`);
   return { deleted: del.rowCount ?? 0, retired: ret.rowCount ?? 0 };
 }
 
@@ -104,9 +113,9 @@ export async function retireHandWrittenEntryQuestions(): Promise<{ deleted: numb
 export async function bankStatus() {
   await ensureQuestionSourceColumns();
   const rows = await query<any>(`SELECT test_type, COUNT(*) FILTER (WHERE source = 'gemini')::int AS ai, COUNT(*) FILTER (WHERE source NOT IN ('gemini', 'retired'))::int AS other
-    FROM entry_test_questions WHERE test_type = ANY($1) GROUP BY test_type`, [Object.keys(ENTRY_TESTS)]);
+    FROM entry_test_questions WHERE test_type = ANY($1) GROUP BY test_type`, [ALL_TEST_IDS]);
   const by = new Map(rows.map((r) => [r.test_type, r]));
-  return Object.entries(ENTRY_TESTS).map(([id, t]) => ({ id, label: t.label, subjects: t.subjects, ai: by.get(id)?.ai ?? 0, other: by.get(id)?.other ?? 0, target: TARGET_PER_TEST }));
+  return ALL_TEST_IDS.map((id) => { const t = testSpec(id)!; return { id, label: t.label, kind: t.kind, subjects: t.subjects, ai: by.get(id)?.ai ?? 0, other: by.get(id)?.other ?? 0, target: targetFor(id) }; });
 }
 
 /**
@@ -114,11 +123,11 @@ export async function bankStatus() {
  * Stops early when time runs out. Returns how many were stored and how many the check rejected.
  */
 export async function topUpTest(testId: string, generate: Generate, opts: { max?: number; deadline?: number } = {}) {
-  const t = ENTRY_TESTS[testId];
+  const t = testSpec(testId);
   if (!t) throw Object.assign(new Error('Unknown test.'), { status: 404 });
   await ensureQuestionSourceColumns();
   const have = await queryOne<any>(`SELECT COUNT(*)::int AS n FROM entry_test_questions WHERE test_type = $1 AND source = 'gemini'`, [testId]);
-  let need = Math.min(opts.max ?? BATCH * 2, Math.max(0, TARGET_PER_TEST - (have?.n ?? 0)));
+  let need = Math.min(opts.max ?? BATCH * 2, Math.max(0, targetFor(testId) - (have?.n ?? 0)));
   let added = 0; let rejected = 0; let failed = 0; let lastError = '';
   while (need > 0 && (!opts.deadline || Date.now() < opts.deadline) && failed < 3) {
     // The section with the fewest AI questions so far.
@@ -149,6 +158,7 @@ export async function topUpTest(testId: string, generate: Generate, opts: { max?
       if (e?.code === 'AI_UNAVAILABLE') throw Object.assign(new Error('Gemini is not available right now.'), { status: 503 });
     }
   }
+  if (added) await retireHandWrittenEntryQuestions(); // a starting test may now have enough AI questions to drop its old set
   return { testId, added, rejected, ...(added === 0 && lastError ? { error: lastError } : {}) };
 }
 
