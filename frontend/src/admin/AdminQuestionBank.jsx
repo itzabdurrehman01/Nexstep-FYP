@@ -33,20 +33,29 @@ export function AdminQuestionBank() {
     } catch (e) { setError(e.message); } finally { setBusy(''); }
   };
 
-  /** Tops every test up to its target, one request at a time, until full (or a test stops getting new questions). */
+  /**
+   * Tops every test up to its target, 20 questions per request (a longer request can outlast the API proxy and
+   * lose its answer). If an answer does not come back in time, the real counts are re-read and the fill goes on.
+   */
   const fillAll = async () => {
     stopRef.current = false; setError(''); setMsg('');
-    let list = rows.filter((r) => r.ai < r.target);
+    const list = rows.filter((r) => r.ai < r.target);
+    const countOf = async (id) => (await adminFetch('/admin/question-bank')).data.find((x) => x.id === id)?.ai ?? 0;
+    const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('timeout'), { timeout: true })), ms))]);
     let added = 0;
     for (const [i, r] of list.entries()) {
-      let have = r.ai;
-      while (have < r.target && !stopRef.current) {
+      let have = r.ai; let stalls = 0;
+      while (have < r.target && !stopRef.current && stalls < 2) {
         setFill({ test: r.label, done: i, total: list.length, added, have, target: r.target });
         try {
-          const { data } = await adminFetch(`/admin/question-bank/${encodeURIComponent(r.id)}/top-up?max=${Math.min(40, r.target - have)}`, { method: 'POST' });
-          if (!data.added) { setError(`${r.label}: stopped — ${data.error || 'no new questions passed the answer check this time'}. Try again later.`); break; }
+          const { data } = await withTimeout(adminFetch(`/admin/question-bank/${encodeURIComponent(r.id)}/top-up?max=${Math.min(20, r.target - have)}`, { method: 'POST' }), 150_000);
+          if (!data.added) { stalls += 1; if (data.error) setError(`${r.label}: ${data.error}`); }
           have += data.added; added += data.added;
-        } catch (e) { setError(`${r.label}: ${e.message}`); break; }
+        } catch (e) {
+          if (!e.timeout) { setError(`${r.label}: ${e.message}`); stalls += 1; continue; }
+          const now = await countOf(r.id).catch(() => have); // the server may have finished; read what it saved
+          added += Math.max(0, now - have); if (now === have) stalls += 1; have = now;
+        }
       }
       if (stopRef.current) break;
     }
