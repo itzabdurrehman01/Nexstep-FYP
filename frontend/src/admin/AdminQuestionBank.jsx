@@ -34,7 +34,7 @@ export function AdminQuestionBank() {
   return (
     <div className="space-y-6">
       <PageHeader title="Mock test questions"
-        description="Gemini writes practice questions for each entry test on the topics its past papers cover, at the same level. A second Gemini pass answers every question without seeing the key, and only questions where both agree are kept. Students see them as “AI-generated · past-paper style”; they are not real past-paper questions." />
+        description="Gemini writes practice questions for each entry test on the topics its past papers cover, at the same level. A second Gemini pass answers every question without seeing the key, and only questions where both agree are kept. Students see them as “AI-generated · past-paper style”; they are not real past-paper questions. Entry tests use only these questions." />
       {!aiEnabled && <Notice>Gemini is not configured on the server, so no questions can be generated.</Notice>}
       {error && <Notice>{error}</Notice>}
       {msg && <Notice kind="success">{msg}</Notice>}
@@ -48,7 +48,6 @@ export function AdminQuestionBank() {
                   <p className="text-xs text-slate-500">{r.subjects.join(' · ')}</p>
                 </div>
                 <Badge tone={r.ai >= r.target ? 'green' : r.ai > 0 ? 'amber' : 'slate'}>{r.ai} / {r.target} AI</Badge>
-                <span className="text-xs text-slate-500 w-28">{r.other} hand-written</span>
                 <Button variant="secondary" onClick={() => topUp(r.id)} loading={busy === r.id} disabled={!!busy || !aiEnabled || r.ai >= r.target}>
                   <Sparkles className="w-4 h-4" aria-hidden="true" /> Add 20
                 </Button>
