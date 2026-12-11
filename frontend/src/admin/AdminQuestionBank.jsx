@@ -34,34 +34,35 @@ export function AdminQuestionBank() {
   };
 
   /**
-   * Tops every test up to its target, 20 questions per request (a longer request can outlast the API proxy and
-   * lose its answer). If an answer does not come back in time, the real counts are re-read and the fill goes on.
+   * Fills every bank on the server: each request only starts a background job (about 4.5 minutes, one at a
+   * time), and this page just checks the counts every 15 seconds and starts the next job when one ends.
+   * The server keeps working even if this page is hidden for a while.
    */
   const fillAll = async () => {
     stopRef.current = false; setError(''); setMsg('');
-    const list = rows.filter((r) => r.ai < r.target);
-    const countOf = async (id) => (await adminFetch('/admin/question-bank')).data.find((x) => x.id === id)?.ai ?? 0;
-    const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('timeout'), { timeout: true })), ms))]);
-    let added = 0;
-    for (const [i, r] of list.entries()) {
-      let have = r.ai; let stalls = 0;
-      while (have < r.target && !stopRef.current && stalls < 2) {
-        setFill({ test: r.label, done: i, total: list.length, added, have, target: r.target });
-        try {
-          const { data } = await withTimeout(adminFetch(`/admin/question-bank/${encodeURIComponent(r.id)}/top-up?max=${Math.min(20, r.target - have)}`, { method: 'POST' }), 150_000);
-          if (!data.added) { stalls += 1; if (data.error) setError(`${r.label}: ${data.error}`); }
-          have += data.added; added += data.added;
-        } catch (e) {
-          if (!e.timeout) { setError(`${r.label}: ${e.message}`); stalls += 1; continue; }
-          const now = await countOf(r.id).catch(() => have); // the server may have finished; read what it saved
-          added += Math.max(0, now - have); if (now === have) stalls += 1; have = now;
-        }
+    const startTotal = rows.reduce((n, r) => n + r.ai, 0);
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    let idle = 0;
+    while (!stopRef.current) {
+      let d;
+      try { d = await adminFetch('/admin/question-bank'); } catch (e) { setError(e.message); await sleep(15_000); continue; }
+      setRows(d.data);
+      const left = d.data.filter((r) => r.ai < r.target);
+      const total = d.data.reduce((n, r) => n + r.ai, 0);
+      if (!left.length) break;
+      setFill({ test: d.job?.running ? 'a background job' : 'starting a job', done: d.data.length - left.length, total: d.data.length, added: total - startTotal, have: total, target: d.data.reduce((n, r) => n + r.target, 0) });
+      if (!d.job?.running) {
+        if (d.job?.lastResult?.error) setError(`Last job: ${d.job.lastResult.error}`);
+        try { await adminFetch('/admin/question-bank/fill', { method: 'POST' }); } catch (e) { setError(e.message); }
+        idle += 1; if (idle > 12 && total === startTotal) { setError('No questions are being added. Check that Gemini is working, then try again.'); break; }
       }
-      if (stopRef.current) break;
+      await sleep(15_000);
     }
+    const d = await adminFetch('/admin/question-bank').catch(() => null);
+    if (d) setRows(d.data);
     setFill(null);
-    setMsg(stopRef.current ? `Stopped. ${added} questions added.` : `Done. ${added} questions added.`);
-    await load();
+    const added = (d?.data ?? rows).reduce((n, r) => n + r.ai, 0) - startTotal;
+    setMsg(stopRef.current ? `Stopped. ${added} questions added; a job already running finishes on the server.` : `Every test is full. ${added} questions added.`);
   };
 
   return (
@@ -80,9 +81,9 @@ export function AdminQuestionBank() {
           ) : (
             <>
               <p role="status" className="text-sm text-slate-700 dark:text-slate-300">
-                Filling {fill.test} ({fill.have} / {fill.target}) · test {fill.done + 1} of {fill.total} · {fill.added} added so far. Keep this page open.
+                Filling in the background ({fill.test}) · {fill.done} of {fill.total} tests full · {fill.have} / {fill.target} questions · {fill.added} added so far.
               </p>
-              <Button variant="secondary" onClick={() => { stopRef.current = true; }}>Stop after this batch</Button>
+              <Button variant="secondary" onClick={() => { stopRef.current = true; }}>Stop</Button>
             </>
           )}
         </div>
