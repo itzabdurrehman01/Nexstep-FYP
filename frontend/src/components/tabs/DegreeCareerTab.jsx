@@ -1,7 +1,7 @@
 /**
  * Degree to Career: compare degrees side by side (degree facts only), then see the jobs
- * each chosen degree's field leads to. Degrees come from data/degreesData.js; the jobs,
- * salary bands and hiring sectors come from the linked career field in careersData.js.
+ * each chosen degree's field leads to. Degrees and careers come from the API (data/catalog.js); the
+ * jobs, salary bands and hiring sectors come from each degree's linked career field.
  * Careers themselves are compared on the Career Comparison page, not here.
  */
 import React, { useMemo, useState } from 'react';
@@ -9,26 +9,14 @@ import {
   Briefcase, TrendingUp, Search, GraduationCap, DollarSign, ArrowRightLeft, Grid,
   BookOpen, Plus, X, Building2, Target, Sparkles, CheckCircle2,
 } from 'lucide-react';
-import { CAREERS_DATA } from '../../data/careersData.js';
+import { useCareers, useDegrees } from '../../data/catalog.js';
 import {
-  DEGREES, DEGREE_FIELDS, degreeOutcomes, matchDegree, degreesForTarget, recommendDegrees,
-} from '../../data/degreesData.js';
+  degreeFields, sortDegrees, degreeOutcomes, matchDegree, degreesForTarget, recommendDegrees,
+} from '../../utils/degreeMatch.js';
 import { SampleDataNotice } from '../common/SearchableSelect.jsx';
 import { trackCareerSearch, trackUsage } from '../../utils/usageTracker.js';
 
 const MAX_COMPARE = 4;
-
-// Same lists as the backend's /api/degree-outcomes, which the mobile app shows too.
-const FREE_CERTS = [
-  { provider: 'DigiSkills.pk', title: 'Freelancing, digital marketing, graphic design', url: 'https://digiskills.pk' },
-  { provider: 'Google Career Certificates', title: 'Data Analytics, IT Support, UX, Project Management', url: 'https://grow.google/certificates/' },
-  { provider: 'Coursera', title: 'Audit a course in your field for free', url: 'https://www.coursera.org' },
-];
-
-const GENERAL_POSTGRAD = [
-  { degree: 'MS / MPhil', test: 'GAT General (often 50%) or university test', note: 'Same field as your bachelor degree; HEC indigenous scholarships available' },
-  { degree: 'MBA', test: 'University test or GAT', note: 'Management pivot after any degree, usually with work experience' },
-];
 
 /** Rows of the comparison table: degree facts only. */
 const COMPARE_ROWS = [
@@ -44,7 +32,10 @@ const COMPARE_ROWS = [
   { key: 'topUniversities', label: 'Where to study', get: (d) => d.topUniversities.join(', ') },
 ];
 
-const byId = (id) => DEGREES.find((d) => d.id === id);
+/** Degrees, careers and fields from the API, shared with every part of this page. */
+const Cat = React.createContext({ degrees: [], careers: [], fields: [], outcomes: null });
+const useCat = () => React.useContext(Cat);
+const findDegree = (list, id) => list.find((d) => d.id === id);
 
 function demandBadge(level) {
   if (level === 'Very High' || level === 'High') return 'ns-badge-success';
@@ -53,6 +44,7 @@ function demandBadge(level) {
 }
 
 function DegreeSelect({ value, onChange, taken, label, allowEmpty }) {
+  const { degrees: DEGREES, fields: DEGREE_FIELDS } = useCat();
   return (
     <label className="block min-w-0">
       <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">{label}</span>
@@ -88,6 +80,7 @@ function DifficultyBar({ value }) {
 
 /** One card per field among the chosen degrees: the jobs that field leads to. */
 function FieldJobs({ degrees, lang }) {
+  const { careers: CAREERS_DATA } = useCat();
   const groups = [];
   for (const d of degrees) {
     // One card per job list: degrees linked to the same career share one; others get their own.
@@ -146,6 +139,8 @@ function FieldJobs({ degrees, lang }) {
 }
 
 function CompareView({ picked, setPicked, lang }) {
+  const { degrees: DEGREES } = useCat();
+  const byId = (id) => findDegree(DEGREES, id);
   const degrees = picked.map(byId).filter(Boolean);
   const setSlot = (i, id) => {
     const next = [...picked];
@@ -213,7 +208,7 @@ function CompareView({ picked, setPicked, lang }) {
 
 /** Every degree in one table, so all of them can be compared at once. */
 const SORTS = {
-  field: () => 0, // DEGREES is already in field order
+  field: () => 0, // the list is already in field order
   name: (a, b) => a.name.localeCompare(b.name),
   difficulty: (a, b) => b.difficulty - a.difficulty,
   easiest: (a, b) => a.difficulty - b.difficulty,
@@ -221,6 +216,7 @@ const SORTS = {
 };
 
 function DirectoryView({ lang, picked, onCompare }) {
+  const { degrees: DEGREES, careers: CAREERS_DATA, fields: DEGREE_FIELDS } = useCat();
   const [search, setSearch] = useState('');
   const [field, setField] = useState('');
   const [sort, setSort] = useState('field');
@@ -320,8 +316,9 @@ function DirectoryView({ lang, picked, onCompare }) {
  * Beside it, as side support, other degrees that fit their interest (RIASEC), marks and stream.
  */
 function TargetPanel({ profile, targetDegrees, onCompare, onNavigate, lang }) {
+  const { degrees: DEGREES, careers: CAREERS_DATA } = useCat();
   const target = String(profile?.targetCareer || '').trim();
-  const others = recommendDegrees(profile, { exclude: targetDegrees.map((d) => d.id), limit: 4, related: targetDegrees });
+  const others = recommendDegrees(profile, DEGREES, { exclude: targetDegrees.map((d) => d.id), limit: 4, related: targetDegrees });
   const hasQuiz = Boolean(profile?.topRiasecCluster);
   const hasMarks = Number(profile?.marks?.fscPct) > 0 || Number(profile?.marks?.matricPct) > 0;
   return (
@@ -399,6 +396,10 @@ function TargetPanel({ profile, targetDegrees, onCompare, onNavigate, lang }) {
 }
 
 function AfterYourDegree() {
+  const { outcomes } = useCat();
+  const FREE_CERTS = outcomes?.certifications || [];
+  const GENERAL_POSTGRAD = outcomes?.postgraduateOptions || [];
+  if (!FREE_CERTS.length && !GENERAL_POSTGRAD.length) return null;
   return (
     <section className="ns-card p-5 sm:p-6 grid gap-5 md:grid-cols-2">
       <div>
@@ -427,18 +428,30 @@ function AfterYourDegree() {
 }
 
 export function DegreeCareerTab({ profile, lang, onNavigate }) {
+  const degreeList = useDegrees();
+  const careerList = useCareers();
+  const [outcomes, setOutcomes] = useState(null);
+  React.useEffect(() => {
+    let alive = true;
+    fetch('/api/degree-outcomes').then((r) => (r.ok ? r.json() : null)).then((d) => { if (alive) setOutcomes(d); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const DEGREES = useMemo(() => sortDegrees(degreeList.data), [degreeList.data]);
+  const CAREERS_DATA = careerList.data;
+  const catalog = useMemo(() => ({ degrees: DEGREES, careers: CAREERS_DATA, fields: degreeFields(DEGREES), outcomes }), [DEGREES, CAREERS_DATA, outcomes]);
+  const DEGREE_FIELDS = catalog.fields;
   const [viewMode, setViewMode] = useState('compare');
-  const targetDegrees = useMemo(() => degreesForTarget(profile?.targetCareer, CAREERS_DATA), [profile?.targetCareer]);
+  const targetDegrees = useMemo(() => degreesForTarget(profile?.targetCareer, CAREERS_DATA, DEGREES), [profile?.targetCareer, CAREERS_DATA, DEGREES]);
   // Start with the target's degrees, then the student's own degree, else two common choices.
   const initial = useMemo(() => {
     const mine = matchDegree([
       profile?.education?.program, profile?.education?.degree, profile?.education?.stream, profile?.preferredStream,
-    ].filter(Boolean).join(' '));
+    ].filter(Boolean).join(' '), DEGREES);
     // ...then the closest side degree, so the first comparison is target vs. best alternative.
-    const side = recommendDegrees(profile, { exclude: targetDegrees.map((d) => d.id), related: targetDegrees, limit: 1 })[0]?.degree.id;
-    const start = [...targetDegrees.map((d) => d.id), mine, side, 'bs-cs', 'mbbs'].filter(Boolean);
+    const side = recommendDegrees(profile, DEGREES, { exclude: targetDegrees.map((d) => d.id), related: targetDegrees, limit: 1 })[0]?.degree.id;
+    const start = [...targetDegrees.map((d) => d.id), mine, side, ...DEGREES.map((d) => d.id)].filter(Boolean);
     return [...new Set(start)].slice(0, 2);
-  }, [targetDegrees, profile]);
+  }, [targetDegrees, profile, DEGREES]);
   const [picked, setPicked] = useState(initial);
   // The profile can arrive after the first render: follow it until the student picks something.
   const [touched, setTouched] = useState(false);
@@ -461,7 +474,21 @@ export function DegreeCareerTab({ profile, lang, onNavigate }) {
   const tabClass = (on) => `px-4 py-2 rounded-xl text-xs font-bold transition-all inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 ${
     on ? 'bg-white dark:bg-slate-700 text-emerald-700 dark:text-emerald-400 shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'}`;
 
+  if (degreeList.loading || degreeList.error || !DEGREES.length) {
+    return (
+      <div className="ns-page-wrapper min-w-0">
+        <div className="ns-card p-8 text-center" role={degreeList.loading ? 'status' : 'alert'}>
+          <GraduationCap className="w-8 h-8 mx-auto text-emerald-600" aria-hidden="true" />
+          <p className="mt-3 text-sm font-semibold text-[var(--ns-text)]">
+            {degreeList.loading ? 'Loading degrees…' : degreeList.error || 'No degrees are listed yet.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   return (
+    <Cat.Provider value={catalog}>
     <div className="ns-page-wrapper space-y-6 min-w-0">
       <SampleDataNotice lang={lang} />
       <div className="relative overflow-hidden ns-card p-6 sm:p-8">
@@ -516,6 +543,7 @@ export function DegreeCareerTab({ profile, lang, onNavigate }) {
 
       <AfterYourDegree />
     </div>
+    </Cat.Provider>
   );
 }
 

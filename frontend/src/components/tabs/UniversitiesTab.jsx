@@ -19,7 +19,6 @@ import {
   ChevronDown,
   ChevronUp
 } from 'lucide-react';
-import { UNIVERSITIES_DATA } from '../../data/universitiesData.js';
 import { SourceStamp } from '../common/SourceStamp.jsx';
 import { translations } from '../../data/translations.js';
 import { tr } from '../../utils/translator.js';
@@ -56,7 +55,7 @@ export function UniversitiesTab({ profile, lang }) {
   const [selectedType, setSelectedType] = useState('All');
   const [selectedTier, setSelectedTier] = useState('All');
   const [maxFee, setMaxFee] = useState(1500000);
-  const [allUnis, setAllUnis] = useState(UNIVERSITIES_DATA.map(toUniversity));
+  const [allUnis, setAllUnis] = useState([]);
   const [loading, setLoading] = useState(true);
   const [bookmarkedIds, setBookmarkedIds] = useState([]);
   const [fetchError, setFetchError] = useState(null);

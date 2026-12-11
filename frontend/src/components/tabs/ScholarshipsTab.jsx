@@ -13,7 +13,6 @@ import {
   AlertTriangle,
   PiggyBank
 } from 'lucide-react';
-import { SCHOLARSHIPS_DATA } from '../../data/scholarshipsData.js';
 import { SourceStamp } from '../common/SourceStamp.jsx';
 import { trackUsage } from '../../utils/usageTracker.js';
 import { translations } from '../../data/translations.js';
@@ -53,7 +52,7 @@ export function ScholarshipsTab({ profile = {}, lang }) {
   // Screen 7 filters: family income and the student's own marks, prefilled from the profile.
   const [incomeFilter, setIncomeFilter] = useState(String(Number(profile?.familyMonthlyIncomePkr) || ''));
   const [meritFilter, setMeritFilter] = useState(String(Number(profile?.marks?.fscPct || profile?.marks?.matricPct) || ''));
-  const [allScholarships, setAllScholarships] = useState(SCHOLARSHIPS_DATA.map(toScholarship));
+  const [allScholarships, setAllScholarships] = useState([]);
   const [search, setSearch] = useState('');
   const [bookmarkedIds, setBookmarkedIds] = useState([]);
   const [fetchError, setFetchError] = useState(null);

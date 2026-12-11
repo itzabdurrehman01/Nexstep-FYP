@@ -42,11 +42,11 @@ import {
   Info
 } from 'lucide-react';
 import { tr } from '../../utils/translator.js';
-import { CAREERS_DATA } from '../../data/careersData.js';
+import { useCareers } from '../../data/catalog.js';
 import { SearchableSelect } from '../common/SearchableSelect.jsx';
 
 /**
- * CAREER_COMPARISON_DATA — derived from the canonical CAREERS_DATA.
+ * toComparison — career profiles from the API (data/catalog.js), in the shape the charts use.
  *
  * Only careers that have comparison chart fields (shortName, color, skillsRadar
  * etc.) are included. car-6 (Pharmacy) and car-8 (TEVTA) are excluded because
@@ -55,9 +55,9 @@ import { SearchableSelect } from '../common/SearchableSelect.jsx';
  * Field mapping:
  *   avgStartingSalaryPkr → avgSalaryPkrMonth   (alias for backward compat)
  *   avgSeniorSalaryPkr   → avgSalaryPkrSenior  (alias for backward compat)
- *   All other comparison fields come directly from CAREERS_DATA.
+ *   All other comparison fields come directly from the career profile.
  */
-export const CAREER_COMPARISON_DATA = CAREERS_DATA
+export const toComparison = (careers) => careers
   .filter(c => c.shortName) // only careers with comparison chart fields
   .map(c => ({
     // stable identity
@@ -92,7 +92,15 @@ export const CAREER_COMPARISON_DATA = CAREERS_DATA
   }));
 
 export function CareerComparisonTool(props) {
-  if (CAREER_COMPARISON_DATA.length < 2) {
+  const { data, loading, error } = useCareers();
+  const list = useMemo(() => toComparison(data), [data]);
+  if (loading) {
+    return <div className="ns-card p-8 text-center text-sm font-semibold text-[var(--ns-text)]" role="status">Loading careers…</div>;
+  }
+  if (error) {
+    return <EmptyState icon={ArrowRightLeftIcon} title="Careers could not load" message={error} />;
+  }
+  if (list.length < 2) {
     return (
       <EmptyState
         icon={ArrowRightLeftIcon}
@@ -101,12 +109,12 @@ export function CareerComparisonTool(props) {
       />
     );
   }
-  return <CareerComparisonToolInner {...props} />;
+  return <CareerComparisonToolInner {...props} CAREER_COMPARISON_DATA={list} />;
 }
 
-function CareerComparisonToolInner({ lang = 'en' }) {
-  const [careerAId, setCareerAId] = useState("car-1"); // Software & AI Engineering
-  const [careerBId, setCareerBId] = useState("car-2"); // Medicine & Surgery
+function CareerComparisonToolInner({ lang = 'en', CAREER_COMPARISON_DATA }) {
+  const [careerAId, setCareerAId] = useState(CAREER_COMPARISON_DATA[0].id);
+  const [careerBId, setCareerBId] = useState(CAREER_COMPARISON_DATA[1].id);
   const [currencyUSD, setCurrencyUSD] = useState(false);
   const [activeTab, setActiveTab] = useState("charts"); // 'charts' | 'matrix' | 'aiVerdict'
   const [aiVerdict, setAiVerdict] = useState(null);
@@ -115,11 +123,11 @@ function CareerComparisonToolInner({ lang = 'en' }) {
   // Selected Career Objects
   const careerA = useMemo(() => {
     return CAREER_COMPARISON_DATA.find(c => c.id === careerAId) || CAREER_COMPARISON_DATA[0];
-  }, [careerAId]);
+  }, [careerAId, CAREER_COMPARISON_DATA]);
 
   const careerB = useMemo(() => {
     return CAREER_COMPARISON_DATA.find(c => c.id === careerBId) || CAREER_COMPARISON_DATA[1];
-  }, [careerBId]);
+  }, [careerBId, CAREER_COMPARISON_DATA]);
 
   // Swap Careers Handler
   const handleSwap = () => {
@@ -260,20 +268,22 @@ function CareerComparisonToolInner({ lang = 'en' }) {
             </span>
 
             {/* Currency Switcher Toggle */}
-            <div className="flex items-center gap-2 bg-slate-800/90 p-1.5 rounded-xl border border-slate-700">
-              <span className="text-[11px] font-bold text-slate-300 px-2">Display Salary In:</span>
+            <div className="flex items-center gap-2 bg-[var(--ns-surface-2)] p-1.5 rounded-xl border border-[var(--ns-border)]" role="group" aria-label="Display salary in">
+              <span className="text-[11px] font-bold text-[var(--ns-text-muted)] px-2">Display Salary In:</span>
               <button
+                type="button" aria-pressed={!currencyUSD}
                 onClick={() => setCurrencyUSD(false)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-black transition-all cursor-pointer ${
-                  !currencyUSD ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+                  !currencyUSD ? 'bg-emerald-600 text-white shadow-sm' : 'text-[var(--ns-text-muted)] hover:text-[var(--ns-text)]'
                 }`}
               >
                 PKR / Month
               </button>
               <button
+                type="button" aria-pressed={currencyUSD}
                 onClick={() => setCurrencyUSD(true)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-black transition-all cursor-pointer ${
-                  currencyUSD ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
+                  currencyUSD ? 'bg-emerald-600 text-white shadow-sm' : 'text-[var(--ns-text-muted)] hover:text-[var(--ns-text)]'
                 }`}
               >
                 USD / Year

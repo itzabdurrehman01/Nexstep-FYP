@@ -14,7 +14,6 @@ import {
   AlertTriangle,
   GraduationCap
 } from 'lucide-react';
-import { COURSES_DATA } from '../../data/mockFullAppData.js';
 import { trackUsage } from '../../utils/usageTracker.js';
 import { SearchableSelect, SampleDataNotice } from '../common/SearchableSelect.jsx';
 
@@ -41,7 +40,7 @@ export function CoursesTab({ lang = 'en' }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedSkill, setSelectedSkill] = useState('All');
-  const [courses, setCourses] = useState(COURSES_DATA);
+  const [courses, setCourses] = useState([]);
   const [enrolledIds, setEnrolledIds] = useState([]);
   const [fetchError, setFetchError] = useState(null);
 
