@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Circle, CalendarDays } from 'lucide-react';
+import { Check, CheckCircle2, Circle, CalendarDays } from 'lucide-react';
 import { academicJourney, deadlineReminders, journeyMilestones, saveGuidance, DEADLINE_KIND_LABEL } from '../../utils/academicJourney.js';
 
 /** careerTitles: the top three from the server's Career AI ranking (same list as the mobile app). */
@@ -37,11 +37,13 @@ export function JourneyPanel({ profile, onNavigate, careerTitles = [] }) {
                 stage.state === 'done' ? 'bg-emerald-600 text-white border-emerald-600'
                   : stage.state === 'current' ? 'bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-300 border-emerald-500 ring-2 ring-emerald-500/30'
                     : 'bg-slate-50 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'
-              }`}>{stage.state === 'done' ? '✓' : i + 1}</span>
+              }`}>{stage.state === 'done'
+                ? <Check className="w-4 h-4" strokeWidth={3} style={{ color: '#fff' }} aria-label="Done" />
+                : i + 1}</span>
               <span className={`text-[11px] text-center leading-tight ${stage.state === 'upcoming' ? 'text-slate-400' : 'text-slate-700 dark:text-slate-200 font-medium'}`}>{stage.label}</span>
             </div>
             {i < stages.length - 1 && (
-              <span className={`h-0.5 flex-1 mx-1 ${stage.state === 'done' ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-slate-700'}`} />
+              <span aria-hidden="true" className={`h-0.5 flex-1 min-w-4 -mt-5 rounded-full ${stage.state === 'done' ? 'bg-emerald-500' : 'bg-slate-200 dark:bg-slate-700'}`} />
             )}
           </li>
         ))}
