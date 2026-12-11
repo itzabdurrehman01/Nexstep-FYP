@@ -12,6 +12,7 @@ import { addBookmark, fetchBookmarks, removeBookmark } from '../../api/features'
 import { SampleDataNotice, SelectField } from '../../components/SelectField';
 import { SourceStamp } from '../../components/SourceStamp';
 import { normalizeProvince } from '../../config/access';
+import { IndusLink } from '../../components/IndusLink';
 import { useTheme } from '../../context/ThemeContext';
 import { matchesStream, profileStream } from '../../utils/streamMatch';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
@@ -150,6 +151,7 @@ export function ScholarshipsScreen() {
         <Text style={label}>Your marks (%) — minimum merit</Text>
         <TextInput value={merit} onChangeText={(v) => setMerit(v.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" placeholder="e.g. 72 — hides schemes needing higher marks" placeholderTextColor={c.muted} style={input} />
       </View>
+      <IndusLink section="scholarships" />
 
       {!!fetchError && <View style={[styles.row, styles.info]}><AlertTriangle size={16} color="#264940" /><Text style={{ color: '#264940', fontSize: FontSize.sm, fontWeight: FontWeight.semibold, flex: 1 }}>{fetchError}</Text></View>}
 
