@@ -10,12 +10,12 @@ import { useTheme } from '../../context/ThemeContext';
 import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { SelectField } from '../../components/SelectField';
 import { apiClient } from '../../api/client';
-import { CAREERS_DATA } from '../../config/careersData';
+import { useCareers } from '../../utils/catalog';
+import type { Career } from '../../utils/degreeMatch';
 
 const A = '#179068';
 const B = '#e3a03a';
-const COMPARABLE = CAREERS_DATA.filter((c) => c.shortName);
-type Cmp = (typeof COMPARABLE)[number];
+type Cmp = Career;
 
 const PRESETS = [
   { label: 'AI Engineering vs Medicine', a: 'car-1', b: 'car-2' },
@@ -28,18 +28,39 @@ type Verdict = { summary: string; idealForA: string; pathAHighlights: string[]; 
 
 interface Props { embedded?: boolean }
 
-export function CareerComparisonScreen({ embedded = false }: Props) {
+/** Career profiles come from the API; only those with comparison metrics can be compared. */
+export function CareerComparisonScreen(props: Props) {
   const { colors: c } = useTheme();
-  const [aId, setAId] = useState('car-1');
-  const [bId, setBId] = useState('car-2');
+  const { data, loading, error, retry } = useCareers();
+  const list = useMemo(() => data.filter((x) => x.shortName), [data]);
+  if (loading || error) {
+    return (
+      <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, alignItems: 'center' }]}>
+        {loading ? <ActivityIndicator color={A} /> : (
+          <>
+            <Text style={{ color: c.text, fontWeight: FontWeight.bold }} accessibilityRole="alert">{error}</Text>
+            <TouchableOpacity onPress={retry} accessibilityRole="button"><Text style={{ color: A, fontWeight: FontWeight.bold }}>Try again</Text></TouchableOpacity>
+          </>
+        )}
+      </View>
+    );
+  }
+  return <ComparisonView {...props} COMPARABLE={list} />;
+}
+
+function ComparisonView({ embedded = false, COMPARABLE }: Props & { COMPARABLE: Cmp[] }) {
+  const { colors: c } = useTheme();
+  const [aId, setAId] = useState(COMPARABLE[0]?.id || '');
+  const [bId, setBId] = useState(COMPARABLE[1]?.id || '');
   const [usd, setUsd] = useState(false);
   const [tab, setTab] = useState<'charts' | 'matrix' | 'aiVerdict'>('charts');
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
 
-  const careerA = useMemo(() => COMPARABLE.find((x) => x.id === aId) || COMPARABLE[0], [aId]);
-  const careerB = useMemo(() => COMPARABLE.find((x) => x.id === bId) || COMPARABLE[1], [bId]);
+  const careerA = useMemo(() => COMPARABLE.find((x) => x.id === aId) || COMPARABLE[0], [aId, COMPARABLE]);
+  const careerB = useMemo(() => COMPARABLE.find((x) => x.id === bId) || COMPARABLE[1], [bId, COMPARABLE]);
+  const presets = PRESETS.filter((p) => COMPARABLE.some((x) => x.id === p.a) && COMPARABLE.some((x) => x.id === p.b));
 
   if (COMPARABLE.length < 2) {
     return (
@@ -91,7 +112,7 @@ export function CareerComparisonScreen({ embedded = false }: Props) {
         <Text style={{ color: '#cbd5e1', fontSize: FontSize.sm, lineHeight: 20 }}>Compare salary trajectories, technical skill requirements, market growth projections, and remote work potential side-by-side to make data-backed academic decisions.</Text>
         <Text style={{ color: '#94a3b8', fontSize: 11, fontWeight: FontWeight.bold }}>Popular Comparisons:</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-          {PRESETS.map((p) => {
+          {presets.map((p) => {
             const on = aId === p.a && bId === p.b;
             return (
               <TouchableOpacity key={p.label} onPress={() => { setAId(p.a); setBId(p.b); }} style={[styles.preset, on && { backgroundColor: 'rgba(16,185,129,0.2)', borderColor: 'rgba(16,185,129,0.5)' }]}>

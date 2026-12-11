@@ -6,7 +6,7 @@
  * Degrees: config/degreesData.ts. Jobs, salary bands and hiring sectors: config/careersData.ts.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Linking } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Linking, ActivityIndicator } from 'react-native';
 import {
   ArrowRightLeft, BookOpen, Briefcase, Building2, CheckCircle2, CheckSquare, DollarSign, GraduationCap, Grid,
   Plus, Search, Sparkles, Square, Target, TrendingUp, X,
@@ -17,25 +17,15 @@ import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { SampleDataNotice, SelectField } from '../../components/SelectField';
-import { CAREERS_DATA } from '../../config/careersData';
+import { apiClient } from '../../api/client';
+import { useCareers, useDegrees } from '../../utils/catalog';
 import {
-  DEGREES, DEGREE_FIELDS, degreeOutcomes, degreesForTarget, matchDegree, recommendDegrees,
-  type Degree, type MatchProfile,
-} from '../../config/degreesData';
+  degreeFields, sortDegrees, degreeOutcomes, degreesForTarget, matchDegree, recommendDegrees,
+  type Career, type Degree, type MatchProfile,
+} from '../../utils/degreeMatch';
 
 const GREEN = '#0f7a58';
 const MAX_COMPARE = 4;
-
-// Same lists as the website (and the backend's /api/degree-outcomes).
-const FREE_CERTS = [
-  { provider: 'DigiSkills.pk', title: 'Freelancing, digital marketing, graphic design', url: 'https://digiskills.pk' },
-  { provider: 'Google Career Certificates', title: 'Data Analytics, IT Support, UX, Project Management', url: 'https://grow.google/certificates/' },
-  { provider: 'Coursera', title: 'Audit a course in your field for free', url: 'https://www.coursera.org' },
-];
-const GENERAL_POSTGRAD = [
-  { degree: 'MS / MPhil', test: 'GAT General (often 50%) or university test', note: 'Same field as your bachelor degree; HEC indigenous scholarships available' },
-  { degree: 'MBA', test: 'University test or GAT', note: 'Management pivot after any degree, usually with work experience' },
-];
 
 /** Rows of the comparison: degree facts only. */
 const COMPARE_ROWS: { key: string; label: string; get: (d: Degree) => string }[] = [
@@ -58,8 +48,10 @@ const SORTS: Record<string, (a: Degree, b: Degree) => number> = {
   easiest: (a, b) => a.difficulty - b.difficulty,
 };
 
-const byId = (id: string) => DEGREES.find((d) => d.id === id);
-const DEGREE_OPTIONS = DEGREES.map((d) => ({ value: d.id, label: d.name, hint: d.field }));
+/** Degrees, careers and fields from the API, shared with every part of this screen. */
+const Cat = React.createContext<{ degrees: Degree[]; careers: Career[]; fields: string[] }>({ degrees: [], careers: [], fields: [] });
+const useCat = () => React.useContext(Cat);
+type Outcomes = { certifications?: { provider: string; title: string; url: string }[]; postgraduateOptions?: { degree: string; test: string; note?: string }[] };
 const demandColor = (d?: string) => (d === 'Very High' || d === 'High' ? ['#0d6349', 'rgba(16,185,129,0.12)'] : d === 'Medium' ? ['#a96c15', 'rgba(245,158,11,0.14)'] : ['#5d6a63', 'rgba(100,116,139,0.12)']);
 
 type Profile = MatchProfile & { targetCareer?: string | null; education?: { stream?: string | null; program?: string | null; degree?: string | null } | null };
@@ -79,13 +71,28 @@ export function DegreeCareerScreen({ onNavigate }: { onNavigate?: (route: string
     return () => { live = false; if (typeof off === 'function') off(); };
   }, []);
 
-  const targetDegrees = useMemo(() => degreesForTarget(profile?.targetCareer, CAREERS_DATA), [profile?.targetCareer]);
+  const degreeList = useDegrees();
+  const careerList = useCareers();
+  const [outcomes, setOutcomes] = useState<Outcomes | null>(null);
+  useEffect(() => {
+    let alive = true;
+    apiClient.get('/api/degree-outcomes').then((r) => { if (alive) setOutcomes(r.data); }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const DEGREES = useMemo(() => sortDegrees(degreeList.data), [degreeList.data]);
+  const CAREERS_DATA = careerList.data;
+  const catalog = useMemo(() => ({ degrees: DEGREES, careers: CAREERS_DATA, fields: degreeFields(DEGREES) }), [DEGREES, CAREERS_DATA]);
+  const DEGREE_FIELDS = catalog.fields;
+  const FREE_CERTS = outcomes?.certifications || [];
+  const GENERAL_POSTGRAD = outcomes?.postgraduateOptions || [];
+
+  const targetDegrees = useMemo(() => degreesForTarget(profile?.targetCareer, CAREERS_DATA, DEGREES), [profile?.targetCareer, CAREERS_DATA, DEGREES]);
   const initial = useMemo(() => {
     const e = profile?.education;
-    const mine = matchDegree([e?.program, e?.degree, e?.stream, profile?.preferredStream].filter(Boolean).join(' '));
-    const side = recommendDegrees(profile, { exclude: targetDegrees.map((d) => d.id), related: targetDegrees, limit: 1 })[0]?.degree.id;
-    return [...new Set([...targetDegrees.map((d) => d.id), mine, side, 'bs-cs', 'mbbs'].filter(Boolean) as string[])].slice(0, 2);
-  }, [targetDegrees, profile]);
+    const mine = matchDegree([e?.program, e?.degree, e?.stream, profile?.preferredStream].filter(Boolean).join(' '), DEGREES);
+    const side = recommendDegrees(profile, DEGREES, { exclude: targetDegrees.map((d) => d.id), related: targetDegrees, limit: 1 })[0]?.degree.id;
+    return [...new Set([...targetDegrees.map((d) => d.id), mine, side, ...DEGREES.map((d) => d.id)].filter(Boolean) as string[])].slice(0, 2);
+  }, [targetDegrees, profile, DEGREES]);
   const [picked, setPicked] = useState<string[]>(initial);
   const [touched, setTouched] = useState(false);
   useEffect(() => { if (!touched) setPicked(initial); }, [initial, touched]);
@@ -98,7 +105,24 @@ export function DegreeCareerScreen({ onNavigate }: { onNavigate?: (route: string
 
   const card = [styles.card, { backgroundColor: c.surface, borderColor: c.border }];
 
+  if (degreeList.loading || degreeList.error || !DEGREES.length) {
+    return (
+      <View style={{ flex: 1, backgroundColor: c.bg, alignItems: 'center', justifyContent: 'center', padding: Spacing.xl, gap: Spacing.md }}>
+        {degreeList.loading ? <ActivityIndicator color={GREEN} /> : <GraduationCap size={28} color={GREEN} />}
+        <Text style={{ color: c.text, fontWeight: FontWeight.bold, textAlign: 'center' }} accessibilityRole={degreeList.error ? 'alert' : undefined}>
+          {degreeList.loading ? 'Loading degrees…' : degreeList.error || 'No degrees are listed yet.'}
+        </Text>
+        {!!degreeList.error && (
+          <TouchableOpacity onPress={degreeList.retry} style={[styles.ghostBtn, { borderColor: c.border }]} accessibilityRole="button">
+            <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>Try again</Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    );
+  }
+
   return (
+    <Cat.Provider value={catalog}>
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <SampleDataNotice ur={ur} />
 
@@ -145,6 +169,7 @@ export function DegreeCareerScreen({ onNavigate }: { onNavigate?: (route: string
         ))}
       </View>
     </ScrollView>
+    </Cat.Provider>
   );
 }
 
@@ -154,7 +179,8 @@ function TargetPanel({ profile, targetDegrees, onCompare, onNavigate, ur }: {
 }) {
   const { colors: c } = useTheme();
   const target = String(profile?.targetCareer || '').trim();
-  const others = recommendDegrees(profile, { exclude: targetDegrees.map((d) => d.id), related: targetDegrees, limit: 4 });
+  const { degrees: DEGREES, careers: CAREERS_DATA } = useCat();
+  const others = recommendDegrees(profile, DEGREES, { exclude: targetDegrees.map((d) => d.id), related: targetDegrees, limit: 4 });
   const hasQuiz = Boolean(profile?.topRiasecCluster);
   const hasMarks = Number(profile?.marks?.fscPct) > 0 || Number(profile?.marks?.matricPct) > 0;
   const small = { color: c.muted, fontSize: FontSize.xs, lineHeight: 18 };
@@ -243,6 +269,9 @@ function Chips({ items }: { items: string[] }) {
 
 function CompareView({ picked, setPicked, ur }: { picked: string[]; setPicked: (ids: string[]) => void; ur: boolean }) {
   const { colors: c } = useTheme();
+  const { degrees: DEGREES, careers: CAREERS_DATA } = useCat();
+  const byId = (id: string) => DEGREES.find((d) => d.id === id);
+  const DEGREE_OPTIONS = DEGREES.map((d) => ({ value: d.id, label: d.name, hint: d.field }));
   const degrees = picked.map(byId).filter(Boolean) as Degree[];
   const setSlot = (i: number, id: string | null) => {
     const next = [...picked];
@@ -332,6 +361,7 @@ function CompareView({ picked, setPicked, ur }: { picked: string[]; setPicked: (
 
 /** Every degree, filterable, each with a tick box to add it to the comparison. */
 function DirectoryView({ picked, onToggle, onShowCompare, ur }: { picked: string[]; onToggle: (id: string) => void; onShowCompare: () => void; ur: boolean }) {
+  const { degrees: DEGREES, careers: CAREERS_DATA, fields: DEGREE_FIELDS } = useCat();
   const { colors: c } = useTheme();
   const [search, setSearch] = useState('');
   const [field, setField] = useState('All');
