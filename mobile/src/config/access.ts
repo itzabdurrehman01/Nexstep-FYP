@@ -82,12 +82,12 @@ const COMMON = [
 
 const BY_LEVEL: Record<EducationLevel, string[]> = {
   class8: ['grade8Matric'],
-  class9: ['career', 'grade8Matric', 'degreeCareer', 'tevtaIt'],
-  class10: ['career', 'grade8Matric', 'fscMapper', 'degreeCareer', 'tevtaIt'],
-  class11: ['career', 'roadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'transnational', 'analytics'],
-  class12: ['career', 'roadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'mockInterview', 'transnational', 'analytics'],
-  dae: ['career', 'roadmap', 'skillGap', 'universities', 'meritCalculator', 'jobs', 'tevtaIt', 'cvMatch', 'resume', 'mockInterview', 'analytics'],
-  university: ['career', 'roadmap', 'degreeCareer', 'skillGap', 'nsct', 'indusTech', 'jobs', 'cvMatch', 'resume', 'mockInterview', 'universities', 'transnational', 'analytics'],
+  class9: ['career', 'careerComparison', 'grade8Matric', 'degreeCareer', 'tevtaIt'],
+  class10: ['career', 'careerComparison', 'grade8Matric', 'fscMapper', 'degreeCareer', 'tevtaIt'],
+  class11: ['career', 'careerComparison', 'roadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'transnational', 'analytics'],
+  class12: ['career', 'careerComparison', 'roadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'mockInterview', 'transnational', 'analytics'],
+  dae: ['career', 'careerComparison', 'roadmap', 'skillGap', 'universities', 'meritCalculator', 'jobs', 'tevtaIt', 'cvMatch', 'resume', 'mockInterview', 'analytics'],
+  university: ['career', 'careerComparison', 'roadmap', 'degreeCareer', 'skillGap', 'nsct', 'indusTech', 'jobs', 'cvMatch', 'resume', 'mockInterview', 'universities', 'transnational', 'analytics'],
 };
 
 export const LEVEL_PRIMARY_TAB: Record<EducationLevel, string> = {

@@ -300,7 +300,7 @@ export function MainNavigator() {
         {visibleTab === 'cvMatch' && <CvMatchScreen />}
         {visibleTab === 'transnational' && <TransnationalScreen />}
         {visibleTab === 'degreeCareer' && <DegreeCareerScreen onNavigate={handleNavigate} />}
-        {visibleTab === 'careerComparison' && <CareerComparisonScreen />}
+        {visibleTab === 'careerComparison' && <CareerComparisonScreen onNavigate={handleNavigate} />}
         {visibleTab === 'quiz' && <AssessmentScreen forceStart={forceQuiz} onSaved={() => { setForceQuiz(false); setStage('done'); }} onNavigate={(r) => { setForceQuiz(false); handleNavigate(r); }} onDone={() => { setForceQuiz(false); handleNavigate(isPageAllowed('career', role, level) ? 'career' : 'home'); }} />}
         {visibleTab === 'skillGap' && <SkillGapScreen onNavigate={handleNavigate} />}
         {visibleTab === 'resume' && <ResumeScreen />}

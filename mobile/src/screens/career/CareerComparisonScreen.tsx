@@ -11,6 +11,7 @@ import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { SelectField } from '../../components/SelectField';
 import { apiClient } from '../../api/client';
 import { useCareers } from '../../utils/catalog';
+import { PlanBadge, UpgradeCard, usePlan } from '../../components/Premium';
 import type { Career } from '../../utils/degreeMatch';
 
 const A = '#179068';
@@ -26,13 +27,26 @@ const PRESETS = [
 
 type Verdict = { summary: string; idealForA: string; pathAHighlights: string[]; idealForB: string; pathBHighlights: string[] };
 
-interface Props { embedded?: boolean }
+interface Props { embedded?: boolean; onNavigate?: (route: string) => void }
 
 /** Career profiles come from the API; only those with comparison metrics can be compared. */
 export function CareerComparisonScreen(props: Props) {
   const { colors: c } = useTheme();
+  const { plan, isPremium } = usePlan();
   const { data, loading, error, retry } = useCareers();
   const list = useMemo(() => data.filter((x) => x.shortName), [data]);
+  // Comparing careers is a Premium feature, as the plans on the payment screen say.
+  if (!plan) return <ActivityIndicator color={A} style={{ marginVertical: Spacing.xl }} />;
+  if (!isPremium) {
+    return (
+      <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={{ padding: Spacing.md, gap: Spacing.sm }}>
+        <PlanBadge plan={plan} />
+        <UpgradeCard title="Comparing careers is a Premium feature"
+          text="Upgrade to Premium to put two careers side by side: starting pay in PKR, growth, remote work, the skills each needs and an AI verdict."
+          onUpgrade={() => props.onNavigate?.('pricing')} />
+      </ScrollView>
+    );
+  }
   if (loading || error) {
     return (
       <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, alignItems: 'center' }]}>
