@@ -115,7 +115,11 @@ export async function safeFetch(raw: string): Promise<{ url: URL; html: string; 
   if (!(await robotsAllows(u))) throw new ImportError(`${u.hostname} asks robots not to read this page (robots.txt), so it was not imported.`);
   for (let hop = 0; hop <= 3; hop += 1) {
     const res = await fetch(u, { headers: { 'User-Agent': UA, Accept: 'text/html,text/plain' }, redirect: 'manual', signal: AbortSignal.timeout(20_000) })
-      .catch((e) => { throw new ImportError(`Could not reach ${u.hostname} (${e?.name === 'TimeoutError' ? 'timed out' : 'network error'}).`); });
+      .catch((e) => {
+        // Keep the low-level code (ECONNRESET, ETIMEDOUT, certificate errors…) so admins can tell a blocked site from an outage.
+        const code = e?.cause?.code || e?.cause?.name || '';
+        throw new ImportError(`Could not reach ${u.hostname} (${e?.name === 'TimeoutError' ? 'timed out' : `network error${code ? `: ${String(code).slice(0, 60)}` : ''}`}).`);
+      });
     if (res.status >= 300 && res.status < 400) {
       const loc = res.headers.get('location');
       if (!loc) throw new ImportError('The site sent a redirect without a target.');
