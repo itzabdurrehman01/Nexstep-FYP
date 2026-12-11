@@ -12,7 +12,7 @@ import {
   loadRoadmapAsync, saveRoadmapAsync, resetRoadmapAsync,
   getDefaultMilestonesForCareer, getRoadmapCareerOptions, computeRoadmapProgress,
 } from '../../services/roadmapService.js';
-import { CAREERS_DATA } from '../../data/careersData.js';
+import { loadCareers } from '../../data/catalog.js';
 
 const CAREER_TO_ROADMAP = {
   'car-1': 'car-1',
@@ -440,7 +440,8 @@ export function CareerRoadmapTab({ profile, onNavigate, lang }) {
       } else {
         setIsEmptyState(true);
         const profileTarget = profile?.targetCareer;
-        const matchedCareer = CAREERS_DATA.find(c =>
+        const careers = await loadCareers();
+        const matchedCareer = careers.find(c =>
           c.title === profileTarget || c.id === profileTarget
         );
         const initId = matchedCareer ? (CAREER_TO_ROADMAP[matchedCareer.id] ?? 'car-1') : 'car-1';

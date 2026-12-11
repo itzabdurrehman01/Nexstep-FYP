@@ -519,3 +519,9 @@ body.marketing-mode, .lp-page { background: var(--ns-paper); }
 .lp-page .lp-price.is-featured li, .lp-page .lp-price.is-featured > p, .lp-page .lp-price.is-featured .lp-price-amount span { color: var(--ns-text-muted) !important; }
 .lp-page .lp-price.is-featured li svg { color: var(--ns-primary-600) !important; }
 .lp-page .lp-price.is-featured .ns-btn-solid { background: var(--ns-primary-600) !important; border-color: var(--ns-primary-600) !important; color: #fff !important; }
+
+/* A dark (slate-900) control that asks for white text keeps white text in light mode. An older rule
+   (portal-redesign.css §7) sets `color: inherit` here, which pulls the parent's dark text onto the
+   dark background — e.g. the selected tab on Career Comparison. */
+:root[data-theme-mode='light'] .bg-slate-900.text-white,
+:root[data-theme-mode='light'] .bg-slate-900 > .text-white { color: #fff !important; }

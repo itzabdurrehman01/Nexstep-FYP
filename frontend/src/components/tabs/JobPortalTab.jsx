@@ -16,7 +16,6 @@ import {
   AlertTriangle,
   BriefcaseBusiness
 } from 'lucide-react';
-import { JOBS_INTERNSHIPS_DATA } from '../../data/mockFullAppData.js';
 import { SearchableSelect, SampleDataNotice } from '../common/SearchableSelect.jsx';
 import { JobListingSkeleton } from '../common/Skeletons.jsx';
 import { SourceStamp, formatDay } from '../common/SourceStamp.jsx';
@@ -72,7 +71,7 @@ export function JobPortalTab({ profile, lang = 'en' }) {
   const [filterType, setFilterType] = useState('All');
   const [filterCity, setFilterCity] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
-  const [jobs, setJobs] = useState(JOBS_INTERNSHIPS_DATA);
+  const [jobs, setJobs] = useState([]);
   const [appliedJobIds, setAppliedJobIds] = useState([]);
   const [savedJobIds, setSavedJobIds] = useState([]);
   const [isLoading, setIsLoading] = useState(true);

@@ -6,8 +6,10 @@ import {
   X, Mail, Phone, MapPin, Linkedin, Globe, Printer,
   RotateCcw, User, GraduationCap, Briefcase, Code2,
   FolderKanban, Award, AlignLeft, Eye, Edit3,
-  Check, AlertTriangle, Save, ExternalLink
+  Check, AlertTriangle, Save, ExternalLink, ScanSearch, Loader2
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { CvResults } from '../cv/CvResults.jsx';
 
 const STORAGE_KEY = 'nexstep_resume_data';
 
@@ -54,6 +56,62 @@ function normalizeResumeData(value) {
       .map((entry) => ({ ...entry, techStack: Array.isArray(entry?.techStack) ? entry.techStack : [] })),
     certifications: Array.isArray(value.certifications) ? value.certifications : defaultResumeData.certifications,
   };
+}
+
+/** The CV being built as plain text, one line per entry, the way an uploaded CV reads. */
+export function resumeToText(data) {
+  const lines = [];
+  const scalar = (v) => (typeof v === 'string' || typeof v === 'number') && String(v).trim();
+  const entry = (e) => {
+    if (!e || typeof e !== 'object') { if (scalar(e)) lines.push(String(e)); return; }
+    const head = Object.entries(e).filter(([k, v]) => k !== 'id' && scalar(v)).map(([, v]) => String(v).trim());
+    if (head.length) lines.push(head.join(' · '));
+    for (const v of Object.values(e)) if (Array.isArray(v)) v.forEach((x) => scalar(x) && lines.push(String(x)));
+  };
+  const p = data?.personal || {};
+  if (p.jobTitle) lines.push(p.jobTitle);
+  if (data?.objective) lines.push(data.objective);
+  for (const key of ['education', 'experience', 'projects', 'certifications']) {
+    if ((data?.[key] || []).length) { lines.push(key.charAt(0).toUpperCase() + key.slice(1)); data[key].forEach(entry); }
+  }
+  if ((data?.skills || []).length) lines.push(`Skills: ${data.skills.join(', ')}`);
+  return lines.join('\n');
+}
+
+/** Reads the keywords of the CV being built and shows what they match (jobs, careers, degrees, courses). */
+function ResumeMatches({ resumeData }) {
+  const { apiFetch } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [result, setResult] = useState(null);
+  const text = resumeToText(resumeData);
+  const enough = text.replace(/\s/g, '').length >= 40;
+  const run = async () => {
+    setBusy(true); setError('');
+    try {
+      const r = await apiFetch('/api/cv/analyze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, targetTitle: resumeData?.personal?.jobTitle || '' }) });
+      const d = await r.json().catch(() => null);
+      if (!r.ok) throw new Error(d?.error || 'Could not read this CV. Please try again.');
+      setResult(d.data);
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
+  };
+  return (
+    <section className="space-y-4" aria-labelledby="resume-matches-title">
+      <div className="ns-card p-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h2 id="resume-matches-title" className="text-lg font-bold text-[var(--ns-text)]">What this CV matches</h2>
+          <p className="text-sm text-[var(--ns-text-muted)]">NexStep reads the skills, roles and subjects in your CV and finds related jobs, careers, degrees and courses.</p>
+        </div>
+        <button type="button" onClick={run} disabled={!enough || busy} className="ns-btn-solid px-5 py-2.5 rounded-xl text-sm inline-flex items-center gap-2 disabled:opacity-50">
+          {busy ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> : <ScanSearch className="w-4 h-4" aria-hidden="true" />}
+          {busy ? 'Reading your CV…' : result ? 'Check again' : 'Find matches'}
+        </button>
+        {!enough && <p className="w-full text-xs text-[var(--ns-text-muted)]">Add your education, experience or skills first.</p>}
+        {error && <p className="w-full text-sm text-red-700 dark:text-red-400" role="alert">{error}</p>}
+      </div>
+      {result && <CvResults result={result} title="Keywords in your CV" />}
+    </section>
+  );
 }
 
 function genId(prefix) {
@@ -1492,6 +1550,8 @@ export function ResumeTab({ profile, lang = 'en' }) {
           )}
         </AnimatePresence>
       </div>
+
+      <ResumeMatches resumeData={resumeData} />
     </div>
   );
 }
