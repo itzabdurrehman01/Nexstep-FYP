@@ -6,6 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Linking } from 'react-native';
 import { BookOpen, Award, Search, Clock, Star, Sparkles, ExternalLink, Download, CheckCircle2, Play, AlertTriangle, GraduationCap } from 'lucide-react-native';
+import { IndusLink } from '../../components/IndusLink';
 import { useTheme } from '../../context/ThemeContext';
 import { FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { Card } from '../../components/Card';
@@ -43,6 +44,10 @@ export function CoursesScreen() {
   const [loading, setLoading] = useState(true);
   const [enrolledIds, setEnrolledIds] = useState<string[]>([]);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  // Hundreds of official courses: show them a page at a time.
+  const PAGE = 20;
+  const [shown, setShown] = useState(PAGE);
+  useEffect(() => { setShown(PAGE); }, [searchTerm, selectedCategory, selectedSkill]);
 
   useEffect(() => {
     fetchCourses()
@@ -102,6 +107,7 @@ export function CoursesScreen() {
             accessibilityLabel="Search courses by title or skill keyword" style={{ flex: 1, color: c.text, paddingVertical: 9, fontSize: FontSize.sm }} />
         </View>
       </Card>
+      <IndusLink section="courses" />
 
       <SelectField label="Provider" value={selectedCategory} onChange={setSelectedCategory} options={providerOptions} allLabel="All providers" searchPlaceholder="Search provider…" />
       <SelectField label="Skill" value={selectedSkill} onChange={setSelectedSkill} options={skillOptions} allLabel="All skills" searchPlaceholder="Search skill, e.g. Python…" />
@@ -125,7 +131,7 @@ export function CoursesScreen() {
             <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>Reset Search</Text>
           </TouchableOpacity>
         </View>
-      ) : filteredCourses.map((co) => {
+      ) : <>{filteredCourses.slice(0, shown).map((co) => {
         const isEnrolled = enrolledIds.includes(co.id);
         const isFree = String(co.price).toUpperCase().includes('FREE');
         return (
@@ -176,6 +182,14 @@ export function CoursesScreen() {
           </Card>
         );
       })}
+      {filteredCourses.length > shown && (
+        <View style={{ alignItems: 'center', gap: 6, paddingVertical: Spacing.sm }}>
+          <Text style={{ color: c.muted, fontSize: FontSize.sm }}>Showing {shown} of {filteredCourses.length} courses</Text>
+          <TouchableOpacity onPress={() => setShown((n) => n + PAGE)} accessibilityRole="button" style={{ borderWidth: 1, borderColor: c.border, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 10, backgroundColor: c.surface }}>
+            <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>Show {Math.min(PAGE, filteredCourses.length - shown)} more</Text>
+          </TouchableOpacity>
+        </View>
+      )}</>}
     </ScrollView>
   );
 }

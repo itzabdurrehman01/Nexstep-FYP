@@ -10,6 +10,7 @@ import { fetchJobs } from '../../api/careers';
 import { addBookmark, createApplication, fetchApplications, fetchBookmarks, removeBookmark } from '../../api/features';
 import { SelectField, SampleDataNotice } from '../../components/SelectField';
 import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { IndusLink } from '../../components/IndusLink';
 import { useTheme } from '../../context/ThemeContext';
 import { SourceStamp, formatDay } from '../../components/SourceStamp';
 
@@ -122,6 +123,7 @@ export function JobsScreen() {
         <SelectField value={filterType} onChange={setFilterType} options={typeOptions} allLabel="All types" searchPlaceholder="Search type…" />
         <SelectField value={filterCity} onChange={setFilterCity} options={cityOptions} allLabel="All cities" searchPlaceholder="Search city…" />
       </View>
+      <IndusLink section="jobs" />
       <SampleDataNotice show={jobs.some((j) => j.isSample)} />
       {!!fetchError && (
         <View style={[styles.errorBox]}>
