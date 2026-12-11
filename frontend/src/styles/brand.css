@@ -226,24 +226,27 @@ body.marketing-mode, .lp-page { background: var(--ns-paper); }
 
 .dash-kicker { font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ns-marigold); margin: 0; }
 .dash-focus {
-  display: grid; gap: 1.75rem; padding: clamp(1.4rem, 1rem + 1.8vw, 2.25rem); border-radius: 24px;
-  background: var(--ns-ink); color: var(--ns-paper); position: relative; overflow: hidden;
+  display: grid; gap: 1.75rem; padding: clamp(1.4rem, 1rem + 1.8vw, 2.25rem); border-radius: 24px; position: relative; overflow: hidden;
+  /* Light in light mode, deep surface in dark mode — text always uses the theme's own colours. */
+  background: color-mix(in srgb, var(--ns-marigold) 12%, var(--ns-surface));
+  border: 1px solid color-mix(in srgb, var(--ns-marigold) 35%, var(--ns-border));
+  color: var(--ns-text);
 }
-.dash-focus::after { content: ''; position: absolute; right: -80px; top: -80px; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--ns-marigold) 28%, transparent), transparent 70%); pointer-events: none; }
+.dash-focus::after { content: ''; position: absolute; right: -80px; top: -80px; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--ns-marigold) 22%, transparent), transparent 70%); pointer-events: none; }
 @media (min-width: 900px) { .dash-focus { grid-template-columns: 1.4fr 1fr; align-items: center; } }
-.dash-focus-title { font-family: var(--ns-font-display) !important; color: var(--ns-paper) !important; font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.3rem) !important; line-height: 1.08 !important; font-weight: 560 !important; margin: .45rem 0 0; letter-spacing: -0.02em !important; }
-.dash-focus-note { color: color-mix(in srgb, var(--ns-paper) 72%, transparent); margin: .6rem 0 0; max-width: 34rem; line-height: 1.6; }
-.dash-focus-cta { display: inline-flex; align-items: center; gap: .7rem; height: 46px; padding: 0 .55rem 0 1.25rem; border-radius: 999px; border: 0; cursor: pointer; font-weight: 650; background: var(--ns-paper); color: var(--ns-ink); transition: transform .15s ease; }
+.dash-focus .dash-kicker { color: var(--ns-marigold-deep); }
+.dash-focus-title { font-family: var(--ns-font-display) !important; color: var(--ns-text) !important; font-size: clamp(1.6rem, 1.2rem + 1.4vw, 2.3rem) !important; line-height: 1.08 !important; font-weight: 560 !important; margin: .45rem 0 0; letter-spacing: -0.02em !important; }
+.dash-focus-note { color: var(--ns-text-muted); margin: .6rem 0 0; max-width: 34rem; line-height: 1.6; }
+.dash-focus-cta { display: inline-flex; align-items: center; gap: .7rem; height: 46px; padding: 0 .55rem 0 1.25rem; border-radius: 999px; border: 0; cursor: pointer; font-weight: 650; background: var(--ns-text); color: var(--ns-surface); transition: transform .15s ease; position: relative; z-index: 1; }
 .dash-focus-cta:hover { transform: translateY(-1px); }
 .dash-focus-cta span { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: var(--ns-marigold); color: #1d1408; }
-.dash-focus-link { display: inline-flex; align-items: center; gap: .45rem; background: none; border: 0; cursor: pointer; color: color-mix(in srgb, var(--ns-paper) 85%, transparent); font-weight: 600; font-size: .9rem; }
-.dash-focus-link:hover { color: var(--ns-paper); }
+.dash-focus-link { display: inline-flex; align-items: center; gap: .45rem; background: none; border: 0; cursor: pointer; color: var(--ns-text-muted); font-weight: 600; font-size: .9rem; position: relative; z-index: 1; }
+.dash-focus-link:hover { color: var(--ns-text); }
 .dash-then { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; position: relative; z-index: 1; }
-.dash-then-head { font-size: .75rem; color: color-mix(in srgb, var(--ns-paper) 60%, transparent); }
-.dash-then button { width: 100%; display: flex; align-items: center; gap: .8rem; padding: .8rem .95rem; border-radius: 14px; border: 1px solid rgb(255 255 255 / .1); background: rgb(255 255 255 / .05); color: var(--ns-paper); text-align: left; cursor: pointer; font-size: .9rem; transition: background .15s ease; }
-.dark .dash-then button { border-color: rgb(0 0 0 / .12); background: rgb(0 0 0 / .05); }
-.dash-then button:hover { background: rgb(255 255 255 / .1); }
-.dash-then-n { font-family: var(--ns-font-display); font-style: italic; color: var(--ns-marigold); font-size: 1.05rem; }
+.dash-then-head { font-size: .75rem; color: var(--ns-text-subtle); }
+.dash-then button { width: 100%; display: flex; align-items: center; gap: .8rem; padding: .8rem .95rem; border-radius: 14px; border: 1px solid var(--ns-border); background: var(--ns-surface); color: var(--ns-text); text-align: left; cursor: pointer; font-size: .9rem; transition: border-color .15s ease; }
+.dash-then button:hover { border-color: var(--ns-border-strong); }
+.dash-then-n { font-family: var(--ns-font-display); font-style: italic; color: var(--ns-marigold-deep); font-size: 1.05rem; }
 
 .dash-ledger { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--ns-border); border-radius: 20px; background: var(--ns-surface); overflow: hidden; }
 @media (min-width: 900px) { .dash-ledger { grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); } }
@@ -405,19 +408,10 @@ body.marketing-mode, .lp-page { background: var(--ns-paper); }
 .ns-card-hover:hover { transform: translateY(-2px) !important; border-color: var(--ns-border-strong) !important; box-shadow: var(--shadow-lg) !important; }
 .nexstep-app main :is(.rounded-xl, .rounded-2xl):is(.shadow-lg, .shadow-xl, .shadow-2xl) { box-shadow: var(--shadow-md) !important; }
 
-/* Page-top hero panels: ink, like the dashboard's "next step" */
-.ns-hero, .ns-page-hero {
-  background: var(--ns-ink) !important; color: var(--ns-paper) !important; border: 0 !important; border-radius: 24px !important;
-}
-:is(.ns-hero, .ns-page-hero) :is(h1, h2, h3, p, span, li, small, b, strong, label):not(button *):not(a *):not(.ns-badge):not(.ns-badge *) { color: inherit !important; }
-:is(.ns-hero, .ns-page-hero) :is(p, small, li) { color: color-mix(in srgb, var(--ns-paper) 74%, transparent) !important; }
-:is(.ns-hero, .ns-page-hero) :is(h1, h2) { color: var(--ns-paper) !important; font-weight: 560 !important; letter-spacing: -0.025em !important; }
-:is(.ns-hero, .ns-page-hero) :is([class*="bg-white"], [class*="bg-slate-50"], [class*="bg-slate-100"], [class*="bg-slate-800"], [class*="bg-slate-900"]):not(button):not(a):not(input):not(select):not(textarea) {
-  background-color: rgb(255 255 255 / .06) !important; border-color: rgb(255 255 255 / .1) !important;
-}
-:is(.ns-hero, .ns-page-hero) :is([class*="border-slate"], [class*="border-emerald"]) { border-color: rgb(255 255 255 / .12) !important; }
-:is(.ns-hero, .ns-page-hero) :is([class*="text-emerald"]) { color: var(--ns-marigold) !important; }
-:is(.ns-hero, .ns-page-hero) :is(input, select, textarea) { color: var(--ns-text) !important; }
+/* Page-top hero panels: a light, warm panel in light mode, a dark surface in dark mode (text colours
+   come from the theme, so everything stays readable in both). */
+.ns-hero, .ns-page-hero, .dashboard-hero { background: var(--ns-surface) !important; border: 1px solid var(--ns-border) !important; border-radius: 24px !important; }
+:is(.ns-hero, .ns-page-hero) :is(h1, h2) { font-weight: 560 !important; letter-spacing: -0.025em !important; }
 
 /* Buttons: one shape language */
 .ns-btn { border-radius: 999px !important; font-weight: 600 !important; }
@@ -480,3 +474,48 @@ body.marketing-mode, .lp-page { background: var(--ns-paper); }
 .portal-route-product :is(.ns-card, .dash-panel):nth-of-type(4) { animation-delay: .15s; }
 .portal-route-product :is(.ns-card, .dash-panel):nth-of-type(n+5) { animation-delay: .2s; }
 @media (prefers-reduced-motion: reduce) { .portal-route-product :is(.ns-card, .dash-panel, .dash-ledger) { animation: none; } }
+
+/* ── Readable in both themes (generated) ─────────────────────────────────
+   Pages written for light mode only get matching dark-mode colours here, so no
+   pale box keeps a light background in dark mode and no dark text sits on dark. */
+.dark .nexstep-app main :is([class~="bg-slate-50"], [class~="bg-slate-100"], [class~="bg-gray-50"], [class~="bg-gray-100"], [class~="bg-zinc-50"], [class~="bg-zinc-100"], [class~="bg-emerald-50"], [class~="bg-emerald-100"], [class~="bg-green-50"], [class~="bg-green-100"], [class~="bg-teal-50"], [class~="bg-teal-100"], [class~="bg-blue-50"], [class~="bg-blue-100"], [class~="bg-sky-50"], [class~="bg-sky-100"], [class~="bg-cyan-50"], [class~="bg-cyan-100"], [class~="bg-indigo-50"], [class~="bg-indigo-100"], [class~="bg-violet-50"], [class~="bg-violet-100"], [class~="bg-purple-50"], [class~="bg-purple-100"], [class~="bg-fuchsia-50"], [class~="bg-fuchsia-100"], [class~="bg-pink-50"], [class~="bg-pink-100"], [class~="bg-rose-50"], [class~="bg-rose-100"], [class~="bg-red-50"], [class~="bg-red-100"], [class~="bg-orange-50"], [class~="bg-orange-100"], [class~="bg-amber-50"], [class~="bg-amber-100"], [class~="bg-yellow-50"], [class~="bg-yellow-100"], [class~="bg-lime-50"], [class~="bg-lime-100"]):not([class*="dark:bg-"]) { background-color: var(--ns-surface-2) !important; }
+.dark .nexstep-app main :is([class~="text-emerald-600"], [class~="text-emerald-700"], [class~="text-emerald-800"], [class~="text-emerald-900"]):not([class*="dark:text-"]) { color: var(--color-emerald-300) !important; }
+.dark .nexstep-app main :is([class~="text-green-600"], [class~="text-green-700"], [class~="text-green-800"], [class~="text-green-900"]):not([class*="dark:text-"]) { color: var(--color-emerald-300) !important; }
+.dark .nexstep-app main :is([class~="text-teal-600"], [class~="text-teal-700"], [class~="text-teal-800"], [class~="text-teal-900"]):not([class*="dark:text-"]) { color: var(--color-emerald-300) !important; }
+.dark .nexstep-app main :is([class~="text-blue-600"], [class~="text-blue-700"], [class~="text-blue-800"], [class~="text-blue-900"]):not([class*="dark:text-"]) { color: var(--color-blue-300) !important; }
+.dark .nexstep-app main :is([class~="text-sky-600"], [class~="text-sky-700"], [class~="text-sky-800"], [class~="text-sky-900"]):not([class*="dark:text-"]) { color: var(--color-blue-300) !important; }
+.dark .nexstep-app main :is([class~="text-cyan-600"], [class~="text-cyan-700"], [class~="text-cyan-800"], [class~="text-cyan-900"]):not([class*="dark:text-"]) { color: var(--color-blue-300) !important; }
+.dark .nexstep-app main :is([class~="text-indigo-600"], [class~="text-indigo-700"], [class~="text-indigo-800"], [class~="text-indigo-900"]):not([class*="dark:text-"]) { color: var(--color-blue-300) !important; }
+.dark .nexstep-app main :is([class~="text-violet-600"], [class~="text-violet-700"], [class~="text-violet-800"], [class~="text-violet-900"]):not([class*="dark:text-"]) { color: var(--color-violet-300) !important; }
+.dark .nexstep-app main :is([class~="text-purple-600"], [class~="text-purple-700"], [class~="text-purple-800"], [class~="text-purple-900"]):not([class*="dark:text-"]) { color: var(--color-violet-300) !important; }
+.dark .nexstep-app main :is([class~="text-fuchsia-600"], [class~="text-fuchsia-700"], [class~="text-fuchsia-800"], [class~="text-fuchsia-900"]):not([class*="dark:text-"]) { color: var(--color-violet-300) !important; }
+.dark .nexstep-app main :is([class~="text-pink-600"], [class~="text-pink-700"], [class~="text-pink-800"], [class~="text-pink-900"]):not([class*="dark:text-"]) { color: var(--color-violet-300) !important; }
+.dark .nexstep-app main :is([class~="text-rose-600"], [class~="text-rose-700"], [class~="text-rose-800"], [class~="text-rose-900"]):not([class*="dark:text-"]) { color: var(--color-red-300) !important; }
+.dark .nexstep-app main :is([class~="text-red-600"], [class~="text-red-700"], [class~="text-red-800"], [class~="text-red-900"]):not([class*="dark:text-"]) { color: var(--color-red-300) !important; }
+.dark .nexstep-app main :is([class~="text-orange-600"], [class~="text-orange-700"], [class~="text-orange-800"], [class~="text-orange-900"]):not([class*="dark:text-"]) { color: var(--color-amber-300) !important; }
+.dark .nexstep-app main :is([class~="text-amber-600"], [class~="text-amber-700"], [class~="text-amber-800"], [class~="text-amber-900"]):not([class*="dark:text-"]) { color: var(--color-amber-300) !important; }
+.dark .nexstep-app main :is([class~="text-yellow-600"], [class~="text-yellow-700"], [class~="text-yellow-800"], [class~="text-yellow-900"]):not([class*="dark:text-"]) { color: var(--color-amber-300) !important; }
+.dark .nexstep-app main :is([class~="text-lime-600"], [class~="text-lime-700"], [class~="text-lime-800"], [class~="text-lime-900"]):not([class*="dark:text-"]) { color: var(--color-emerald-300) !important; }
+.dark .nexstep-app main :is(button, a)[class~="bg-white"] { background-color: var(--ns-surface-3) !important; color: var(--ns-text) !important; }
+.dark .nexstep-app main :is(button, a)[class~="bg-white"] * { color: inherit !important; }
+.dark .ns-btn-primary { background: var(--color-emerald-600) !important; border-color: var(--color-emerald-600) !important; color: #fff !important; }
+.dark .ns-btn-primary:hover:not(:disabled) { background: var(--color-emerald-500) !important; }
+.ns-btn-primary, .ns-btn-primary * { color: #fff !important; }
+.ns-btn-primary { background: var(--color-emerald-700) !important; border-color: var(--color-emerald-700) !important; }
+/* Faint grey text on light backgrounds is raised to a readable grey (light mode). */
+:root:not(.dark) .nexstep-app main :is([class~="text-slate-400"], [class~="text-gray-400"]) { color: var(--color-slate-500) !important; }
+
+/* No dark panels in light mode: the landing "trust" panel and the featured plan are light, with the
+   same readable theme text; in dark mode they follow the dark surfaces. */
+.lp2-trust { background: color-mix(in srgb, var(--ns-marigold) 10%, var(--ns-surface)) !important; color: var(--ns-text) !important; border: 1px solid color-mix(in srgb, var(--ns-marigold) 30%, var(--ns-border)); }
+.lp2-trust h2 { color: var(--ns-text) !important; }
+.lp2-trust p, .lp2-trust li span { color: var(--ns-text-muted) !important; }
+.lp2-trust .lp-kicker { color: var(--ns-text-muted) !important; }
+.lp2-trust li { background: var(--ns-surface) !important; border-color: var(--ns-border) !important; }
+.lp2-trust li b { color: var(--ns-text) !important; }
+.lp2-trust li svg { color: var(--ns-marigold-deep) !important; }
+.lp-page .lp-price.is-featured { background: var(--ns-surface) !important; color: var(--ns-text) !important; border: 2px solid var(--ns-primary-600) !important; box-shadow: 0 24px 48px -30px color-mix(in srgb, var(--ns-primary-700) 55%, transparent) !important; }
+.lp-page .lp-price.is-featured :is(h3, .lp-price-amount strong) { color: var(--ns-text) !important; }
+.lp-page .lp-price.is-featured li, .lp-page .lp-price.is-featured > p, .lp-page .lp-price.is-featured .lp-price-amount span { color: var(--ns-text-muted) !important; }
+.lp-page .lp-price.is-featured li svg { color: var(--ns-primary-600) !important; }
+.lp-page .lp-price.is-featured .ns-btn-solid { background: var(--ns-primary-600) !important; border-color: var(--ns-primary-600) !important; color: #fff !important; }

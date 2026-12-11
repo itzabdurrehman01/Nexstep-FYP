@@ -850,7 +850,7 @@ function SaveStateBadge({ state, dirty }) {
   }
   if (dirty) {
     return (
-      <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300">
+      <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-800 dark:text-amber-300">
         <Sparkles className="w-4 h-4" aria-hidden="true" />
         <span className="text-[11px] font-black">Unsaved changes</span>
       </div>

@@ -1,4 +1,17 @@
 import React, { useState, useMemo } from 'react';
+import { usePlans } from '../marketing/MarketingPricing';
+
+const rsAmount = (n) => `PKR ${Number(n).toLocaleString('en-PK')}`;
+/** "Free (PKR 0) gives you … Premium (PKR 999 a month or PKR 9,990 a year) adds …" from the live plans. */
+function planSummary(plans) {
+  if (!plans?.length) return 'See the Pricing page for the current plans and what each includes.';
+  const free = plans.find((p) => Number(p.price_pkr) === 0);
+  const paid = plans.filter((p) => Number(p.price_pkr) > 0);
+  const prices = paid.map((p) => `${rsAmount(p.price_pkr)} a ${p.billing_period === 'ANNUAL' ? 'year' : 'month'}`).join(' or ');
+  const list = (p) => (p?.features || []).filter((f) => !/^everything in/i.test(f)).join(', ');
+  const name = paid[0]?.name?.replace(/\s*\((monthly|yearly)\)/i, '') || 'Premium';
+  return `${free ? `${free.name} (PKR 0) gives you: ${list(free)}.` : ''} ${paid.length ? `${name} (${prices}) adds: ${list(paid[0])}.` : ''}`.trim();
+}
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   HelpCircle, 
@@ -23,6 +36,7 @@ import {
 import { tr } from '../../utils/translator.js';
 
 export function FaqAccordion({ lang = 'en', onNavigate }) {
+  const { plans } = usePlans();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [openIndex, setOpenIndex] = useState(0); // Open first by default
@@ -85,7 +99,8 @@ export function FaqAccordion({ lang = 'en', onNavigate }) {
       id: 8,
       category: 'pricing',
       question: 'What is included in the NexStep Free Tier versus Premium?',
-      answer: 'Free (PKR 0) gives you your top 3 Career AI matches, Skill Gap for those matches, the interest quiz, universities, scholarships, merit lists, calendar alerts, mentor sessions and 20 AI requests a day. Premium (PKR 999 a month or PKR 9,990 a year) adds all Career AI matches, side-by-side career comparison, the full Skill Gap learning plan for any career, mock interviews reviewed by your mentor and 200 AI requests a day.'
+      // Built from the live plans (same data as the payment page), so prices never drift.
+      answer: planSummary(plans)
     },
     {
       id: 9,
