@@ -556,7 +556,7 @@ function MainApp({ isCommandPaletteOpen, setIsCommandPaletteOpen }) {
                   <Route path="/tevta-it" element={<TevtaItTab lang={lang} />} />
                   <Route path="/transnational" element={<TransnationalTab lang={lang} />} />
                   <Route path="/degree-career" element={<DegreeCareerTab profile={profile} lang={lang} onNavigate={handleSelectTab} />} />
-                  <Route path="/career-comparison" element={<CareerComparisonTab lang={lang} />} />
+                  <Route path="/career-comparison" element={<ProtectedRoute><CareerComparisonTab lang={lang} onNavigate={handleSelectTab} /></ProtectedRoute>} />
                   <Route path="/courses" element={<CoursesTab lang={lang} />} />
                   <Route path="/voice-assistant" element={<ProtectedRoute><VoiceAssistantTab profile={profile} lang={lang} /></ProtectedRoute>} />
                   <Route path="/ai-chatbot" element={<ProtectedRoute><ChatbotTab profile={profile} lang={lang} /></ProtectedRoute>} />

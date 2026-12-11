@@ -47,12 +47,12 @@ const COMMON = ['dashboard', 'entryTestPrep', 'pathway', 'progressTracker', 'qui
 /** Extra pages that make sense at each level (Pakistani system). */
 const BY_LEVEL = {
   class8:     ['grade8Matric'],
-  class9:     ['careerAi', 'grade8Matric', 'degreeCareer', 'tevtaIt'],
-  class10:    ['careerAi', 'grade8Matric', 'fscMapper', 'degreeCareer', 'tevtaIt'],
-  class11:    ['careerAi', 'careerRoadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'transnational', 'analytics'],
-  class12:    ['careerAi', 'careerRoadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'mockInterview', 'transnational', 'analytics'],
-  dae:        ['careerAi', 'careerRoadmap', 'skillGap', 'universities', 'meritCalculator', 'jobs', 'tevtaIt', 'cvMatch', 'resume', 'mockInterview', 'analytics'],
-  university: ['careerAi', 'careerRoadmap', 'degreeCareer', 'skillGap', 'jobs', 'resume', 'mockInterview', 'universities', 'transnational', 'analytics', 'nsct', 'indusTech', 'cvMatch'],
+  class9:     ['careerAi', 'careerComparison', 'grade8Matric', 'degreeCareer', 'tevtaIt'],
+  class10:    ['careerAi', 'careerComparison', 'grade8Matric', 'fscMapper', 'degreeCareer', 'tevtaIt'],
+  class11:    ['careerAi', 'careerComparison', 'careerRoadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'transnational', 'analytics'],
+  class12:    ['careerAi', 'careerComparison', 'careerRoadmap', 'fscMapper', 'degreeCareer', 'universities', 'meritCalculator', 'mockInterview', 'transnational', 'analytics'],
+  dae:        ['careerAi', 'careerComparison', 'careerRoadmap', 'skillGap', 'universities', 'meritCalculator', 'jobs', 'tevtaIt', 'cvMatch', 'resume', 'mockInterview', 'analytics'],
+  university: ['careerAi', 'careerComparison', 'careerRoadmap', 'degreeCareer', 'skillGap', 'jobs', 'resume', 'mockInterview', 'universities', 'transnational', 'analytics', 'nsct', 'indusTech', 'cvMatch'],
 };
 
 /** Account pages are always allowed. */

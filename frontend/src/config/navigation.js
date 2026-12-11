@@ -5,7 +5,7 @@
  * so every page is defined exactly once (label, icon, description, roles).
  */
 import {
-  LayoutDashboard, Sparkles, ListChecks, Route, Target, GitCompareArrows, TrendingUp,
+  LayoutDashboard, Sparkles, ListChecks, Route, Target, GitCompareArrows, ArrowRightLeft, TrendingUp,
   Building2, GraduationCap, Calculator, ClipboardList, Layers, School, Globe2,
   Briefcase, BookOpen, Wrench, FileText, Mic, Bot, AudioLines,
   Users, UserRound, BarChart3, CalendarDays, Settings, LifeBuoy,
@@ -24,6 +24,7 @@ export const NAV_ITEMS = {
   quiz:            { label: 'Interest Quiz',      labelUr: 'دلچسپی کوئز',          icon: ListChecks,      desc: 'RIASEC interest assessment' },
   careerRoadmap:   { label: 'Roadmap',            labelUr: 'روڈ میپ',              icon: Route,           desc: 'Milestones towards your goal' },
   skillGap:        { label: 'Skill Gap',          labelUr: 'مہارتوں کا فرق',        icon: Target,          desc: 'Skills to build next' },
+  careerComparison: { label: 'Compare Careers',  labelUr: 'کیریئرز کا موازنہ',     icon: ArrowRightLeft,  desc: 'Pay, skills and demand side by side' },
   degreeCareer:    { label: 'Degree to Career',   labelUr: 'ڈگری سے کیریئر',       icon: GitCompareArrows, desc: 'Compare degrees, then see jobs in each field' },
 
   universities:    { label: 'Universities',       labelUr: 'یونیورسٹیاں',          icon: Building2,       desc: 'Search and compare institutions' },
@@ -61,7 +62,7 @@ export const NAV_ITEMS = {
 const GROUPS_BY_ROLE = {
   STUDENT: [
     { id: 'overview',  title: 'Overview',        titleUr: 'جائزہ',        items: ['dashboard', 'entryTestPrep', 'progressTracker', 'pathway', 'analytics', 'calendarNotif'] },
-    { id: 'career',    title: 'Career',          titleUr: 'کیریئر',       items: ['careerAi', 'quiz', 'careerRoadmap', 'skillGap', 'degreeCareer'] },
+    { id: 'career',    title: 'Career',          titleUr: 'کیریئر',       items: ['careerAi', 'quiz', 'careerRoadmap', 'skillGap', 'careerComparison', 'degreeCareer'] },
     { id: 'education', title: 'Education',       titleUr: 'تعلیم',        items: ['universities', 'scholarships', 'meritCalculator', 'fscMapper', 'grade8Matric', 'transnational'] },
     { id: 'skills',    title: 'Skills & Jobs',   titleUr: 'مہارتیں اور نوکریاں', items: ['nsct', 'indusTech', 'jobs', 'courses', 'tevtaIt', 'cvMatch', 'resume', 'mockInterview'] },
     { id: 'assist',    title: 'AI Assistants',   titleUr: 'اے آئی معاون', items: ['aiChatbot', 'voiceAssistant'] },
