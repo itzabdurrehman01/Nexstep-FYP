@@ -6,7 +6,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { Colors, FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { Card } from '../../components/Card';
 import { apiClient } from '../../api/client';
 import { fetchProfile } from '../../api/careers';
@@ -81,7 +81,7 @@ export function ProgressScreen({ onNavigate }: { onNavigate?: (route: string) =>
       <JourneyPanel profile={profile} onNavigate={onNavigate} />
 
       <Card dark={dark} elevated style={styles.card}>
-        <Text style={[styles.big, { color: readiness >= 70 ? Colors.primary : readiness >= 40 ? '#f59e0b' : Colors.danger }]}>{readiness}%</Text>
+        <Text style={[styles.big, { color: readiness >= 70 ? Colors.primary : readiness >= 40 ? '#e3a03a' : Colors.danger }]}>{readiness}%</Text>
         <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Career Readiness</Text>
         <Text style={[styles.cardTitle, { color: c.text }]}>{readinessLabel}</Text>
         <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Complete the milestones below to improve your score.</Text>
@@ -120,17 +120,17 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { padding: Spacing['2xl'], paddingBottom: 80, gap: Spacing.sm },
   eyebrow: { color: Colors.primary, fontSize: FontSize.xs, letterSpacing: 1.2, fontWeight: FontWeight.extrabold },
-  title: { fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
+  title: { fontFamily: Fonts.display, fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
   card: { padding: Spacing.lg, marginTop: Spacing.sm, gap: Spacing.xs },
   cardTitle: { fontSize: FontSize.base, fontWeight: FontWeight.bold },
   section: { marginTop: Spacing.sm, fontWeight: FontWeight.bold },
-  big: { fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
+  big: { fontFamily: Fonts.display, fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
   stages: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs, marginVertical: Spacing.xs },
   stage: { paddingHorizontal: Spacing.sm, paddingVertical: 6, borderRadius: Radius.lg, borderWidth: 2 },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, paddingVertical: 3 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
   stat: { padding: Spacing.md, width: '47%', gap: 2 },
-  statValue: { fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
+  statValue: { fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden' },
   barFill: { height: 8, backgroundColor: Colors.primary },
 });

@@ -12,8 +12,8 @@ import { SelectField } from '../../components/SelectField';
 import { apiClient } from '../../api/client';
 import { CAREERS_DATA } from '../../config/careersData';
 
-const A = '#10b981';
-const B = '#f59e0b';
+const A = '#179068';
+const B = '#e3a03a';
 const COMPARABLE = CAREERS_DATA.filter((c) => c.shortName);
 type Cmp = (typeof COMPARABLE)[number];
 
@@ -77,12 +77,12 @@ export function CareerComparisonScreen({ embedded = false }: Props) {
 
   const body = (
     <View style={{ gap: Spacing.lg }}>
-      <View style={[styles.card, { backgroundColor: '#0f172a', borderColor: '#1e293b' }]}>
-        <View style={styles.pill}><ArrowRightLeft size={12} color="#34d399" /><Text style={{ color: '#34d399', fontSize: 11, fontWeight: FontWeight.bold }}>Interactive Career Match Engine</Text></View>
+      <View style={[styles.card, { backgroundColor: '#12201a', borderColor: '#1e293b' }]}>
+        <View style={styles.pill}><ArrowRightLeft size={12} color="#4cc497" /><Text style={{ color: '#4cc497', fontSize: 11, fontWeight: FontWeight.bold }}>Interactive Career Match Engine</Text></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <Text style={{ color: '#94a3b8', fontSize: 11 }}>Display Salary In:</Text>
           {([[false, 'PKR / Month'], [true, 'USD / Year']] as const).map(([v, l]) => (
-            <TouchableOpacity key={l} onPress={() => setUsd(v)} style={[styles.cur, usd === v && { backgroundColor: '#059669' }]}>
+            <TouchableOpacity key={l} onPress={() => setUsd(v)} style={[styles.cur, usd === v && { backgroundColor: '#0f7a58' }]}>
               <Text style={{ color: usd === v ? '#fff' : '#94a3b8', fontSize: 11, fontWeight: FontWeight.extrabold }}>{l}</Text>
             </TouchableOpacity>
           ))}
@@ -95,7 +95,7 @@ export function CareerComparisonScreen({ embedded = false }: Props) {
             const on = aId === p.a && bId === p.b;
             return (
               <TouchableOpacity key={p.label} onPress={() => { setAId(p.a); setBId(p.b); }} style={[styles.preset, on && { backgroundColor: 'rgba(16,185,129,0.2)', borderColor: 'rgba(16,185,129,0.5)' }]}>
-                <Text style={{ color: on ? '#34d399' : '#cbd5e1', fontSize: 11, fontWeight: FontWeight.bold }}>{p.label}</Text>
+                <Text style={{ color: on ? '#4cc497' : '#cbd5e1', fontSize: 11, fontWeight: FontWeight.bold }}>{p.label}</Text>
               </TouchableOpacity>
             );
           })}
@@ -110,12 +110,12 @@ export function CareerComparisonScreen({ embedded = false }: Props) {
 
       <View style={{ gap: 6 }}>
         {([['charts', 'Interactive Data Charts', TrendingUp], ['matrix', 'Side-by-Side Matrix & Skills', Layers]] as const).map(([id, l, Icon]) => (
-          <TouchableOpacity key={id} onPress={() => setTab(id)} style={[styles.tabBtn, { borderColor: c.border, backgroundColor: tab === id ? '#0f172a' : c.surface }]}>
+          <TouchableOpacity key={id} onPress={() => setTab(id)} style={[styles.tabBtn, { borderColor: c.border, backgroundColor: tab === id ? '#12201a' : c.surface }]}>
             <Icon size={14} color={tab === id ? '#fff' : c.muted} /><Text style={{ color: tab === id ? '#fff' : c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.extrabold }}>{l}</Text>
           </TouchableOpacity>
         ))}
-        <TouchableOpacity onPress={generateVerdict} style={[styles.tabBtn, { borderColor: '#a7f3d0', backgroundColor: tab === 'aiVerdict' ? '#059669' : 'rgba(16,185,129,0.1)' }]}>
-          <Sparkles size={14} color={tab === 'aiVerdict' ? '#fff' : '#047857'} /><Text style={{ color: tab === 'aiVerdict' ? '#fff' : '#047857', fontSize: FontSize.xs, fontWeight: FontWeight.extrabold }}>AI Advisor Recommendation</Text>
+        <TouchableOpacity onPress={generateVerdict} style={[styles.tabBtn, { borderColor: '#a7f3d0', backgroundColor: tab === 'aiVerdict' ? '#0f7a58' : 'rgba(16,185,129,0.1)' }]}>
+          <Sparkles size={14} color={tab === 'aiVerdict' ? '#fff' : '#0d6349'} /><Text style={{ color: tab === 'aiVerdict' ? '#fff' : '#0d6349', fontSize: FontSize.xs, fontWeight: FontWeight.extrabold }}>AI Advisor Recommendation</Text>
         </TouchableOpacity>
       </View>
 
@@ -206,8 +206,8 @@ export function CareerComparisonScreen({ embedded = false }: Props) {
             </View>
           ) : aiError ? (
             <View style={{ gap: 8 }}>
-              <Text style={{ color: '#dc2626', fontSize: FontSize.sm }}>{aiError}</Text>
-              <TouchableOpacity onPress={generateVerdict} style={[styles.cur, { backgroundColor: '#dc2626', alignSelf: 'flex-start' }]}><Text style={{ color: '#fff', fontWeight: FontWeight.bold }}>Retry</Text></TouchableOpacity>
+              <Text style={{ color: '#9c4430', fontSize: FontSize.sm }}>{aiError}</Text>
+              <TouchableOpacity onPress={generateVerdict} style={[styles.cur, { backgroundColor: '#9c4430', alignSelf: 'flex-start' }]}><Text style={{ color: '#fff', fontWeight: FontWeight.bold }}>Retry</Text></TouchableOpacity>
             </View>
           ) : verdict ? (
             <View style={{ gap: Spacing.md }}>

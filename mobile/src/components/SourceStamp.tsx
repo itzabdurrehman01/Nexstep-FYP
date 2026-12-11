@@ -30,10 +30,10 @@ export function SourceStamp({ sourceUrl, retrievedAt, verificationStatus, freshn
   return (
     <Text style={{ color, fontSize: FontSize.xs, marginTop: 4 }}>
       {host ? (
-        <Text style={{ color: '#047857' }} onPress={() => { if (sourceUrl) void Linking.openURL(sourceUrl); }} accessibilityRole="link">Source: {host}</Text>
+        <Text style={{ color: '#0d6349' }} onPress={() => { if (sourceUrl) void Linking.openURL(sourceUrl); }} accessibilityRole="link">Source: {host}</Text>
       ) : null}
       {checked ? `${host ? ' · ' : ''}Checked ${checked}` : ''}
-      {warn ? <Text style={{ color: '#b45309' }}>{` · ${warn}`}</Text> : null}
+      {warn ? <Text style={{ color: '#a96c15' }}>{` · ${warn}`}</Text> : null}
     </Text>
   );
 }

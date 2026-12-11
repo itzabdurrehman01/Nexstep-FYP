@@ -14,7 +14,7 @@ import { fetchProfile, fetchRoadmap } from '../../api/careers';
 import { fetchInterviews } from '../../api/features';
 import { Card } from '../../components/Card';
 import { ProgressRing } from '../../components/ProgressRing';
-import { Colors, Spacing, FontSize, FontWeight, Radius } from '../../utils/theme';
+import { Colors, Spacing, FontSize, FontWeight, Radius, Fonts } from '../../utils/theme';
 import { labelOf, NAV_ITEMS } from '../../config/navigation';
 import { quickActionsForLevel } from '../../config/classSuggestions';
 import { isPageAllowedForLevel, normalizeStream } from '../../config/access';
@@ -247,7 +247,7 @@ export function DashboardScreen({ onNavigate }: Props) {
         {kpis.map((k) => (
           <TouchableOpacity key={k.label} style={[styles.kpi, { backgroundColor: c.surface, borderColor: c.border }]} onPress={() => onNavigate(k.tab)} accessibilityRole="button">
             <Text style={[styles.overline, { color: c.muted, marginTop: 0 }]}>{k.label.toUpperCase()}</Text>
-            <Text style={{ color: k.color, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold }}>{k.value}%</Text>
+            <Text style={{ color: k.color, fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold }}>{k.value}%</Text>
             <Text numberOfLines={1} style={{ color: c.muted, fontSize: FontSize.xs }}>{k.sub}</Text>
           </TouchableOpacity>
         ))}
@@ -467,13 +467,13 @@ const styles = StyleSheet.create({
   center:      { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scroll:      { padding: Spacing.lg, paddingBottom: 100 },
   block:       { marginBottom: Spacing.lg },
-  h1:          { fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold, marginTop: 2, marginBottom: 4 },
+  h1:          { fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold, marginTop: 2, marginBottom: 4 },
   heroButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, marginTop: Spacing.md },
   btnSolid:    { backgroundColor: Colors.primary, paddingHorizontal: Spacing.lg, paddingVertical: 10, borderRadius: Radius.lg },
   btnSolidText:{ color: '#fff', fontWeight: FontWeight.bold, fontSize: FontSize.sm },
   btnOutline:  { borderWidth: 1, paddingHorizontal: Spacing.lg, paddingVertical: 10, borderRadius: Radius.lg },
   ringBox:     { flexDirection: 'row', alignItems: 'center', gap: Spacing.lg, borderWidth: 1, borderRadius: Radius.xl, padding: Spacing.md, marginTop: Spacing.lg },
-  ringPct:     { fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
+  ringPct:     { fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
   cardTitle:   { fontSize: FontSize.base, fontWeight: FontWeight.bold },
   overline:    { fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.6, marginTop: Spacing.md, marginBottom: 4 },
   checkRow:    { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 3 },

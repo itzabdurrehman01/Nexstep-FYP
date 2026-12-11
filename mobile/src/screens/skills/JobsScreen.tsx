@@ -13,7 +13,7 @@ import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { SourceStamp, formatDay } from '../../components/SourceStamp';
 
-const GREEN = '#059669';
+const GREEN = '#0f7a58';
 
 type Job = {
   id: string; title: string; company: string; type: string; location: string; city?: string; salary: string; description: string;
@@ -125,9 +125,9 @@ export function JobsScreen() {
       <SampleDataNotice show={jobs.some((j) => j.isSample)} />
       {!!fetchError && (
         <View style={[styles.errorBox]}>
-          <AlertTriangle size={16} color="#b91c1c" />
-          <Text style={{ color: '#b91c1c', fontSize: FontSize.xs, flex: 1 }}>{fetchError}</Text>
-          <TouchableOpacity onPress={refresh} accessibilityLabel="Retry loading jobs" style={styles.inline}><RefreshCw size={13} color="#b91c1c" /><Text style={{ color: '#b91c1c', fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>Retry</Text></TouchableOpacity>
+          <AlertTriangle size={16} color="#7f3829" />
+          <Text style={{ color: '#7f3829', fontSize: FontSize.xs, flex: 1 }}>{fetchError}</Text>
+          <TouchableOpacity onPress={refresh} accessibilityLabel="Retry loading jobs" style={styles.inline}><RefreshCw size={13} color="#7f3829" /><Text style={{ color: '#7f3829', fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>Retry</Text></TouchableOpacity>
         </View>
       )}
       <View style={[styles.search, { backgroundColor: c.surface, borderColor: c.border }]}>
@@ -169,12 +169,12 @@ export function JobsScreen() {
                 <Text style={{ color: c.text, fontSize: FontSize.base, fontWeight: FontWeight.bold }}>{job.title}</Text>
                 <View style={styles.inline}><Building2 size={13} color={c.muted} /><Text style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>{job.company}</Text></View>
                 <View style={styles.inline}><CheckCircle2 size={12} color={GREEN} /><Text style={{ color: c.muted, fontSize: 11 }}>{[job.sourceName, job.verificationStatus].filter(Boolean).join(' • ') || 'Source not listed'}</Text></View>
-                {job.expiresAt ? <Text style={{ color: '#b91c1c', fontSize: 11, fontWeight: FontWeight.semibold }}>Apply by {formatDay(job.expiresAt)}</Text> : null}
+                {job.expiresAt ? <Text style={{ color: '#7f3829', fontSize: 11, fontWeight: FontWeight.semibold }}>Apply by {formatDay(job.expiresAt)}</Text> : null}
                 <SourceStamp sourceUrl={job.sourcePageUrl} retrievedAt={job.retrievedAt} color={c.muted} />
               </View>
               <TouchableOpacity onPress={() => toggleSave(job)} accessibilityLabel={isSaved ? 'Remove from saved jobs' : 'Save job'} accessibilityState={{ selected: isSaved }}
-                style={[styles.iconBtn, { borderColor: isSaved ? '#fcd34d' : c.border, backgroundColor: isSaved ? '#fffbeb' : c.surface2 }]}>
-                <Bookmark size={16} color={isSaved ? '#d97706' : c.muted} fill={isSaved ? '#d97706' : 'transparent'} />
+                style={[styles.iconBtn, { borderColor: isSaved ? '#fcd34d' : c.border, backgroundColor: isSaved ? '#fcf6ea' : c.surface2 }]}>
+                <Bookmark size={16} color={isSaved ? '#c9861f' : c.muted} fill={isSaved ? '#c9861f' : 'transparent'} />
               </TouchableOpacity>
             </View>
             <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>{job.description}</Text>
@@ -220,11 +220,11 @@ const styles = StyleSheet.create({
   heroIcon: { width: 52, height: 52, borderRadius: Radius['2xl'], backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center' },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(16,185,129,0.1)' },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: Radius.xl, paddingHorizontal: Spacing.md },
-  errorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: Spacing.md, borderRadius: Radius.xl, backgroundColor: '#fef2f2', borderWidth: 1, borderColor: '#fecaca' },
+  errorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: Spacing.md, borderRadius: Radius.xl, backgroundColor: '#fbf0ec', borderWidth: 1, borderColor: '#fecaca' },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   type: { color: GREEN, fontSize: 11, fontWeight: FontWeight.extrabold, textTransform: 'uppercase' },
   iconBtn: { padding: 8, borderRadius: Radius.lg, borderWidth: 1 },
-  label: { color: '#64748b', fontSize: 11, fontWeight: FontWeight.extrabold, textTransform: 'uppercase' },
+  label: { color: '#5d6a63', fontSize: 11, fontWeight: FontWeight.extrabold, textTransform: 'uppercase' },
   chip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 1 },
   footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderTopWidth: 1, paddingTop: Spacing.md },
   primaryBtn: { backgroundColor: GREEN, paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.lg },

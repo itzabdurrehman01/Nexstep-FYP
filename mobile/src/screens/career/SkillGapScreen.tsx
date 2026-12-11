@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Linking, Alert } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useTheme } from '../../context/ThemeContext';
-import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { Colors, FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { fetchCareerMatches } from '../../api/careers';
@@ -203,7 +203,7 @@ const styles = StyleSheet.create({
   content: { padding: Spacing['2xl'], paddingBottom: 60, gap: Spacing.lg },
   header: { gap: Spacing.xs },
   eyebrow: { color: Colors.primary, fontSize: FontSize.xs, letterSpacing: 1.2, fontWeight: FontWeight.extrabold },
-  title: { fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
+  title: { fontFamily: Fonts.display, fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
   subtitle: { fontSize: FontSize.sm, lineHeight: 20 },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
   chip: { paddingHorizontal: Spacing.md, paddingVertical: 6, borderRadius: Radius.md },

@@ -9,7 +9,7 @@ import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
 import { Award, Target, User, Zap } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { Colors, FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { Card } from '../../components/Card';
 import { ProgressRing } from '../../components/ProgressRing';
 import { AnimatedBarFill } from '../../components/AnimatedBarFill';
@@ -135,9 +135,9 @@ export function AnalyticsScreen({ onNavigate }: { onNavigate?: (route: string) =
   const categoryTotal = categories.reduce((a, b) => a + b.value, 0);
 
   const marks = [
-    ...(profile?.marks?.matricPct ? [{ subject: 'Matric', score: Number(profile.marks.matricPct), color: '#10b981' }] : []),
-    ...(profile?.marks?.fscPct ? [{ subject: 'FSc / Inter', score: Number(profile.marks.fscPct), color: '#3b82f6' }] : []),
-    ...(profile?.marks?.entryTestScore ? [{ subject: 'Entry Test', score: Number(profile.marks.entryTestScore), color: '#8b5cf6' }] : []),
+    ...(profile?.marks?.matricPct ? [{ subject: 'Matric', score: Number(profile.marks.matricPct), color: '#179068' }] : []),
+    ...(profile?.marks?.fscPct ? [{ subject: 'FSc / Inter', score: Number(profile.marks.fscPct), color: '#3f6f65' }] : []),
+    ...(profile?.marks?.entryTestScore ? [{ subject: 'Entry Test', score: Number(profile.marks.entryTestScore), color: '#85506a' }] : []),
   ];
 
   const events = [
@@ -147,10 +147,10 @@ export function AnalyticsScreen({ onNavigate }: { onNavigate?: (route: string) =
   ].slice(0, 8);
 
   const kpis = [
-    { label: 'Profile Completion', pct: completion.pct, sub: `${completion.done}/${completion.total} fields complete`, note: completion.pct >= 70 ? 'Strong' : completion.pct >= 40 ? 'On track' : 'Build up', color: '#8b5cf6', Icon: User },
-    { label: 'Skill Match %', pct: skillsPct, sub: `${skillsHave} skills matched`, note: skillsPct >= 70 ? 'High' : skillsPct >= 40 ? 'Moderate' : 'Developing', color: '#f59e0b', Icon: Zap },
+    { label: 'Profile Completion', pct: completion.pct, sub: `${completion.done}/${completion.total} fields complete`, note: completion.pct >= 70 ? 'Strong' : completion.pct >= 40 ? 'On track' : 'Build up', color: '#85506a', Icon: User },
+    { label: 'Skill Match %', pct: skillsPct, sub: `${skillsHave} skills matched`, note: skillsPct >= 70 ? 'High' : skillsPct >= 40 ? 'Moderate' : 'Developing', color: '#e3a03a', Icon: Zap },
     { label: 'Roadmap Progress', pct: roadmapPct, sub: `${doneTasks}/${allTasks.length || 0} tasks done`, note: allTasks.length > 0 ? `${roadmapPct}% overall` : 'Start roadmap', color: Colors.primary, Icon: Target },
-    { label: 'Interview Avg', pct: avgInterview, sub: `${interviews.length} sessions practiced`, note: trend >= 0 ? `+${trend} trend` : `${trend} trend`, color: '#6366f1', Icon: Award },
+    { label: 'Interview Avg', pct: avgInterview, sub: `${interviews.length} sessions practiced`, note: trend >= 0 ? `+${trend} trend` : `${trend} trend`, color: '#3f6f65', Icon: Award },
   ];
 
   const empty = (title: string, body: string, action?: { label: string; tab: string }) => (
@@ -243,7 +243,7 @@ export function AnalyticsScreen({ onNavigate }: { onNavigate?: (route: string) =
             </View>
             <Text style={{ color: Colors.primary, fontSize: 11, fontWeight: FontWeight.extrabold, textAlign: 'right' }}>{note}</Text>
             <Text style={[styles.overline, { color: c.muted }]}>{label.toUpperCase()}</Text>
-            <Text style={{ color: c.text, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold }}>{pct}<Text style={{ color: c.muted, fontSize: FontSize.base }}>%</Text></Text>
+            <Text style={{ color: c.text, fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold }}>{pct}<Text style={{ color: c.muted, fontSize: FontSize.base }}>%</Text></Text>
             <Text style={{ color: c.muted, fontSize: 11 }}>{sub}</Text>
           </View>
         ))}
@@ -257,7 +257,7 @@ export function AnalyticsScreen({ onNavigate }: { onNavigate?: (route: string) =
       {chart('Interview Score Trend', 'Performance across your recent mock interview sessions',
         trendData.length < 2
           ? empty('Not enough data yet', 'Complete 2+ mock interviews to see your score trend over time.', { label: 'Start Interview', tab: 'mockInterview' })
-          : trendData.map((s) => bar(`${s.session} · ${s.category}`, s.score, '#6366f1')))}
+          : trendData.map((s) => bar(`${s.session} · ${s.category}`, s.score, '#3f6f65')))}
 
       {chart('Skill Match Breakdown', 'Matching vs. missing skills for your target career path',
         skillRows.length === 0
@@ -267,8 +267,8 @@ export function AnalyticsScreen({ onNavigate }: { onNavigate?: (route: string) =
               {skillRows.map((s) => (
                 <View key={s.skill} style={styles.skillRow}>
                   <Text numberOfLines={1} style={{ color: c.text, fontSize: FontSize.xs, flex: 1 }}>{s.skill}</Text>
-                  <View style={[styles.tag, { backgroundColor: s.have ? '#d1fae5' : '#fee2e2' }]}>
-                    <Text style={{ fontSize: 11, fontWeight: FontWeight.bold, color: s.have ? '#047857' : '#b91c1c' }}>{s.have ? 'You have' : 'Missing'}</Text>
+                  <View style={[styles.tag, { backgroundColor: s.have ? '#d1fae5' : '#f5ddd4' }]}>
+                    <Text style={{ fontSize: 11, fontWeight: FontWeight.bold, color: s.have ? '#0d6349' : '#7f3829' }}>{s.have ? 'You have' : 'Missing'}</Text>
                   </View>
                 </View>
               ))}
@@ -315,7 +315,7 @@ export function AnalyticsScreen({ onNavigate }: { onNavigate?: (route: string) =
 const styles = StyleSheet.create({
   center:     { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content:    { padding: Spacing.lg, paddingBottom: 100, gap: Spacing.md },
-  hero:       { backgroundColor: '#0f172a', borderRadius: Radius['2xl'], padding: Spacing.xl },
+  hero:       { backgroundColor: '#12201a', borderRadius: Radius['2xl'], padding: Spacing.xl },
   heroTitle:  { color: '#fff', fontSize: FontSize.xl, fontWeight: FontWeight.extrabold },
   heroSub:    { color: '#cbd5e1', fontSize: FontSize.xs, lineHeight: 18, marginTop: 4 },
   btn:        { backgroundColor: Colors.primary, paddingHorizontal: Spacing.lg, paddingVertical: 9, borderRadius: Radius.lg },

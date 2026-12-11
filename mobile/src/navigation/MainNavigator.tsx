@@ -269,7 +269,7 @@ export function MainNavigator() {
                 const current = idx === at;
                 return (
                   <View key={x.stage} style={[styles.setupStep, { backgroundColor: current ? Colors.primary : done ? Colors.primary + '22' : c.surface2 }]}>
-                    <Text style={{ color: current ? '#fff' : done ? '#047857' : c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>
+                    <Text style={{ color: current ? '#fff' : done ? '#0d6349' : c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>
                       {done ? '✓ ' : `${i + 1}. `}{language === 'ur' ? x.ur : x.en}
                     </Text>
                   </View>
@@ -398,7 +398,7 @@ export function MainNavigator() {
                 <LanguagesIcon size={16} color={c.text} />
                 <Text style={{ color: c.text, fontWeight: FontWeight.semibold }}>{language === 'ur' ? 'English' : 'اردو'}</Text>
               </TouchableOpacity>
-              <TouchableOpacity onPress={() => { setIsServicesOpen(false); logout(); }} style={[styles.sheetBtn, { backgroundColor: '#fef2f2' }]}>
+              <TouchableOpacity onPress={() => { setIsServicesOpen(false); logout(); }} style={[styles.sheetBtn, { backgroundColor: '#fbf0ec' }]}>
                 <LogOutIcon size={16} color={Colors.danger} />
                 <Text style={{ color: Colors.danger, fontWeight: FontWeight.semibold }}>{language === 'ur' ? 'سائن آؤٹ' : 'Sign out'}</Text>
               </TouchableOpacity>

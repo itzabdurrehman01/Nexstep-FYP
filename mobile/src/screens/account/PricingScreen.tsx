@@ -13,22 +13,22 @@ import {
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
-import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { API_BASE_URL, apiClient, authHeader } from '../../api/client';
 import { fetchPaymentAccount, submitManualPayment, withdrawManualPayment } from '../../api/features';
 import { useLiveRefresh } from '../../utils/liveData';
 import { phoneProblem } from '../../auth/accountRules';
 
-const GREEN = '#059669';
+const GREEN = '#0f7a58';
 const rs = (n: unknown) => `Rs ${Number(n || 0).toLocaleString('en-PK')}`;
 const fmtDate = (v?: string | null) => (v ? new Date(v).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const fmtDateTime = (d: Date) => d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 const PERIOD: Record<string, string> = { MONTHLY: '/ month', QUARTERLY: '/ 3 months', ANNUAL: '/ year', LIFETIME: 'once' };
 const STATUS: Record<string, { label: string; bg: string; fg: string }> = {
-  COMPLETED: { label: 'Approved', bg: 'rgba(16,185,129,0.12)', fg: '#047857' },
-  PROCESSING: { label: 'Waiting for approval', bg: 'rgba(245,158,11,0.14)', fg: '#b45309' },
+  COMPLETED: { label: 'Approved', bg: 'rgba(16,185,129,0.12)', fg: '#0d6349' },
+  PROCESSING: { label: 'Waiting for approval', bg: 'rgba(245,158,11,0.14)', fg: '#a96c15' },
   PENDING: { label: 'Started', bg: 'rgba(100,116,139,0.14)', fg: '#475569' },
-  FAILED: { label: 'Not approved', bg: 'rgba(239,68,68,0.12)', fg: '#b91c1c' },
+  FAILED: { label: 'Not approved', bg: 'rgba(239,68,68,0.12)', fg: '#7f3829' },
   CANCELLED: { label: 'Withdrawn', bg: 'rgba(100,116,139,0.14)', fg: '#475569' },
   REFUNDED: { label: 'Refunded', bg: 'rgba(100,116,139,0.14)', fg: '#475569' },
 };
@@ -86,23 +86,23 @@ export function PricingScreen() {
       <View style={{ gap: 4 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Crown size={24} color={GREEN} />
-          <Text style={{ color: c.text, fontSize: FontSize['2xl'], fontWeight: FontWeight.bold }}>Plans</Text>
+          <Text style={{ color: c.text, fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.bold }}>Plans</Text>
         </View>
         <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>Start free. Upgrade to Premium for every career match, full skill plans, mentor-reviewed mock interviews and more AI each day.</Text>
       </View>
 
-      {!!notice && <View style={[styles.banner, styles.bannerOk]}><CheckCircle2 size={16} color="#047857" /><Text style={{ color: '#047857', flex: 1, fontSize: FontSize.sm }}>{notice}</Text></View>}
-      {!!error && <View style={[styles.banner, styles.bannerErr]} accessibilityRole="alert"><AlertCircle size={16} color="#b91c1c" /><Text style={{ color: '#b91c1c', flex: 1, fontSize: FontSize.sm }}>{error}</Text></View>}
+      {!!notice && <View style={[styles.banner, styles.bannerOk]}><CheckCircle2 size={16} color="#0d6349" /><Text style={{ color: '#0d6349', flex: 1, fontSize: FontSize.sm }}>{notice}</Text></View>}
+      {!!error && <View style={[styles.banner, styles.bannerErr]} accessibilityRole="alert"><AlertCircle size={16} color="#7f3829" /><Text style={{ color: '#7f3829', flex: 1, fontSize: FontSize.sm }}>{error}</Text></View>}
 
       {me && premium && (
         <View style={[card, { borderColor: 'rgba(245,158,11,0.55)', backgroundColor: 'rgba(245,158,11,0.07)', gap: Spacing.md }]} accessibilityLabel="Your subscription">
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.md }}>
-            <View style={[styles.crownBox, { backgroundColor: 'rgba(245,158,11,0.18)' }]}><Crown size={20} color="#b45309" /></View>
+            <View style={[styles.crownBox, { backgroundColor: 'rgba(245,158,11,0.18)' }]}><Crown size={20} color="#a96c15" /></View>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: '#b45309', fontSize: FontSize.xs, fontWeight: FontWeight.bold, letterSpacing: 0.5 }}>YOUR SUBSCRIPTION</Text>
+              <Text style={{ color: '#a96c15', fontSize: FontSize.xs, fontWeight: FontWeight.bold, letterSpacing: 0.5 }}>YOUR SUBSCRIPTION</Text>
               <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.base }}>{me.planName}</Text>
             </View>
-            <View style={styles.activePill}><CheckCircle2 size={13} color="#047857" /><Text style={{ color: '#047857', fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>Active</Text></View>
+            <View style={styles.activePill}><CheckCircle2 size={13} color="#0d6349" /><Text style={{ color: '#0d6349', fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>Active</Text></View>
           </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: Spacing.sm }}>
             {([
@@ -142,7 +142,7 @@ export function PricingScreen() {
 
       {pending && (
         <View style={[card, { borderColor: 'rgba(245,158,11,0.5)', backgroundColor: 'rgba(245,158,11,0.06)', gap: 6 }]}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Clock size={16} color="#b45309" /><Text style={{ color: '#b45309', fontWeight: FontWeight.bold }}>Payment waiting for approval</Text></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><Clock size={16} color="#a96c15" /><Text style={{ color: '#a96c15', fontWeight: FontWeight.bold }}>Payment waiting for approval</Text></View>
           <Text style={{ color: c.text, fontSize: FontSize.sm }}>{pending.plan_name} · {rs(pending.amount_pkr)} · {METHOD_LABEL[pending.provider] || pending.provider} · TID {pending.manual_details?.transactionId} · sent {fmtDate(pending.initiated_at)}</Text>
           <Text style={{ color: c.muted, fontSize: FontSize.xs }}>You will get a notification when an admin approves it.</Text>
           <TouchableOpacity onPress={withdraw} disabled={busy} style={[styles.btnGhost, { borderColor: c.border, alignSelf: 'flex-start' }]}>
@@ -161,18 +161,18 @@ export function PricingScreen() {
         const choose = () => { setNotice(''); setError(''); setCheckoutPlan(p); };
         const blocked = !!pending || methods.length === 0;
         return (
-          <View key={p.id} style={[card, { gap: Spacing.sm }, highlight && { borderColor: mine ? '#f59e0b' : '#10b981', borderWidth: 2 }]}>
+          <View key={p.id} style={[card, { gap: Spacing.sm }, highlight && { borderColor: mine ? '#e3a03a' : '#179068', borderWidth: 2 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <Text style={{ color: c.text, fontSize: FontSize.lg, fontWeight: FontWeight.bold, flex: 1 }}>{p.name}</Text>
               {mine
-                ? <View style={[styles.saveBadge, { backgroundColor: '#fef3c7', flexDirection: 'row', alignItems: 'center', gap: 4 }]}><Crown size={11} color="#92400e" /><Text style={{ color: '#92400e', fontSize: 11, fontWeight: FontWeight.bold }}>Your plan</Text></View>
-                : saving > 0 && <View style={styles.saveBadge}><Text style={{ color: '#047857', fontSize: 11, fontWeight: FontWeight.bold }}>Save {rs(saving)}</Text></View>}
+                ? <View style={[styles.saveBadge, { backgroundColor: '#f8e9c9', flexDirection: 'row', alignItems: 'center', gap: 4 }]}><Crown size={11} color="#855413" /><Text style={{ color: '#855413', fontSize: 11, fontWeight: FontWeight.bold }}>Your plan</Text></View>
+                : saving > 0 && <View style={styles.saveBadge}><Text style={{ color: '#0d6349', fontSize: 11, fontWeight: FontWeight.bold }}>Save {rs(saving)}</Text></View>}
             </View>
-            <Text><Text style={{ color: c.text, fontSize: FontSize['3xl'], fontWeight: FontWeight.bold }}>{paid ? rs(p.price_pkr) : 'Free'}</Text>{paid && <Text style={{ color: c.muted, fontSize: FontSize.sm }}> {PERIOD[p.billing_period] || ''}</Text>}</Text>
+            <Text><Text style={{ color: c.text, fontFamily: Fonts.display, fontSize: FontSize['3xl'], fontWeight: FontWeight.bold }}>{paid ? rs(p.price_pkr) : 'Free'}</Text>{paid && <Text style={{ color: c.muted, fontSize: FontSize.sm }}> {PERIOD[p.billing_period] || ''}</Text>}</Text>
             {!!p.description && <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{p.description}</Text>}
             <View style={{ gap: 6, marginVertical: 4 }}>
               {(p.features || []).map((f) => (
-                <View key={f} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}><Check size={16} color={mine ? '#f59e0b' : GREEN} style={{ marginTop: 2 }} /><Text style={{ color: c.text, fontSize: FontSize.sm, flex: 1 }}>{f}</Text></View>
+                <View key={f} style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}><Check size={16} color={mine ? '#e3a03a' : GREEN} style={{ marginTop: 2 }} /><Text style={{ color: c.text, fontSize: FontSize.sm, flex: 1 }}>{f}</Text></View>
               ))}
             </View>
             {!paid ? (
@@ -180,8 +180,8 @@ export function PricingScreen() {
             ) : mine ? (
               <View style={{ gap: 6 }}>
                 <View style={[styles.activePill, { alignSelf: 'stretch', justifyContent: 'center', paddingVertical: 10 }]}>
-                  <CheckCircle2 size={15} color="#047857" />
-                  <Text style={{ color: '#047857', fontSize: FontSize.sm, fontWeight: FontWeight.bold }}>Active{me?.expiresAt ? ` until ${fmtDate(me.expiresAt)}` : ''}</Text>
+                  <CheckCircle2 size={15} color="#0d6349" />
+                  <Text style={{ color: '#0d6349', fontSize: FontSize.sm, fontWeight: FontWeight.bold }}>Active{me?.expiresAt ? ` until ${fmtDate(me.expiresAt)}` : ''}</Text>
                 </View>
                 <TouchableOpacity onPress={choose} disabled={blocked} style={[styles.btnGhost, { borderColor: c.border, justifyContent: 'center' }, blocked && { opacity: 0.5 }]} accessibilityRole="button">
                   <Text style={{ color: c.text, fontWeight: FontWeight.medium, fontSize: FontSize.sm }}>Extend this plan</Text>
@@ -213,7 +213,7 @@ export function PricingScreen() {
                   <View style={[styles.statusPill, { backgroundColor: st.bg }]}><Text style={{ color: st.fg, fontSize: 11, fontWeight: FontWeight.bold }}>{st.label}</Text></View>
                 </View>
                 <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{fmtDate(h.initiated_at)} · {METHOD_LABEL[h.provider] || h.provider} · TID {h.manual_details?.transactionId || h.provider_txn_id || '—'}</Text>
-                {h.status === 'FAILED' && !!h.failure_reason && <Text style={{ color: '#b91c1c', fontSize: FontSize.xs }}>{h.failure_reason}</Text>}
+                {h.status === 'FAILED' && !!h.failure_reason && <Text style={{ color: '#7f3829', fontSize: FontSize.xs }}>{h.failure_reason}</Text>}
               </View>
             );
           })}
@@ -349,7 +349,7 @@ function Checkout({ plan, methods, instructions, email, onClose, onDone }: { pla
                 const on = method === x.method;
                 return (
                   <TouchableOpacity key={x.method} onPress={() => setMethod(x.method)} accessibilityState={{ selected: on }}
-                    style={[styles.methodBtn, { borderColor: on ? '#10b981' : c.border, backgroundColor: on ? 'rgba(16,185,129,0.1)' : 'transparent' }]}>
+                    style={[styles.methodBtn, { borderColor: on ? '#179068' : c.border, backgroundColor: on ? 'rgba(16,185,129,0.1)' : 'transparent' }]}>
                     <I size={16} color={on ? GREEN : c.text} /><Text style={{ color: on ? GREEN : c.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>{x.label}</Text>
                   </TouchableOpacity>
                 );
@@ -391,7 +391,7 @@ function Checkout({ plan, methods, instructions, email, onClose, onDone }: { pla
             </View>
             <Label text="Note for the admin (optional)" />
             <TextInput value={form.note} onChangeText={(v) => set('note', v)} maxLength={500} placeholder="e.g. Paid from my father's JazzCash account" placeholderTextColor={c.muted} style={input} />
-            {!!error && <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }} accessibilityRole="alert"><AlertCircle size={15} color="#b91c1c" /><Text style={{ color: '#b91c1c', fontSize: FontSize.sm, flex: 1 }}>{error}</Text></View>}
+            {!!error && <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }} accessibilityRole="alert"><AlertCircle size={15} color="#7f3829" /><Text style={{ color: '#7f3829', fontSize: FontSize.sm, flex: 1 }}>{error}</Text></View>}
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <TouchableOpacity onPress={submit} disabled={busy || !method} style={[styles.btnPrimary, { flex: 1 }, (busy || !method) && { opacity: 0.5 }]}>
                 {busy ? <ActivityIndicator size="small" color="#fff" /> : <CheckCircle2 size={16} color="#fff" />}
@@ -423,7 +423,7 @@ const styles = StyleSheet.create({
   statusPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, alignSelf: 'flex-start' },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   sheet: { maxHeight: '92%', borderTopLeftRadius: Radius['2xl'], borderTopRightRadius: Radius['2xl'], padding: Spacing.lg },
-  step: { color: '#64748b', fontSize: 11, fontWeight: FontWeight.bold, textTransform: 'uppercase', letterSpacing: 0.6 },
+  step: { color: '#5d6a63', fontSize: 11, fontWeight: FontWeight.bold, textTransform: 'uppercase', letterSpacing: 0.6 },
   payBox: { borderWidth: 1, borderRadius: Radius.xl, padding: Spacing.md, gap: 10 },
   input: { borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md, minHeight: 44, fontSize: FontSize.sm },
   methodBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, height: 40, borderRadius: Radius.xl, borderWidth: 1 },

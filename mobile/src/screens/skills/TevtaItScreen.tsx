@@ -26,7 +26,7 @@ const COPY = {
     tevtaTab: 'ٹیوٹا ٹیکنیکل ڈپلومے', itCertTab: 'مفت آئی ٹی اور ڈیجیٹل اسکلز', freeBadge: '100% مفت تربیت',
   },
 };
-const GREEN = '#059669';
+const GREEN = '#0f7a58';
 
 export function TevtaItScreen() {
   const { colors: c } = useTheme();

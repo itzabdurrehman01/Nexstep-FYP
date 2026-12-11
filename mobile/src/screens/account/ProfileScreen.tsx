@@ -15,7 +15,7 @@ import { streamsForLevel, normalizeStream, normalizeProvince } from '../../confi
 import { Card } from '../../components/Card';
 import { Input } from '../../components/Input';
 import { Button } from '../../components/Button';
-import { Colors, Spacing, FontSize, FontWeight, Radius } from '../../utils/theme';
+import { Colors, Spacing, FontSize, FontWeight, Radius, Fonts } from '../../utils/theme';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useLiveRefresh } from '../../utils/liveData';
@@ -307,7 +307,7 @@ const styles = StyleSheet.create({
   scroll:           { padding: Spacing['2xl'], paddingBottom: 100 },
   avatarSection:    { alignItems: 'center', marginBottom: Spacing['3xl'] },
   avatar:           { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.lg },
-  avatarText:       { color: '#fff', fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
+  avatarText:       { color: '#fff', fontFamily: Fonts.display, fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
   userName:         { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold, marginBottom: Spacing.xs },
   userEmail:        { fontSize: FontSize.sm, marginBottom: Spacing.md },
   roleBadge:        { paddingHorizontal: Spacing.lg, paddingVertical: Spacing.xs, borderRadius: Radius.full, borderWidth: 1 },

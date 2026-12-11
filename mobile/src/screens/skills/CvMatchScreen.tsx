@@ -12,7 +12,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { apiClient } from '../../api/client';
 
-const GREEN = '#059669';
+const GREEN = '#0f7a58';
 const MAX_BYTES = 1_400_000;
 const TYPES = ['application/pdf', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'text/plain'];
 
@@ -33,7 +33,7 @@ async function toBase64(p: Picked): Promise<string> {
 function Chips({ items, amber }: { items: string[]; amber?: boolean }) {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-      {items.map((s) => <Text key={s} style={[styles.chip, amber && { backgroundColor: '#fef3c7', color: '#92400e' }]}>{s}</Text>)}
+      {items.map((s) => <Text key={s} style={[styles.chip, amber && { backgroundColor: '#f8e9c9', color: '#855413' }]}>{s}</Text>)}
     </View>
   );
 }
@@ -110,7 +110,7 @@ export function CvMatchScreen() {
             {busy ? <ActivityIndicator color="#fff" size="small" /> : <ScanSearch size={16} color="#fff" />}
             <Text style={styles.btnSolidText}>{busy ? 'Reading your CV…' : 'Read my CV'}</Text>
           </TouchableOpacity>
-          {!!error && <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }} accessibilityRole="alert"><AlertCircle size={14} color="#dc2626" /><Text style={{ color: '#dc2626', flex: 1, fontSize: FontSize.sm }}>{error}</Text></View>}
+          {!!error && <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }} accessibilityRole="alert"><AlertCircle size={14} color="#9c4430" /><Text style={{ color: '#9c4430', flex: 1, fontSize: FontSize.sm }}>{error}</Text></View>}
         </View>
       )}
 
@@ -148,8 +148,8 @@ export function CvMatchScreen() {
                     <Text style={{ color: c.muted, fontSize: 10 }}>S{j.score.skill} · E{j.score.experience} · Ed{j.score.education}</Text>
                   </View>
                 </View>
-                <View style={{ flexDirection: 'row', gap: 4, alignItems: 'flex-start' }}><CheckCircle2 size={13} color={GREEN} style={{ marginTop: 2 }} /><Text style={{ color: '#047857', fontSize: FontSize.xs, flex: 1 }}>{j.score.matched.join(', ')}</Text></View>
-                {j.score.missing.length > 0 && <View style={{ flexDirection: 'row', gap: 4, alignItems: 'flex-start' }}><XCircle size={13} color="#b45309" style={{ marginTop: 2 }} /><Text style={{ color: '#b45309', fontSize: FontSize.xs, flex: 1 }}>Missing: {j.score.missing.join(', ')}</Text></View>}
+                <View style={{ flexDirection: 'row', gap: 4, alignItems: 'flex-start' }}><CheckCircle2 size={13} color={GREEN} style={{ marginTop: 2 }} /><Text style={{ color: '#0d6349', fontSize: FontSize.xs, flex: 1 }}>{j.score.matched.join(', ')}</Text></View>
+                {j.score.missing.length > 0 && <View style={{ flexDirection: 'row', gap: 4, alignItems: 'flex-start' }}><XCircle size={13} color="#a96c15" style={{ marginTop: 2 }} /><Text style={{ color: '#a96c15', fontSize: FontSize.xs, flex: 1 }}>Missing: {j.score.missing.join(', ')}</Text></View>}
                 <TouchableOpacity onPress={() => open(j.applyUrl)} accessibilityRole="link" style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Text style={{ color: GREEN, fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>Apply</Text><ExternalLink size={13} color={GREEN} />
                 </TouchableOpacity>
@@ -162,7 +162,7 @@ export function CvMatchScreen() {
             {result.careers.length === 0 ? <Text style={{ color: c.muted }}>No career matches yet.</Text> : result.careers.map((cr: any) => (
               <View key={cr.id} style={{ gap: 4 }}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: c.text, fontWeight: FontWeight.semibold, flex: 1 }}>{cr.title}</Text><Text style={{ color: c.muted }}>{cr.fit}%</Text></View>
-                <View style={[styles.bar, { backgroundColor: c.surface2 }]}><View style={{ width: `${cr.fit}%`, height: '100%', backgroundColor: '#10b981', borderRadius: 4 }} /></View>
+                <View style={[styles.bar, { backgroundColor: c.surface2 }]}><View style={{ width: `${cr.fit}%`, height: '100%', backgroundColor: '#179068', borderRadius: 4 }} /></View>
                 <Text style={{ color: c.muted, fontSize: FontSize.xs }}>You have: {cr.matched.join(', ')}</Text>
               </View>
             ))}
@@ -193,7 +193,7 @@ const styles = StyleSheet.create({
   tabBtn: { paddingHorizontal: 14, height: 34, borderRadius: Radius.lg, justifyContent: 'center' },
   drop: { borderWidth: 2, borderStyle: 'dashed', borderRadius: Radius.xl, padding: 24, alignItems: 'center', gap: 6 },
   input: { minHeight: 180, borderWidth: 1, borderRadius: Radius.lg, padding: 12, textAlignVertical: 'top', fontSize: FontSize.sm },
-  chip: { fontSize: 12, fontWeight: FontWeight.bold, color: '#065f46', backgroundColor: '#d1fae5', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
+  chip: { fontSize: 12, fontWeight: FontWeight.bold, color: '#0e4f3c', backgroundColor: '#d1fae5', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
   bar: { height: 8, borderRadius: 4, overflow: 'hidden' },
   btnSolid: { flexDirection: 'row', gap: 8, backgroundColor: GREEN, borderRadius: Radius.lg, paddingVertical: 12, alignItems: 'center', justifyContent: 'center' },
   btnSolidText: { color: '#fff', fontWeight: FontWeight.bold, fontSize: FontSize.sm },

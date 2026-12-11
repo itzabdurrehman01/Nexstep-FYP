@@ -14,7 +14,7 @@ import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 
 export const INDUS_URL = 'https://industechconnect.pk/';
 const PORTAL = 'https://portal.industechconnect.pk';
-const GREEN = '#059669';
+const GREEN = '#0f7a58';
 
 const SECTIONS = [
   { label: 'Jobs', desc: 'Open IT jobs and internships you can apply for.', url: `${PORTAL}/guest/jobs`, Icon: Briefcase },
@@ -72,7 +72,7 @@ export function IndusTechScreen() {
         <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Each link opens the section on INDUS Tech Connect. You can browse as a guest without an account.</Text>
         {SECTIONS.map(({ label, desc, url, Icon }) => (
           <TouchableOpacity key={label} onPress={() => openUrl(url)} accessibilityRole="link" accessibilityLabel={`${label}: ${desc}`} style={[soft, { flexDirection: 'row', gap: 10, alignItems: 'center' }]}>
-            <View style={styles.iconBox}><Icon size={16} color="#047857" /></View>
+            <View style={styles.iconBox}><Icon size={16} color="#0d6349" /></View>
             <View style={{ flex: 1 }}>
               <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.bold }}>{label}</Text>
               <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{desc}</Text>
@@ -112,7 +112,7 @@ const styles = StyleSheet.create({
   kicker: { color: GREEN, fontSize: 10, fontWeight: FontWeight.bold, letterSpacing: 0.5, flexShrink: 1 },
   h2: { fontSize: FontSize.lg, fontWeight: FontWeight.bold },
   iconBox: { width: 34, height: 34, borderRadius: 10, backgroundColor: '#d1fae5', alignItems: 'center', justifyContent: 'center' },
-  chip: { fontSize: 12, fontWeight: FontWeight.bold, color: '#065f46', backgroundColor: '#d1fae5', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
+  chip: { fontSize: 12, fontWeight: FontWeight.bold, color: '#0e4f3c', backgroundColor: '#d1fae5', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
   btnSolid: { flexDirection: 'row', gap: 6, backgroundColor: GREEN, borderRadius: Radius.lg, paddingVertical: 12, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
   btnSolidText: { color: '#fff', fontWeight: FontWeight.bold, fontSize: FontSize.sm },
   btnGhost: { flex: 1, flexDirection: 'row', gap: 6, borderWidth: 1, borderRadius: Radius.lg, paddingVertical: 10, alignItems: 'center', justifyContent: 'center' },

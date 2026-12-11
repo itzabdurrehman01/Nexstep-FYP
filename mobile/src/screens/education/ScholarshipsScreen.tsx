@@ -40,7 +40,7 @@ const toScholarship = (s: any, index: number) => ({
 });
 type Sch = ReturnType<typeof toScholarship>;
 const isNational = (p?: string) => /federal|all provinces|all pakistan/i.test(p || '');
-const CATEGORY_TONE: Record<string, [string, string]> = { 'Need-Based': ['#fffbeb', '#b45309'], 'Merit-Based': ['#ecfdf5', '#047857'], Federal: ['#eff6ff', '#1d4ed8'] };
+const CATEGORY_TONE: Record<string, [string, string]> = { 'Need-Based': ['#fcf6ea', '#a96c15'], 'Merit-Based': ['#ecfdf5', '#0d6349'], Federal: ['#eef3f2', '#264940'] };
 
 export function ScholarshipsScreen() {
   const { colors: c } = useTheme();
@@ -89,9 +89,10 @@ export function ScholarshipsScreen() {
       if (search) return `${s.title} ${s.provider} ${s.description || ''}`.toLowerCase().includes(search.toLowerCase());
       return true;
     });
-    if (!studentStream) return base;
-    const matched = base.filter((s) => matchesStream(`${s.title} ${s.provider} ${s.description || ''} ${s.category || ''}`, studentStream));
-    return matched.length ? matched : base;
+    // Group matches first, nothing hidden (same as the website).
+    if (!studentStream || field !== 'All') return base;
+    const fits = (s: Sch) => matchesStream(`${s.title} ${s.provider} ${s.description || ''} ${s.category || ''}`, studentStream);
+    return [...base].sort((a, b) => Number(fits(b)) - Number(fits(a)));
   }, [all, province, category, field, income, merit, search, studentStream]);
 
   const provinceOptions = useMemo(() => {
@@ -125,11 +126,11 @@ export function ScholarshipsScreen() {
         <View style={styles.row}>
           <View style={styles.heroIcon}><Award size={26} color="#020617" /></View>
           <View style={{ flex: 1, gap: 4 }}>
-            <View style={styles.pill}><PiggyBank size={13} color="#059669" /><Text style={styles.pillText}>{shown.length} Matched Scholarships</Text></View>
+            <View style={styles.pill}><PiggyBank size={13} color="#0f7a58" /><Text style={styles.pillText}>{shown.length} Matched Scholarships</Text></View>
             <Text style={[styles.title, { color: c.text }]}>Pakistan Scholarship Finder & Financial Aid</Text>
           </View>
         </View>
-        {!!studentStream && <Text style={{ color: '#047857', fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Prioritised for your stream: {studentStream}</Text>}
+        {!!studentStream && <Text style={{ color: '#0d6349', fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Prioritised for your stream: {studentStream}</Text>}
         <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>Federal, Provincial (PEEF, Ehsaas, HEC), and Skill-based awards matching your family income and academic merit.</Text>
 
         <Text style={label}>Search scholarships</Text>
@@ -143,14 +144,14 @@ export function ScholarshipsScreen() {
         <SelectField label="Field of study" value={field} onChange={setField} options={fieldOptions} allLabel="All fields" searchPlaceholder="Search field…" />
         <Text style={label}>Monthly family income (PKR)</Text>
         <View style={[styles.row, input, { paddingHorizontal: Spacing.md }]}>
-          <DollarSign size={15} color="#10b981" />
+          <DollarSign size={15} color="#179068" />
           <TextInput value={income} onChangeText={(v) => setIncome(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" placeholder="e.g. 45000 — hides schemes with a lower income limit" placeholderTextColor={c.muted} style={{ flex: 1, color: c.text }} />
         </View>
         <Text style={label}>Your marks (%) — minimum merit</Text>
         <TextInput value={merit} onChangeText={(v) => setMerit(v.replace(/[^0-9.]/g, ''))} keyboardType="decimal-pad" placeholder="e.g. 72 — hides schemes needing higher marks" placeholderTextColor={c.muted} style={input} />
       </View>
 
-      {!!fetchError && <View style={[styles.row, styles.info]}><AlertTriangle size={16} color="#1d4ed8" /><Text style={{ color: '#1d4ed8', fontSize: FontSize.sm, fontWeight: FontWeight.semibold, flex: 1 }}>{fetchError}</Text></View>}
+      {!!fetchError && <View style={[styles.row, styles.info]}><AlertTriangle size={16} color="#264940" /><Text style={{ color: '#264940', fontSize: FontSize.sm, fontWeight: FontWeight.semibold, flex: 1 }}>{fetchError}</Text></View>}
 
       {shown.length === 0 ? (
         <View style={[styles.empty, { borderColor: c.border }]}>
@@ -161,7 +162,7 @@ export function ScholarshipsScreen() {
         </View>
       ) : shown.map((s) => {
         const saved = bookmarked.includes(s.id);
-        const [bg, fg] = CATEGORY_TONE[s.category] || ['#f5f3ff', '#6d28d9'];
+        const [bg, fg] = CATEGORY_TONE[s.category] || ['#f6f0f2', '#6d3f56'];
         const eligible = s.eligibilityScore >= 80;
         const deadline = s.deadlineNote || (s.deadline ? new Date(s.deadline).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Rolling / see website');
         return (
@@ -170,21 +171,21 @@ export function ScholarshipsScreen() {
               <View style={{ flex: 1, gap: 6 }}>
                 <View style={[styles.row, { flexWrap: 'wrap', gap: 6 }]}>
                   <Text style={[styles.badge, { backgroundColor: bg, color: fg }]}>{s.category}</Text>
-                  {!!s.eligibility && <Text style={[styles.badge, eligible ? { backgroundColor: '#dcfce7', color: '#15803d' } : { backgroundColor: '#fffbeb', color: '#b45309' }]}>{s.eligibility}</Text>}
+                  {!!s.eligibility && <Text style={[styles.badge, eligible ? { backgroundColor: '#dcfce7', color: '#15803d' } : { backgroundColor: '#fcf6ea', color: '#a96c15' }]}>{s.eligibility}</Text>}
                 </View>
                 <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.lg }}>{s.title}</Text>
                 <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{s.provider}</Text>
-                <View style={[styles.row, styles.badgeRow]}><CheckCircle2 size={11} color="#047857" /><Text style={{ color: '#047857', fontSize: 10, fontWeight: FontWeight.bold, flexShrink: 1 }}>{s.sourceName || 'National Scholarship Fund'} • {s.verificationStatus || (s.isSample ? 'SAMPLE' : 'UNVERIFIED')}{!s.retrievedAt && s.verifiedYear ? ` • checked ${s.verifiedYear}` : ''}</Text></View>
+                <View style={[styles.row, styles.badgeRow]}><CheckCircle2 size={11} color="#0d6349" /><Text style={{ color: '#0d6349', fontSize: 10, fontWeight: FontWeight.bold, flexShrink: 1 }}>{s.sourceName || 'National Scholarship Fund'} • {s.verificationStatus || (s.isSample ? 'SAMPLE' : 'UNVERIFIED')}{!s.retrievedAt && s.verifiedYear ? ` • checked ${s.verifiedYear}` : ''}</Text></View>
                 <SourceStamp sourceUrl={s.sourcePageUrl} retrievedAt={s.retrievedAt} freshnessStatus={s.freshnessStatus} color={c.muted} />
               </View>
               <TouchableOpacity onPress={() => toggleBookmark(s)} accessibilityLabel={saved ? 'Remove from saved bookmarks' : 'Save bookmark'} accessibilityState={{ selected: saved }}
-                style={[styles.bookmark, { borderColor: saved ? '#fde68a' : c.border, backgroundColor: saved ? '#fffbeb' : c.surface2 }]}>
-                <Bookmark size={16} color={saved ? '#d97706' : c.muted} fill={saved ? '#d97706' : 'transparent'} />
+                style={[styles.bookmark, { borderColor: saved ? '#fde68a' : c.border, backgroundColor: saved ? '#fcf6ea' : c.surface2 }]}>
+                <Bookmark size={16} color={saved ? '#c9861f' : c.muted} fill={saved ? '#c9861f' : 'transparent'} />
               </TouchableOpacity>
             </View>
             <Text numberOfLines={2} style={{ color: c.text, fontSize: FontSize.sm, lineHeight: 20 }}>{s.description}</Text>
             <View style={[styles.facts, { backgroundColor: c.surface2, borderColor: c.border }]}>
-              {([['Award Value:', String(s.awardAmountPkr), '#047857'], ['Max Household Income:', `PKR ${s.maxFamilyIncomePkr.toLocaleString()}/mo`, c.text], ['Min Marks Needed:', `${s.minAcademicPct}%`, c.text], ['Deadline:', deadline, '#b45309']] as [string, string, string][]).map(([l, v, col]) => (
+              {([['Award Value:', String(s.awardAmountPkr), '#0d6349'], ['Max Household Income:', `PKR ${s.maxFamilyIncomePkr.toLocaleString()}/mo`, c.text], ['Min Marks Needed:', `${s.minAcademicPct}%`, c.text], ['Deadline:', deadline, '#a96c15']] as [string, string, string][]).map(([l, v, col]) => (
                 <View key={l} style={[styles.row, { justifyContent: 'space-between' }]}>
                   <View style={styles.row}>{l === 'Deadline:' && <Calendar size={13} color={c.muted} />}<Text style={{ color: c.muted, fontSize: FontSize.sm }}>{l}</Text></View>
                   <Text numberOfLines={1} style={{ color: col, fontSize: FontSize.sm, fontWeight: FontWeight.bold, flexShrink: 1, textAlign: 'right' }}>{v}</Text>
@@ -208,12 +209,12 @@ const styles = StyleSheet.create({
   content:   { padding: Spacing.lg, paddingBottom: 100, gap: Spacing.md },
   card:      { borderWidth: 1, borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.sm },
   row:       { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  heroIcon:  { width: 54, height: 54, borderRadius: 16, backgroundColor: '#fbbf24', alignItems: 'center', justifyContent: 'center' },
+  heroIcon:  { width: 54, height: 54, borderRadius: 16, backgroundColor: '#f0b75a', alignItems: 'center', justifyContent: 'center' },
   pill:      { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, backgroundColor: 'rgba(16,185,129,0.1)', borderWidth: 1, borderColor: 'rgba(16,185,129,0.2)' },
-  pillText:  { color: '#059669', fontSize: 11, fontWeight: FontWeight.bold },
+  pillText:  { color: '#0f7a58', fontSize: 11, fontWeight: FontWeight.bold },
   title:     { fontSize: FontSize.xl, fontWeight: FontWeight.extrabold },
   input:     { borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md, height: 44 },
-  info:      { padding: Spacing.md, borderRadius: Radius.lg, backgroundColor: '#eff6ff' },
+  info:      { padding: Spacing.md, borderRadius: Radius.lg, backgroundColor: '#eef3f2' },
   empty:     { borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius['2xl'], padding: Spacing['2xl'], alignItems: 'center', gap: 8 },
   ghostBtn:  { height: 38, paddingHorizontal: 14, borderRadius: Radius.lg, borderWidth: 1, justifyContent: 'center' },
   badge:     { paddingHorizontal: 8, paddingVertical: 3, borderRadius: Radius.md, overflow: 'hidden', fontSize: 11, fontWeight: FontWeight.bold },

@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { CalendarClock, ExternalLink, Pencil, X } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { Colors, FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { Card } from '../../components/Card';
 import { ClassHistory } from '../../components/ClassHistory';
 import { EducationLevelForm } from '../../components/EducationLevelForm';
@@ -116,7 +116,7 @@ export function PathwayScreen({ onNavigate }: { onNavigate?: (route: string) => 
         <>
           <View style={[styles.guideBox, { backgroundColor: dark ? 'rgba(16,185,129,0.12)' : '#ecfdf5', borderColor: dark ? 'rgba(16,185,129,0.3)' : '#d1fae5' }]}>
             <Text style={{ color: dark ? '#a7f3d0' : '#064e3b', fontWeight: FontWeight.bold, fontSize: FontSize.base }}>{guide.title}</Text>
-            <Text style={{ color: dark ? '#a7f3d0' : '#065f46', fontSize: FontSize.sm, marginTop: 4, lineHeight: 20 }}>{guide.summary}</Text>
+            <Text style={{ color: dark ? '#a7f3d0' : '#0e4f3c', fontSize: FontSize.sm, marginTop: 4, lineHeight: 20 }}>{guide.summary}</Text>
           </View>
 
           <Card dark={dark} style={styles.card}>
@@ -183,7 +183,7 @@ export function PathwayScreen({ onNavigate }: { onNavigate?: (route: string) => 
 const styles = StyleSheet.create({
   center:    { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content:   { padding: Spacing.lg, paddingBottom: 80, gap: Spacing.md },
-  title:     { fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
+  title:     { fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
   summary:   { fontSize: FontSize.sm, lineHeight: 20 },
   card:      { gap: Spacing.xs },
   cardTitle: { fontSize: FontSize.base, fontWeight: FontWeight.bold, marginBottom: 4 },

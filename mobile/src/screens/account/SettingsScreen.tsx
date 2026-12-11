@@ -14,7 +14,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { fetchProfile, updateProfile } from '../../api/careers';
 import { apiClient } from '../../api/client';
 import { SelectField } from '../../components/SelectField';
@@ -24,7 +24,7 @@ import { normalizeStream, streamsForLevel } from '../../config/access';
 import { skillSuggestionsForLevel } from '../../config/classSuggestions';
 import { cleanPersonName, nameProblem, passwordProblem, phoneProblem } from '../../auth/accountRules';
 
-const GREEN = '#10b981';
+const GREEN = '#179068';
 
 const PROVINCE_OPTIONS = [
   { value: 'Punjab', label: 'Punjab' },
@@ -223,7 +223,7 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (route: string) =>
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: c.text, fontSize: FontSize['2xl'], fontWeight: FontWeight.semibold }}>Settings</Text>
+          <Text style={{ color: c.text, fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.semibold }}>Settings</Text>
           <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{isMentor ? 'Your mentor profile, account and preferences.' : 'Your profile, account and preferences.'}</Text>
         </View>
         <SaveStateBadge state={saveState} dirty={isDirty} onSave={handleSave} />
@@ -261,7 +261,7 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (route: string) =>
                   {photoBusy ? <ActivityIndicator size="small" color={c.text} /> : <Upload size={14} color={c.text} />}
                   <Text style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.medium }}>{photoUrl ? 'Change photo' : 'Upload photo'}</Text>
                 </TouchableOpacity>
-                {!!photoError && <Text style={{ color: '#dc2626', fontSize: FontSize.xs }}>{photoError}</Text>}
+                {!!photoError && <Text style={{ color: '#9c4430', fontSize: FontSize.xs }}>{photoError}</Text>}
               </View>
             </View>
             <Field label="First name" value={form.firstName} onChange={(v) => set('firstName', v)} error={errors.firstName} Icon={User} />
@@ -280,7 +280,7 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (route: string) =>
 
           {isMentor ? (
             <View style={card}>
-              <SectionHeader Icon={Briefcase} title="Mentor profile" subtitle="What students see when they look for a mentor" color="#2563eb" />
+              <SectionHeader Icon={Briefcase} title="Mentor profile" subtitle="What students see when they look for a mentor" color="#2f5a51" />
               <Field label="Headline" value={form.mentor.headline} onChange={(v) => setMentor('headline', v)} Icon={Sparkles} placeholder="e.g. Software engineer helping ICS students into CS" />
               <Field label="Organisation / institution" value={form.mentor.organization} onChange={(v) => setMentor('organization', v)} Icon={Briefcase} />
               <Field label="Years of experience" value={form.mentor.yearsExperience} onChange={(v) => setMentor('yearsExperience', v)} Icon={Calendar} keyboard="numeric" />
@@ -293,7 +293,7 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (route: string) =>
             </View>
           ) : (
             <View style={card}>
-              <SectionHeader Icon={GraduationCap} title="Education" subtitle="Your class, stream and school" color="#2563eb" />
+              <SectionHeader Icon={GraduationCap} title="Education" subtitle="Your class, stream and school" color="#2f5a51" />
               {(edu?.levelLabel || form.preferredStream || form.institution) ? (
                 <View style={[styles.eduSummary, { backgroundColor: 'rgba(37,99,235,0.06)', borderColor: 'rgba(37,99,235,0.2)' }]}>
                   <Text style={{ color: c.text, fontWeight: FontWeight.semibold, fontSize: FontSize.sm }}>{edu?.levelLabel || 'Class not set'}{form.preferredStream ? ` · ${normalizeStream(form.preferredStream)}` : ''}</Text>
@@ -322,7 +322,7 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (route: string) =>
           )}
 
           <View style={card}>
-            <SectionHeader Icon={Languages} title="About you" subtitle={isMentor ? 'A short introduction for students' : 'A short introduction for mentors'} color="#2563eb" />
+            <SectionHeader Icon={Languages} title="About you" subtitle={isMentor ? 'A short introduction for students' : 'A short introduction for mentors'} color="#2f5a51" />
             <Text style={[styles.label, { color: c.muted }]}>Bio ({form.bio.length}/{isMentor ? 600 : 280})</Text>
             <TextInput value={form.bio} onChangeText={(v) => set('bio', v)} multiline maxLength={isMentor ? 600 : 280}
               style={[styles.input, { minHeight: 96, textAlignVertical: 'top', paddingTop: 10, color: c.text, borderColor: c.border, backgroundColor: c.surface2 }]} accessibilityLabel="Bio" />
@@ -334,7 +334,7 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (route: string) =>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>Profile Settings</Text>
-                  {isDirty && saveState !== 'saving' && <View style={styles.unsaved}><Text style={{ color: '#b45309', fontSize: 10, fontWeight: FontWeight.bold }}>Unsaved</Text></View>}
+                  {isDirty && saveState !== 'saving' && <View style={styles.unsaved}><Text style={{ color: '#a96c15', fontSize: 10, fontWeight: FontWeight.bold }}>Unsaved</Text></View>}
                 </View>
                 <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Changes are saved to your account and also show on the website.</Text>
               </View>
@@ -351,7 +351,7 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (route: string) =>
         <View style={{ gap: Spacing.lg }}>
           {prefNotice && <Banner tone={prefNotice.tone === 'error' ? 'error' : 'ok'} text={prefNotice.text} />}
           <View style={card}>
-            <SectionHeader Icon={Settings2} title="Appearance & language" subtitle="Applied straight away and remembered on every device you sign in on" color="#2563eb" />
+            <SectionHeader Icon={Settings2} title="Appearance & language" subtitle="Applied straight away and remembered on every device you sign in on" color="#2f5a51" />
             <Text style={[styles.label, { color: c.muted }]}>Theme</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               {[{ id: 'light' as const, label: 'Light', I: Sun }, { id: 'dark' as const, label: 'Dark', I: Moon }].map(({ id, label, I }) => {
@@ -359,7 +359,7 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (route: string) =>
                 return (
                   <TouchableOpacity key={id} onPress={() => { setPreference(id); void savePrefs({ theme: id }); }} accessibilityRole="radio" accessibilityState={{ checked: on }}
                     style={[styles.choice, on ? styles.choiceOn : { borderColor: c.border }]}>
-                    <I size={15} color={on ? '#047857' : c.text} /><Text style={{ color: on ? '#047857' : c.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>{label}</Text>
+                    <I size={15} color={on ? '#0d6349' : c.text} /><Text style={{ color: on ? '#0d6349' : c.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>{label}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -371,7 +371,7 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (route: string) =>
                 return (
                   <TouchableOpacity key={id} onPress={() => { setLanguage(id); void savePrefs({ language: id }); }} accessibilityRole="radio" accessibilityState={{ checked: on }}
                     style={[styles.choice, on ? styles.choiceOn : { borderColor: c.border }]}>
-                    <Languages size={15} color={on ? '#047857' : c.text} /><Text style={{ color: on ? '#047857' : c.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>{label}</Text>
+                    <Languages size={15} color={on ? '#0d6349' : c.text} /><Text style={{ color: on ? '#0d6349' : c.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>{label}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -379,7 +379,7 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (route: string) =>
           </View>
 
           <View style={card}>
-            <SectionHeader Icon={Bell} title="Notifications" subtitle="Changes save automatically" color="#d97706" />
+            <SectionHeader Icon={Bell} title="Notifications" subtitle="Changes save automatically" color="#c9861f" />
             <Toggle Icon={Bell} checked={form.preferences.inAppAlerts !== false} onChange={(v) => savePrefs({ inAppAlerts: v })}
               label="Pop-up alerts in NexStep" description="Show calendar reminders and new messages as pop-ups while NexStep is open. They always stay in the bell." />
             <Toggle Icon={Mail} checked={form.preferences.emailNotif !== false} onChange={(v) => savePrefs({ emailNotif: v })}
@@ -393,7 +393,7 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (route: string) =>
             <Toggle Icon={Sparkles} checked={form.preferences.marketingOptin === true} onChange={(v) => savePrefs({ marketingOptin: v })}
               label="Product updates" description="Occasional emails about new NexStep features." />
             {serverProfile && serverProfile.emailDelivery === false && (
-              <View style={{ flexDirection: 'row', gap: 6 }}><AlertCircle size={14} color="#b45309" style={{ marginTop: 2 }} /><Text style={{ color: '#b45309', fontSize: FontSize.xs, flex: 1 }}>Email sending is not set up on this server yet, so emails are not sent for now. Your choices are saved and apply once it is.</Text></View>
+              <View style={{ flexDirection: 'row', gap: 6 }}><AlertCircle size={14} color="#a96c15" style={{ marginTop: 2 }} /><Text style={{ color: '#a96c15', fontSize: FontSize.xs, flex: 1 }}>Email sending is not set up on this server yet, so emails are not sent for now. Your choices are saved and apply once it is.</Text></View>
             )}
           </View>
         </View>
@@ -402,8 +402,8 @@ export function SettingsScreen({ onNavigate }: { onNavigate?: (route: string) =>
       {notice && (
         <View style={[styles.notice, { backgroundColor: notice.tone === 'success' ? 'rgba(16,185,129,0.1)' : 'rgba(239,68,68,0.1)', borderColor: notice.tone === 'success' ? 'rgba(16,185,129,0.35)' : 'rgba(239,68,68,0.35)' }]} accessibilityRole={notice.tone === 'error' ? 'alert' : undefined}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {notice.tone === 'success' ? <CheckCircle2 size={18} color="#047857" /> : <AlertCircle size={18} color="#b91c1c" />}
-            <Text style={{ color: notice.tone === 'success' ? '#047857' : '#b91c1c', fontWeight: FontWeight.bold, flex: 1 }}>{notice.title}</Text>
+            {notice.tone === 'success' ? <CheckCircle2 size={18} color="#0d6349" /> : <AlertCircle size={18} color="#7f3829" />}
+            <Text style={{ color: notice.tone === 'success' ? '#0d6349' : '#7f3829', fontWeight: FontWeight.bold, flex: 1 }}>{notice.title}</Text>
             <TouchableOpacity onPress={() => { setNotice(null); if (saveState === 'saved' || saveState === 'error') setSaveState('idle'); }} accessibilityLabel="Close"><X size={18} color={c.muted} /></TouchableOpacity>
           </View>
           <Text style={{ color: c.text, fontSize: FontSize.sm }}>{notice.message}</Text>
@@ -459,7 +459,7 @@ function AccountTab({ clerkUser, logout }: { clerkUser: any; logout: () => Promi
           {hasPassword && <TextInput value={cur} onChangeText={setCur} secureTextEntry placeholder="Current password" placeholderTextColor={c.muted} style={input} autoComplete="current-password" accessibilityLabel="Current password" />}
           <TextInput value={pw} onChangeText={setPw} secureTextEntry placeholder="New password" placeholderTextColor={c.muted} style={input} autoComplete="new-password" accessibilityLabel="New password" />
           <TextInput value={pw2} onChangeText={setPw2} secureTextEntry placeholder="Confirm new password" placeholderTextColor={c.muted} style={input} autoComplete="new-password" accessibilityLabel="Confirm new password" />
-          {msg && <Text style={{ color: msg.tone === 'ok' ? '#047857' : '#b91c1c', fontSize: FontSize.sm }} accessibilityRole={msg.tone === 'error' ? 'alert' : undefined}>{msg.text}</Text>}
+          {msg && <Text style={{ color: msg.tone === 'ok' ? '#0d6349' : '#7f3829', fontSize: FontSize.sm }} accessibilityRole={msg.tone === 'error' ? 'alert' : undefined}>{msg.text}</Text>}
           <TouchableOpacity onPress={changePassword} disabled={busy} style={[styles.primaryBtn, busy && { opacity: 0.6 }]}>
             {busy ? <ActivityIndicator size="small" color="#fff" /> : <Save size={15} color="#fff" />}<Text style={styles.primaryText}>Save password</Text>
           </TouchableOpacity>
@@ -488,9 +488,9 @@ function Toggle({ checked, onChange, label, description, Icon }: { checked: bool
 
 function SaveStateBadge({ state, dirty, onSave }: { state: string; dirty: boolean; onSave: () => void }) {
   const { colors: c } = useTheme();
-  if (state === 'saved') return <View style={[styles.badge, { backgroundColor: 'rgba(16,185,129,0.1)' }]}><CheckCircle2 size={13} color="#047857" /><Text style={{ color: '#047857', fontSize: 11, fontWeight: FontWeight.bold }}>All changes saved</Text></View>;
+  if (state === 'saved') return <View style={[styles.badge, { backgroundColor: 'rgba(16,185,129,0.1)' }]}><CheckCircle2 size={13} color="#0d6349" /><Text style={{ color: '#0d6349', fontSize: 11, fontWeight: FontWeight.bold }}>All changes saved</Text></View>;
   if (state === 'saving') return <View style={[styles.badge, { backgroundColor: c.surface2 }]}><ActivityIndicator size="small" color={c.muted} /><Text style={{ color: c.muted, fontSize: 11, fontWeight: FontWeight.bold }}>Saving…</Text></View>;
-  if (dirty) return <TouchableOpacity onPress={onSave} style={[styles.badge, { backgroundColor: '#059669' }]}><Save size={13} color="#fff" /><Text style={{ color: '#fff', fontSize: 11, fontWeight: FontWeight.bold }}>Save Changes</Text></TouchableOpacity>;
+  if (dirty) return <TouchableOpacity onPress={onSave} style={[styles.badge, { backgroundColor: '#0f7a58' }]}><Save size={13} color="#fff" /><Text style={{ color: '#fff', fontSize: 11, fontWeight: FontWeight.bold }}>Save Changes</Text></TouchableOpacity>;
   return <View style={[styles.badge, { backgroundColor: c.surface2 }]}><CheckCircle2 size={13} color={c.muted} /><Text style={{ color: c.muted, fontSize: 11, fontWeight: FontWeight.bold }}>Up to date</Text></View>;
 }
 
@@ -498,8 +498,8 @@ function Banner({ tone, text }: { tone: 'ok' | 'error'; text: string }) {
   const ok = tone === 'ok';
   return (
     <View style={[styles.banner, { backgroundColor: ok ? 'rgba(16,185,129,0.08)' : 'rgba(239,68,68,0.08)', borderColor: ok ? 'rgba(16,185,129,0.3)' : 'rgba(239,68,68,0.3)' }]} accessibilityRole={ok ? undefined : 'alert'}>
-      {ok ? <CheckCircle2 size={15} color="#047857" /> : <AlertCircle size={15} color="#b91c1c" />}
-      <Text style={{ color: ok ? '#047857' : '#b91c1c', fontSize: FontSize.sm, flex: 1 }}>{text}</Text>
+      {ok ? <CheckCircle2 size={15} color="#0d6349" /> : <AlertCircle size={15} color="#7f3829" />}
+      <Text style={{ color: ok ? '#0d6349' : '#7f3829', fontSize: FontSize.sm, flex: 1 }}>{text}</Text>
     </View>
   );
 }
@@ -516,7 +516,7 @@ const styles = StyleSheet.create({
   avatar: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   avatarImg: { width: 64, height: 64 },
   ghostBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: 12, paddingVertical: 7 },
-  primaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40, borderRadius: Radius.lg, backgroundColor: '#059669', paddingHorizontal: 14 },
+  primaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40, borderRadius: Radius.lg, backgroundColor: '#0f7a58', paddingHorizontal: 14 },
   primaryText: { color: '#fff', fontSize: FontSize.sm, fontWeight: FontWeight.semibold },
   secIcon: { width: 36, height: 36, borderRadius: Radius.lg, alignItems: 'center', justifyContent: 'center' },
   eduSummary: { borderWidth: 1, borderRadius: Radius.xl, padding: Spacing.md, gap: 2 },

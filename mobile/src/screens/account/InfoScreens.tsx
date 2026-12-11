@@ -8,13 +8,13 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Activi
 import { Compass, Lock, FileText, Mail, Send, CheckCircle2, GraduationCap } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { apiClient } from '../../api/client';
 import { fetchProfile } from '../../api/careers';
 import { emailProblem, nameProblem } from '../../auth/accountRules';
 
 type Nav = { onNavigate?: (route: string) => void };
-const GREEN = '#059669';
+const GREEN = '#0f7a58';
 
 function Page({ icon: Icon, eyebrow, title, intro, children }: { icon: LucideIcon; eyebrow: string; title: string; intro?: string; children: React.ReactNode }) {
   const { colors: c } = useTheme();
@@ -22,7 +22,7 @@ function Page({ icon: Icon, eyebrow, title, intro, children }: { icon: LucideIco
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={{ gap: 8 }}>
         <View style={styles.row}><Icon size={16} color={GREEN} /><Text style={{ color: GREEN, fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>{eyebrow}</Text></View>
-        <Text style={{ color: c.text, fontSize: FontSize['2xl'], fontWeight: FontWeight.bold, lineHeight: 32 }}>{title}</Text>
+        <Text style={{ color: c.text, fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.bold, lineHeight: 32 }}>{title}</Text>
         {!!intro && <Text style={{ color: c.muted, fontSize: FontSize.base, lineHeight: 24 }}>{intro}</Text>}
       </View>
       {children}
@@ -233,7 +233,7 @@ export function ContactScreen({ onNavigate }: Nav) {
     } finally { setBusy(false); }
   };
 
-  const input = (k: Field, extra?: object) => [styles.input, { borderColor: show(k) ? '#ef4444' : c.border, backgroundColor: c.surface, color: c.text }, extra];
+  const input = (k: Field, extra?: object) => [styles.input, { borderColor: show(k) ? '#b9533a' : c.border, backgroundColor: c.surface, color: c.text }, extra];
 
   return (
     <Page icon={Mail} eyebrow="Contact us" title="Send the NexStep team a message"
@@ -295,6 +295,6 @@ const styles = StyleSheet.create({
   btn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, height: 44, borderRadius: Radius.xl },
   label: { fontSize: FontSize.xs, fontWeight: FontWeight.semibold },
   input: { borderWidth: 1, borderRadius: Radius.xl, paddingHorizontal: 14, paddingVertical: 11, fontSize: FontSize.sm },
-  err: { color: '#dc2626', fontSize: FontSize.xs },
-  errBox: { backgroundColor: '#fef2f2', padding: 10, borderRadius: Radius.lg, overflow: 'hidden' },
+  err: { color: '#9c4430', fontSize: FontSize.xs },
+  errBox: { backgroundColor: '#fbf0ec', padding: 10, borderRadius: Radius.lg, overflow: 'hidden' },
 });

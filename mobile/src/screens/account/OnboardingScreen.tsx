@@ -12,7 +12,7 @@ import {
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
-import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { fetchProfile, updateProfile } from '../../api/careers';
 import { SelectField } from '../../components/SelectField';
 import { InstitutionField } from '../../components/InstitutionField';
@@ -21,7 +21,7 @@ import { normalizeStream, normalizeProvince, streamsForLevel } from '../../confi
 import { careerSuggestionsForLevel, skillSuggestionsForLevel } from '../../config/classSuggestions';
 import { amountProblem, cleanPersonName, nameProblem, percentProblem, phoneProblem } from '../../auth/accountRules';
 
-const GREEN = '#059669';
+const GREEN = '#0f7a58';
 const PROVINCE_OPTIONS = [
   { value: 'Punjab', label: 'Punjab' },
   { value: 'Sindh', label: 'Sindh' },
@@ -204,7 +204,7 @@ export function OnboardingScreen({ onNavigate }: { onNavigate?: (route: string) 
           <View style={styles.heroIcon}><Sparkles size={26} color="#fff" /></View>
           <View style={{ flex: 1, gap: 6 }}>
             <View style={styles.heroPill}><Compass size={12} color="#6ee7b7" /><Text style={{ color: '#6ee7b7', fontSize: 11, fontWeight: FontWeight.bold }}>Setup Wizard · Profile</Text></View>
-            <Text style={{ color: '#fff', fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold }}>Tell us about yourself</Text>
+            <Text style={{ color: '#fff', fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold }}>Tell us about yourself</Text>
           </View>
         </View>
         <Text style={{ color: '#cbd5e1', fontSize: FontSize.sm, lineHeight: 20 }}>Fill in a few details to build your personalized career roadmap. We'll use this to match you with careers, skills, and opportunities across Pakistan.</Text>
@@ -230,7 +230,7 @@ export function OnboardingScreen({ onNavigate }: { onNavigate?: (route: string) 
               {photoBusy ? <ActivityIndicator size="small" color={c.text} /> : <Upload size={14} color={c.text} />}
               <Text style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{photoBusy ? 'Saving…' : avatarUrl ? 'Change photo' : 'Choose file'}</Text>
             </TouchableOpacity>
-            {!!photoError && <Text style={{ color: '#dc2626', fontSize: FontSize.xs }} accessibilityRole="alert">{photoError}</Text>}
+            {!!photoError && <Text style={{ color: '#9c4430', fontSize: FontSize.xs }} accessibilityRole="alert">{photoError}</Text>}
           </View>
         </View>
         <Field label="First Name" value={form.firstName} onChange={(v) => set('firstName', v)} error={errors.firstName} Icon={User} placeholder="e.g. Muhammad" />
@@ -242,7 +242,7 @@ export function OnboardingScreen({ onNavigate }: { onNavigate?: (route: string) 
       </View>
 
       <View style={card}>
-        <SectionHeader Icon={GraduationCap} title="Education Background" subtitle="Your current academic standing" color="#2563eb" />
+        <SectionHeader Icon={GraduationCap} title="Education Background" subtitle="Your current academic standing" color="#2f5a51" />
         {(levelLabel || form.stream || form.institution) ? (
           <View style={[styles.eduSummary, { backgroundColor: 'rgba(37,99,235,0.06)', borderColor: 'rgba(37,99,235,0.2)' }]}>
             <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>{levelLabel || 'Class not set'}{form.stream ? ` · ${form.stream}` : ''}</Text>
@@ -269,7 +269,7 @@ export function OnboardingScreen({ onNavigate }: { onNavigate?: (route: string) 
       </View>
 
       <View style={card}>
-        <SectionHeader Icon={Target} title="Career Goals & Profile" subtitle="Shape your personalized NexStep roadmap" color="#d97706" />
+        <SectionHeader Icon={Target} title="Career Goals & Profile" subtitle="Shape your personalized NexStep roadmap" color="#c9861f" />
         <Field label="Target Career (Where do you want to be in 5 years?)" value={form.targetCareer} onChange={(v) => set('targetCareer', v)} Icon={Briefcase} placeholder="e.g. Software Engineer, Doctor, Architect…" />
         {!form.targetCareer.trim() && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: -4 }}>
@@ -290,7 +290,7 @@ export function OnboardingScreen({ onNavigate }: { onNavigate?: (route: string) 
       <View style={[card, { gap: Spacing.sm }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>Profile Progress</Text>
-          {isDirty && <View style={styles.unsaved}><Text style={{ color: '#b45309', fontSize: 10, fontWeight: FontWeight.bold }}>Unsaved changes</Text></View>}
+          {isDirty && <View style={styles.unsaved}><Text style={{ color: '#a96c15', fontSize: 10, fontWeight: FontWeight.bold }}>Unsaved changes</Text></View>}
         </View>
         <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Save your info and we'll generate a personalized career roadmap for you.</Text>
         <TouchableOpacity onPress={handleSave} disabled={saveState === 'saving'} style={[styles.primaryBtn, saveState === 'saving' && { opacity: 0.6 }]} accessibilityRole="button">
@@ -302,11 +302,11 @@ export function OnboardingScreen({ onNavigate }: { onNavigate?: (route: string) 
       <Modal visible={Boolean(notice)} transparent animationType="fade" onRequestClose={() => setNotice(null)}>
         <View style={styles.overlay}>
           <View style={[styles.noticeBox, { backgroundColor: c.surface }]} accessibilityRole={notice?.tone === 'error' ? 'alert' : undefined}>
-            {notice?.tone === 'success' ? <CheckCircle2 size={34} color={GREEN} /> : <AlertCircle size={34} color="#dc2626" />}
+            {notice?.tone === 'success' ? <CheckCircle2 size={34} color={GREEN} /> : <AlertCircle size={34} color="#9c4430" />}
             <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.lg, textAlign: 'center' }}>{notice?.title}</Text>
             <Text style={{ color: c.muted, fontSize: FontSize.sm, textAlign: 'center' }}>{notice?.message}</Text>
             <TouchableOpacity onPress={() => { const n = notice?.tone === 'success' ? notice.next : ''; setNotice(null); setSaveState('idle'); goNext(n); }}
-              style={[styles.primaryBtn, { alignSelf: 'stretch' }, notice?.tone === 'error' && { backgroundColor: '#dc2626' }]}>
+              style={[styles.primaryBtn, { alignSelf: 'stretch' }, notice?.tone === 'error' && { backgroundColor: '#9c4430' }]}>
               <Text style={{ color: '#fff', fontWeight: FontWeight.bold }}>{notice?.tone === 'success' ? 'Continue' : 'OK'}</Text>
             </TouchableOpacity>
           </View>
@@ -333,13 +333,13 @@ function SaveStateBadge({ state, dirty }: { state: string; dirty: boolean }) {
 
 const styles = StyleSheet.create({
   content: { padding: Spacing.lg, paddingBottom: 80, gap: Spacing.lg },
-  hero: { backgroundColor: '#0f172a', borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.md },
-  heroIcon: { width: 52, height: 52, borderRadius: Radius['2xl'], backgroundColor: '#10b981', alignItems: 'center', justifyContent: 'center' },
+  hero: { backgroundColor: '#12201a', borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.md },
+  heroIcon: { width: 52, height: 52, borderRadius: Radius['2xl'], backgroundColor: '#179068', alignItems: 'center', justifyContent: 'center' },
   heroPill: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(16,185,129,0.15)', borderWidth: 1, borderColor: 'rgba(16,185,129,0.3)' },
   card: { borderRadius: Radius['2xl'], borderWidth: 1, padding: Spacing.lg, gap: Spacing.md },
   label: { fontSize: 12, fontWeight: FontWeight.semibold },
   avatar: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
-  removeBtn: { position: 'absolute', right: -2, top: -2, width: 26, height: 26, borderRadius: 13, backgroundColor: '#dc2626', alignItems: 'center', justifyContent: 'center' },
+  removeBtn: { position: 'absolute', right: -2, top: -2, width: 26, height: 26, borderRadius: 13, backgroundColor: '#9c4430', alignItems: 'center', justifyContent: 'center' },
   ghostBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: 12, paddingVertical: 7 },
   readonly: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: Radius.xl, paddingHorizontal: Spacing.md, minHeight: 44 },
   eduSummary: { borderWidth: 1, borderRadius: Radius.xl, padding: Spacing.md, gap: 2 },

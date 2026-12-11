@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
   btn: {
     paddingVertical:   Spacing.md,
     paddingHorizontal: Spacing['2xl'],
-    borderRadius:      Radius.md,
+    borderRadius:      Radius.full,
     alignItems:        'center',
     justifyContent:    'center',
     minHeight:         48,   // WCAG touch target minimum

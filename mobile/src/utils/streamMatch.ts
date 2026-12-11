@@ -85,9 +85,14 @@ export function programmeEligible(programme: string, stream?: string | null) {
   return true;
 }
 
-/** Programmes this group can apply to, best matches first. Falls back to all if none qualify. */
+/** Every programme, direct routes for this group first. Nothing is hidden: a group is a route, not a wall. Same as the website. */
 export function programmesForStream(programmes: string[], stream?: string | null) {
-  const eligible = programmes.filter((p) => programmeEligible(p, stream));
-  const list = eligible.length ? eligible : programmes;
-  return [...list].sort((a, b) => Number(matchesStream(b, stream)) - Number(matchesStream(a, stream)));
+  const rank = (p: string) => (programmeEligible(p, stream) ? 2 : 0) + (matchesStream(p, stream) ? 1 : 0);
+  return [...programmes].sort((a, b) => rank(b) - rank(a));
+}
+
+/** Short note for a programme the group cannot enter directly ('' when it can). */
+export function programmeRouteNote(programme: string, stream?: string | null) {
+  if (programmeEligible(programme, stream)) return '';
+  return MEDICAL_PROGRAMME.test(programme) ? 'needs Pre-Medical subjects — long route' : 'needs Maths/Physics — bridge route';
 }

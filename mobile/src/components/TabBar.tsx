@@ -44,7 +44,7 @@ export function TabBar({
             accessibilityState={{ selected: active }}
             accessibilityLabel={shortOf(tab, language)}
           >
-            {active && <Animated.View entering={FadeInDown.duration(180)} layout={Layout.springify()} style={[styles.indicator, { backgroundColor: Colors.primary }]} />}
+            {active && <Animated.View entering={FadeInDown.duration(180)} layout={Layout.springify()} style={[styles.indicator, { backgroundColor: Colors.marigold }]} />}
             <Icon size={20} strokeWidth={active ? 2.6 : 1.8} color={active ? Colors.primary : c.muted} />
             <Text numberOfLines={1} style={[styles.label, { color: active ? Colors.primary : c.muted, fontWeight: active ? FontWeight.bold : FontWeight.normal }]}>
               {shortOf(tab, language)}
@@ -60,7 +60,7 @@ export function TabBar({
         accessibilityState={{ selected: moreActive }}
         accessibilityLabel={moreLabel}
       >
-        {moreActive && <Animated.View entering={FadeInDown.duration(180)} layout={Layout.springify()} style={[styles.indicator, { backgroundColor: Colors.primary }]} />}
+        {moreActive && <Animated.View entering={FadeInDown.duration(180)} layout={Layout.springify()} style={[styles.indicator, { backgroundColor: Colors.marigold }]} />}
         <LayoutGrid size={20} strokeWidth={moreActive ? 2.6 : 1.8} color={moreActive ? Colors.primary : c.muted} />
         <Text numberOfLines={1} style={[styles.label, { color: moreActive ? Colors.primary : c.muted, fontWeight: moreActive ? FontWeight.bold : FontWeight.normal }]}>
           {moreLabel}
@@ -71,7 +71,7 @@ export function TabBar({
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', borderTopWidth: 1, paddingTop: Spacing.sm, shadowColor: '#020617', shadowOffset: { width: 0, height: -6 }, shadowRadius: 18, shadowOpacity: 0.08, elevation: 16 },
+  bar: { flexDirection: 'row', borderTopWidth: 1, paddingTop: Spacing.sm, shadowColor: '#12201a', shadowOffset: { width: 0, height: -4 }, shadowRadius: 12, shadowOpacity: 0.05, elevation: 4 },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, minHeight: 54, position: 'relative' },
   indicator: { position: 'absolute', top: -Spacing.sm, width: 28, height: 3, borderRadius: Radius.full },
   label: { fontSize: FontSize.xs, maxWidth: 68 },

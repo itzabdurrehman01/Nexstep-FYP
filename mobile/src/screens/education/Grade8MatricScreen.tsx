@@ -3,13 +3,13 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Activi
 import { AlertTriangle, ArrowRight, Wrench } from 'lucide-react-native';
 import { SelectField } from '../../components/SelectField';
 import { useTheme } from '../../context/ThemeContext';
-import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { Colors, FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { apiClient } from '../../api/client';
 import { fetchProfile } from '../../api/careers';
 
-const GREEN = '#059669';
+const GREEN = '#0f7a58';
 
 interface Props {
   onNavigate?: (route: string) => void;
@@ -242,7 +242,7 @@ export function Grade8MatricScreen({ onNavigate }: Props) {
                   <Text style={[styles.recReason, { color: c.text }]}>{(matricResult.strongSubjects || []).map((x: any) => `${x.subject} ${x.marks}%`).join(', ') || 'None entered at this band.'}</Text>
                 </View>
                 <View style={[styles.recItem, { width: '48%', backgroundColor: c.surface2, borderColor: c.border }]}>
-                  <Text style={[styles.recFit, { color: '#d97706' }]}>Weak subjects (under 55%)</Text>
+                  <Text style={[styles.recFit, { color: '#c9861f' }]}>Weak subjects (under 55%)</Text>
                   <Text style={[styles.recReason, { color: c.text }]}>{(matricResult.weakSubjects || []).map((x: any) => `${x.subject} ${x.marks}%`).join(', ') || 'None under the BISE comfort line.'}</Text>
                 </View>
               </View>
@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
   content: { padding: Spacing.lg, gap: Spacing.md, paddingBottom: 40 },
   header: { gap: Spacing.xs },
   eyebrow: { color: Colors.primary, fontSize: FontSize.xs, letterSpacing: 1.2, fontWeight: FontWeight.extrabold },
-  title: { fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
+  title: { fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
   subtitle: { fontSize: FontSize.sm, lineHeight: 20 },
   tabSelector: { flexDirection: 'row', padding: 4, borderRadius: Radius.xl, borderWidth: 1, marginVertical: Spacing.xs },
   tabBtn: { flex: 1, paddingVertical: Spacing.sm, alignItems: 'center', borderRadius: Radius.lg },

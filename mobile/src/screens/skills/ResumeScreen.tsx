@@ -18,7 +18,7 @@ import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
 import { fetchProfile } from '../../api/careers';
 import { parseEmail, phoneProblem } from '../../auth/accountRules';
 
-const GREEN = '#059669';
+const GREEN = '#0f7a58';
 const STORE = new File(Paths.document, 'nexstep_resume_data.json');
 
 type Edu = { id: string; institution: string; degree: string; yearRange: string; cgpa: string; description: string };
@@ -58,11 +58,11 @@ function resumeHtml(r: Resume) {
   const contact = [p.email, p.phone, p.city, p.linkedin, p.portfolio].filter(Boolean).map(esc).join(' &nbsp;·&nbsp; ');
   const h2 = (t: string) => `<h2>${t}</h2>`;
   return `<html><head><meta name="viewport" content="width=device-width, initial-scale=1" /><style>
-    @page{size:A4;margin:16mm}body{font-family:Helvetica,Arial,sans-serif;color:#0f172a;font-size:12px}
-    h1{margin:0;font-size:28px;text-transform:uppercase;letter-spacing:-0.5px}.sub{color:#059669;font-weight:700;margin-top:4px}
-    .contact{color:#475569;margin:8px 0 14px;font-size:11px}h2{font-size:11px;letter-spacing:2px;text-transform:uppercase;border-bottom:1px solid #e2e8f0;padding-bottom:4px;margin:18px 0 8px}
-    .row{display:flex;justify-content:space-between;gap:12px}.b{font-weight:700}.m{color:#64748b}ul{margin:4px 0;padding-left:16px}
-    .tag{display:inline-block;background:#f1f5f9;border-radius:4px;padding:2px 6px;margin:2px;font-size:10px}.item{margin-bottom:10px}</style></head><body>
+    @page{size:A4;margin:16mm}body{font-family:Helvetica,Arial,sans-serif;color:#12201a;font-size:12px}
+    h1{margin:0;font-size:28px;text-transform:uppercase;letter-spacing:-0.5px}.sub{color:#0f7a58;font-weight:700;margin-top:4px}
+    .contact{color:#475569;margin:8px 0 14px;font-size:11px}h2{font-size:11px;letter-spacing:2px;text-transform:uppercase;border-bottom:1px solid #e4dccd;padding-bottom:4px;margin:18px 0 8px}
+    .row{display:flex;justify-content:space-between;gap:12px}.b{font-weight:700}.m{color:#5d6a63}ul{margin:4px 0;padding-left:16px}
+    .tag{display:inline-block;background:#efe8db;border-radius:4px;padding:2px 6px;margin:2px;font-size:10px}.item{margin-bottom:10px}</style></head><body>
     <h1>${esc(p.fullName || 'Your Name Here')}</h1>${p.jobTitle ? `<div class="sub">${esc(p.jobTitle)}</div>` : ''}<div class="contact">${contact}</div>
     ${r.objective ? h2('Professional Summary') + `<p>${esc(r.objective)}</p>` : ''}
     ${r.education.length ? h2('Education') + r.education.map((e) => `<div class="item"><div class="row"><div><div class="b">${esc(e.degree)}</div><div>${esc(e.institution)}</div></div><div class="m" style="text-align:right">${e.cgpa ? `<div>${esc(e.cgpa)}</div>` : ''}<div>${esc(e.yearRange)}</div></div></div>${e.description ? `<div class="m">${esc(e.description)}</div>` : ''}</div>`).join('') : ''}
@@ -173,8 +173,8 @@ export function ResumeScreen() {
       <Text style={styles.label}>{label}</Text>
       <TextInput value={value} onChangeText={onChange} placeholder={opts.placeholder} placeholderTextColor={c.muted} multiline={opts.multiline}
         keyboardType={opts.keyboard} autoCapitalize={opts.keyboard ? 'none' : 'sentences'} accessibilityLabel={label}
-        style={[...input, opts.multiline && { minHeight: 70, textAlignVertical: 'top' }, !!opts.error && { borderColor: '#dc2626' }]} />
-      {!!opts.error && <Text style={{ color: '#dc2626', fontSize: 11 }}>{opts.error}</Text>}
+        style={[...input, opts.multiline && { minHeight: 70, textAlignVertical: 'top' }, !!opts.error && { borderColor: '#9c4430' }]} />
+      {!!opts.error && <Text style={{ color: '#9c4430', fontSize: 11 }}>{opts.error}</Text>}
     </View>
   );
   const empty = (Icon: any, title: string, description: string) => (
@@ -182,7 +182,7 @@ export function ResumeScreen() {
   );
   const entry = (onRemove: () => void, label: string, children: React.ReactNode, key: string) => (
     <View key={key} style={[styles.entry, { borderColor: c.border, backgroundColor: c.surface2 }]}>
-      <TouchableOpacity onPress={onRemove} accessibilityLabel={label} style={styles.remove}><Trash2 size={14} color="#dc2626" /><Text style={{ color: '#dc2626', fontSize: 11, fontWeight: FontWeight.bold }}>Remove</Text></TouchableOpacity>
+      <TouchableOpacity onPress={onRemove} accessibilityLabel={label} style={styles.remove}><Trash2 size={14} color="#9c4430" /><Text style={{ color: '#9c4430', fontSize: 11, fontWeight: FontWeight.bold }}>Remove</Text></TouchableOpacity>
       <View style={styles.wrap}>{children}</View>
     </View>
   );
@@ -322,8 +322,8 @@ export function ResumeScreen() {
             <View style={styles.inline}>
               <Text style={{ color: '#fff', fontSize: FontSize.lg, fontWeight: FontWeight.extrabold }}>Resume Builder</Text>
               <View style={styles.inline}>
-                {saveStatus === 'saving' ? <Loader2 size={11} color="#94a3b8" /> : <Check size={11} color={saveStatus === 'saved' ? '#34d399' : '#94a3b8'} />}
-                <Text style={{ color: saveStatus === 'saved' ? '#34d399' : '#94a3b8', fontSize: 10, fontWeight: FontWeight.bold }}>{saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? 'Saved' : 'Auto-save enabled'}</Text>
+                {saveStatus === 'saving' ? <Loader2 size={11} color="#94a3b8" /> : <Check size={11} color={saveStatus === 'saved' ? '#4cc497' : '#94a3b8'} />}
+                <Text style={{ color: saveStatus === 'saved' ? '#4cc497' : '#94a3b8', fontSize: 10, fontWeight: FontWeight.bold }}>{saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? 'Saved' : 'Auto-save enabled'}</Text>
               </View>
             </View>
             <Text style={{ color: '#cbd5e1', fontSize: FontSize.xs }}>Professional A4 resumes tailored for admissions, internships &amp; jobs</Text>
@@ -347,11 +347,11 @@ export function ResumeScreen() {
         {!!printError && <Text style={{ color: '#fca5a5', fontSize: FontSize.xs }}>{printError}</Text>}
         {confirmReset && (
           <View style={styles.confirm}>
-            <View style={styles.inline}><AlertTriangle size={16} color="#fbbf24" /><Text style={{ color: '#fff', fontWeight: FontWeight.bold }}>Reset Resume Template?</Text></View>
+            <View style={styles.inline}><AlertTriangle size={16} color="#f0b75a" /><Text style={{ color: '#fff', fontWeight: FontWeight.bold }}>Reset Resume Template?</Text></View>
             <Text style={{ color: '#cbd5e1', fontSize: FontSize.xs }}>This will clear all your edits and restore the default template content.</Text>
             <View style={{ flexDirection: 'row', gap: 8 }}>
               <TouchableOpacity onPress={() => setConfirmReset(false)} style={styles.heroBtn}><Text style={styles.heroBtnText}>Cancel</Text></TouchableOpacity>
-              <TouchableOpacity onPress={reset} style={[styles.heroBtn, { backgroundColor: '#dc2626' }]}><Text style={styles.heroBtnText}>Yes, Reset</Text></TouchableOpacity>
+              <TouchableOpacity onPress={reset} style={[styles.heroBtn, { backgroundColor: '#9c4430' }]}><Text style={styles.heroBtnText}>Yes, Reset</Text></TouchableOpacity>
             </View>
           </View>
         )}
@@ -374,7 +374,7 @@ export function ResumeScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: Spacing.lg, paddingBottom: 80, gap: Spacing.md },
-  hero: { backgroundColor: '#0f172a', borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.md },
+  hero: { backgroundColor: '#12201a', borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.md },
   heroIcon: { width: 44, height: 44, borderRadius: Radius.xl, backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center' },
   segment: { flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: Radius.lg, padding: 3, alignSelf: 'flex-start' },
   segBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 6, borderRadius: Radius.md },
@@ -386,19 +386,19 @@ const styles = StyleSheet.create({
   count: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: 999, backgroundColor: 'rgba(16,185,129,0.12)' },
   inline: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, justifyContent: 'space-between' },
-  label: { color: '#64748b', fontSize: 11, fontWeight: FontWeight.bold },
+  label: { color: '#5d6a63', fontSize: 11, fontWeight: FontWeight.bold },
   input: { borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md, paddingVertical: 9, fontSize: FontSize.sm },
   empty: { alignItems: 'center', gap: 4, padding: Spacing.md, borderRadius: Radius.xl, borderWidth: 1, borderStyle: 'dashed' },
   entry: { borderWidth: 1, borderRadius: Radius.xl, padding: Spacing.md, gap: Spacing.sm },
   remove: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-end' },
   addBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius.xl, paddingVertical: 10 },
   tag: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999 },
-  paper: { backgroundColor: '#fff', borderRadius: Radius.lg, padding: Spacing.xl, gap: 4, borderWidth: 1, borderColor: '#e2e8f0' },
-  pName: { color: '#0f172a', fontSize: 24, fontWeight: FontWeight.extrabold, textTransform: 'uppercase' },
-  pH2: { color: '#0f172a', fontSize: 11, fontWeight: FontWeight.extrabold, letterSpacing: 1.6, textTransform: 'uppercase', borderBottomWidth: 1, borderBottomColor: '#e2e8f0', paddingBottom: 4, marginTop: 12, marginBottom: 4 },
+  paper: { backgroundColor: '#fff', borderRadius: Radius.lg, padding: Spacing.xl, gap: 4, borderWidth: 1, borderColor: '#e4dccd' },
+  pName: { color: '#12201a', fontSize: 24, fontWeight: FontWeight.extrabold, textTransform: 'uppercase' },
+  pH2: { color: '#12201a', fontSize: 11, fontWeight: FontWeight.extrabold, letterSpacing: 1.6, textTransform: 'uppercase', borderBottomWidth: 1, borderBottomColor: '#e4dccd', paddingBottom: 4, marginTop: 12, marginBottom: 4 },
   pText: { color: '#1e293b', fontSize: 12, lineHeight: 17 },
   pBold: { fontWeight: FontWeight.bold },
-  pMuted: { color: '#64748b', fontSize: 11 },
+  pMuted: { color: '#5d6a63', fontSize: 11 },
   pRow: { flexDirection: 'row', gap: 8, alignItems: 'flex-start' },
-  pTag: { color: '#334155', fontSize: 11, backgroundColor: '#f1f5f9', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
+  pTag: { color: '#334155', fontSize: 11, backgroundColor: '#efe8db', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 },
 });

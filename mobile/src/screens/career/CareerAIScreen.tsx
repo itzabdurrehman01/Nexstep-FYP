@@ -4,6 +4,7 @@
  * with the factor breakdown, strengths/gaps, degrees, pathway, target and compare.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { RouteChip, RouteNote } from '../../components/RouteNote';
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import {
   AlertCircle, ArrowRight, CheckCircle2, ChevronDown, Circle, Columns3, GraduationCap, Info, ListChecks,
@@ -14,16 +15,16 @@ import { setSkillGapCareer } from '../../api/features';
 import { ProgressRing } from '../../components/ProgressRing';
 import { PlanBadge, UpgradeCard, usePlan } from '../../components/Premium';
 import { useTheme } from '../../context/ThemeContext';
-import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { Colors, FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { useLiveRefresh } from '../../utils/liveData';
 
 const RIASEC: Record<string, string> = { R: 'Realistic', I: 'Investigative', A: 'Artistic', S: 'Social', E: 'Enterprising', C: 'Conventional' };
 type Sort = 'balanced' | 'interest' | 'marks';
 
 function tone(score: number) {
-  if (score >= 75) return '#10b981';
-  if (score >= 55) return '#3b82f6';
-  if (score >= 40) return '#f59e0b';
+  if (score >= 75) return '#179068';
+  if (score >= 55) return '#3f6f65';
+  if (score >= 40) return '#e3a03a';
   return '#94a3b8';
 }
 const errText = (e: any, fallback: string) => e?.response?.data?.error || fallback;
@@ -48,10 +49,11 @@ function MatchCard({ m, rank, isTarget, onTarget, onGap, selectable, selected, o
             <Text style={{ color: c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.medium }}>#{rank}</Text>
             <Text style={{ color: c.text, fontSize: FontSize.base, fontWeight: FontWeight.semibold }}>{car.title}</Text>
             {isTarget && (
-              <View style={styles.targetTag}><Star size={11} color="#047857" fill="#047857" /><Text style={{ color: '#047857', fontSize: FontSize.xs, fontWeight: FontWeight.medium }}>My target</Text></View>
+              <View style={styles.targetTag}><Star size={11} color="#0d6349" fill="#0d6349" /><Text style={{ color: '#0d6349', fontSize: FontSize.xs, fontWeight: FontWeight.medium }}>My target</Text></View>
             )}
           </View>
           <Text style={{ color: c.muted, fontSize: FontSize.xs, marginTop: 2 }}>{car.category} · {m.fit} · Interests {car.riasecCode}</Text>
+          {m.route ? <View style={{ marginTop: 4 }}><RouteChip kind={m.route.kind} /></View> : null}
           {!!car.description && <Text style={{ color: c.text, fontSize: FontSize.sm, marginTop: 6, lineHeight: 19 }}>{car.description}</Text>}
         </View>
       </View>
@@ -63,6 +65,7 @@ function MatchCard({ m, rank, isTarget, onTarget, onGap, selectable, selected, o
       )}
 
       <View style={{ gap: Spacing.sm }}>
+        {m.route && (m.route.kind === 'bridge' || m.route.kind === 'switch') ? <RouteNote route={m.route} textColor={c.text} mutedColor={c.muted} /> : null}
         {(m.factors || []).map((f: any) => (
           <View key={f.key}>
             <View style={styles.rowBetween}>
@@ -86,15 +89,15 @@ function MatchCard({ m, rank, isTarget, onTarget, onGap, selectable, selected, o
           {(m.strengths.length > 0 || m.gaps.length > 0) && (
             <>
               <View style={{ gap: 6 }}>
-                <Text style={[styles.overline, { color: '#047857' }]}>IN YOUR FAVOUR</Text>
+                <Text style={[styles.overline, { color: '#0d6349' }]}>IN YOUR FAVOUR</Text>
                 {m.strengths.length ? m.strengths.map((s: string, i: number) => (
                   <View key={i} style={styles.li}><CheckCircle2 size={15} color={Colors.primary} style={{ marginTop: 2 }} /><Text style={[styles.liText, { color: c.text }]}>{s}</Text></View>
                 )) : <Text style={{ color: c.muted, fontSize: FontSize.sm }}>Complete your profile to see your strengths.</Text>}
               </View>
               <View style={{ gap: 6 }}>
-                <Text style={[styles.overline, { color: '#b45309' }]}>TO WORK ON</Text>
+                <Text style={[styles.overline, { color: '#a96c15' }]}>TO WORK ON</Text>
                 {m.gaps.length ? m.gaps.map((s: string, i: number) => (
-                  <View key={i} style={styles.li}><Target size={15} color="#d97706" style={{ marginTop: 2 }} /><Text style={[styles.liText, { color: c.text }]}>{s}</Text></View>
+                  <View key={i} style={styles.li}><Target size={15} color="#c9861f" style={{ marginTop: 2 }} /><Text style={[styles.liText, { color: c.text }]}>{s}</Text></View>
                 )) : <Text style={{ color: c.muted, fontSize: FontSize.sm }}>Nothing major — keep going.</Text>}
               </View>
             </>
@@ -250,7 +253,7 @@ export function CareerAIScreen({ onNavigate }: { onNavigate: (r: string) => void
 
       {!!error && (
         <View style={styles.errorBox} accessibilityRole="alert">
-          <AlertCircle size={15} color="#b91c1c" /><Text style={{ color: '#b91c1c', fontSize: FontSize.sm, flex: 1 }}>{error}</Text>
+          <AlertCircle size={15} color="#7f3829" /><Text style={{ color: '#7f3829', fontSize: FontSize.sm, flex: 1 }}>{error}</Text>
         </View>
       )}
 
@@ -271,7 +274,7 @@ export function CareerAIScreen({ onNavigate }: { onNavigate: (r: string) => void
                     <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: s.done ? FontWeight.normal : FontWeight.medium }}>{s.label}</Text>
                     {!s.done && <Text style={{ color: c.muted, fontSize: FontSize.xs, marginTop: 2 }}>{s.hint}</Text>}
                   </View>
-                  {!s.done && <TouchableOpacity onPress={() => onNavigate(s.tab)}><Text style={{ color: '#047857', fontSize: FontSize.xs, fontWeight: FontWeight.medium }}>{s.action}</Text></TouchableOpacity>}
+                  {!s.done && <TouchableOpacity onPress={() => onNavigate(s.tab)}><Text style={{ color: '#0d6349', fontSize: FontSize.xs, fontWeight: FontWeight.medium }}>{s.action}</Text></TouchableOpacity>}
                 </View>
               ))}
             </View>
@@ -326,7 +329,7 @@ export function CareerAIScreen({ onNavigate }: { onNavigate: (r: string) => void
               )}
               {!isPremium && !data.limited && (
                 <TouchableOpacity onPress={() => onNavigate('pricing')} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Text style={{ color: '#047857', fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>Compare careers with Premium</Text><ArrowRight size={15} color="#047857" />
+                  <Text style={{ color: '#0d6349', fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>Compare careers with Premium</Text><ArrowRight size={15} color="#0d6349" />
                 </TouchableOpacity>
               )}
             </>
@@ -339,7 +342,7 @@ export function CareerAIScreen({ onNavigate }: { onNavigate: (r: string) => void
 
 const styles = StyleSheet.create({
   content:    { padding: Spacing.lg, paddingBottom: 100, gap: Spacing.md },
-  title:      { fontSize: FontSize['2xl'], fontWeight: FontWeight.semibold },
+  title:      { fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.semibold },
   card:       { borderWidth: 1, borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.md },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   bar:        { height: 6, borderRadius: 3, overflow: 'hidden', marginTop: 4 },
@@ -352,7 +355,7 @@ const styles = StyleSheet.create({
   primaryBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: Radius.lg, backgroundColor: Colors.primaryHover },
   primaryText:{ color: '#fff', fontSize: FontSize.sm, fontWeight: FontWeight.medium },
   ghostBtn:   { flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 14, borderRadius: Radius.lg, borderWidth: 1 },
-  errorBox:   { flexDirection: 'row', gap: 8, padding: Spacing.md, borderRadius: Radius.lg, backgroundColor: '#fef2f2' },
+  errorBox:   { flexDirection: 'row', gap: 8, padding: Spacing.md, borderRadius: Radius.lg, backgroundColor: '#fbf0ec' },
   loading:    { paddingVertical: 60, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
   empty:      { borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius['2xl'], paddingVertical: 50, alignItems: 'center', gap: 2 },
   chips:      { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

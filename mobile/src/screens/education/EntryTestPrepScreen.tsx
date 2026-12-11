@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { Colors, FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { Card } from '../../components/Card';
 import { apiClient } from '../../api/client';
 import { useLanguage } from '../../context/LanguageContext';
@@ -214,7 +214,7 @@ export function EntryTestPrepScreen() {
 const styles = StyleSheet.create({
   content: { padding: Spacing['2xl'], paddingBottom: 80, gap: Spacing.sm },
   eyebrow: { color: Colors.primary, fontSize: FontSize.xs, letterSpacing: 1.2, fontWeight: FontWeight.extrabold },
-  title: { fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
+  title: { fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
   label: { marginTop: Spacing.sm, fontWeight: FontWeight.bold },
   sessionRow: { flexDirection: 'row', alignItems: 'center', padding: Spacing.md, borderRadius: Radius.lg, borderWidth: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },

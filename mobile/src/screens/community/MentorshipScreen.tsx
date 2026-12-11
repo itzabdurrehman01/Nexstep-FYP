@@ -8,20 +8,20 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Activi
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { UserRound, CalendarPlus, Clock, Video, AlertCircle, CheckCircle2, X, Briefcase, Inbox } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { SelectField } from '../../components/SelectField';
 import { cancelMentorshipRequest, fetchMentorSessions, fetchMyMentors, requestMentorship } from '../../api/features';
 import { useLiveRefresh } from '../../utils/liveData';
 
-const GREEN = '#059669';
+const GREEN = '#0f7a58';
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
 const STATUS: Record<string, { label: string; bg: string; fg: string }> = {
-  requested: { label: 'Waiting for mentor', bg: '#fffbeb', fg: '#b45309' },
-  upcoming: { label: 'Confirmed', bg: '#ecfdf5', fg: '#047857' },
-  completed: { label: 'Completed', bg: '#f1f5f9', fg: '#334155' },
-  declined: { label: 'Declined', bg: '#fef2f2', fg: '#b91c1c' },
-  cancelled: { label: 'Cancelled', bg: '#fef2f2', fg: '#b91c1c' },
-  no_show: { label: 'Missed', bg: '#fef2f2', fg: '#b91c1c' },
+  requested: { label: 'Waiting for mentor', bg: '#fcf6ea', fg: '#a96c15' },
+  upcoming: { label: 'Confirmed', bg: '#ecfdf5', fg: '#0d6349' },
+  completed: { label: 'Completed', bg: '#efe8db', fg: '#334155' },
+  declined: { label: 'Declined', bg: '#fbf0ec', fg: '#7f3829' },
+  cancelled: { label: 'Cancelled', bg: '#fbf0ec', fg: '#7f3829' },
+  no_show: { label: 'Missed', bg: '#fbf0ec', fg: '#7f3829' },
 };
 const REQUEST_KINDS = [
   { id: 'session', label: 'Career session', hint: 'Subject choice, university, or career plan' },
@@ -81,9 +81,9 @@ function RequestForm({ mentor, onSent, onCancel, c }: { mentor: any; onSent: () 
         const on = kind === k.id;
         return (
           <TouchableOpacity key={k.id} onPress={() => setKind(k.id)} accessibilityState={{ selected: on }}
-            style={[styles.kind, { borderColor: on ? '#10b981' : c.border, backgroundColor: on ? '#ecfdf5' : 'transparent' }]}>
-            <Text style={{ color: on ? '#065f46' : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>{k.label}</Text>
-            <Text style={{ color: '#64748b', fontSize: FontSize.xs, marginTop: 2 }}>{k.hint}</Text>
+            style={[styles.kind, { borderColor: on ? '#179068' : c.border, backgroundColor: on ? '#ecfdf5' : 'transparent' }]}>
+            <Text style={{ color: on ? '#0e4f3c' : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>{k.label}</Text>
+            <Text style={{ color: '#5d6a63', fontSize: FontSize.xs, marginTop: 2 }}>{k.hint}</Text>
           </TouchableOpacity>
         );
       })}
@@ -106,7 +106,7 @@ function RequestForm({ mentor, onSent, onCancel, c }: { mentor: any; onSent: () 
         <Text style={[styles.label, { color: c.muted }]}>Message (optional)</Text>
         <TextInput value={message} onChangeText={setMessage} maxLength={1000} multiline textAlignVertical="top" style={[input, { minHeight: 76 }]} />
       </View>
-      {!!error && <Text accessibilityRole="alert" style={{ color: '#dc2626', fontSize: FontSize.sm }}>{error}</Text>}
+      {!!error && <Text accessibilityRole="alert" style={{ color: '#9c4430', fontSize: FontSize.sm }}>{error}</Text>}
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <TouchableOpacity onPress={submit} disabled={busy} style={[styles.btn, { backgroundColor: GREEN }, busy && { opacity: 0.6 }]}>
           {busy && <ActivityIndicator size="small" color="#fff" />}
@@ -146,18 +146,18 @@ export function MentorshipScreen() {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View>
-        <Text style={{ color: c.text, fontSize: FontSize['2xl'], fontWeight: FontWeight.semibold }}>Mentorship</Text>
+        <Text style={{ color: c.text, fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.semibold }}>Mentorship</Text>
         <Text style={{ color: c.muted, fontSize: FontSize.sm, marginTop: 4 }}>Request a career session, interview prep, or a mock interview with a mentor.</Text>
       </View>
 
       {!!error && (
-        <View style={[styles.banner, { backgroundColor: '#fef2f2' }]} accessibilityRole="alert">
-          <AlertCircle size={16} color="#b91c1c" style={{ marginTop: 2 }} /><Text style={{ flex: 1, color: '#b91c1c', fontSize: FontSize.sm }}>{error}</Text>
+        <View style={[styles.banner, { backgroundColor: '#fbf0ec' }]} accessibilityRole="alert">
+          <AlertCircle size={16} color="#7f3829" style={{ marginTop: 2 }} /><Text style={{ flex: 1, color: '#7f3829', fontSize: FontSize.sm }}>{error}</Text>
         </View>
       )}
       {!!notice && (
         <View style={[styles.banner, { backgroundColor: '#ecfdf5' }]}>
-          <CheckCircle2 size={16} color="#065f46" style={{ marginTop: 2 }} /><Text style={{ flex: 1, color: '#065f46', fontSize: FontSize.sm }}>{notice}</Text>
+          <CheckCircle2 size={16} color="#0e4f3c" style={{ marginTop: 2 }} /><Text style={{ flex: 1, color: '#0e4f3c', fontSize: FontSize.sm }}>{notice}</Text>
         </View>
       )}
 
@@ -178,14 +178,14 @@ export function MentorshipScreen() {
             <View style={{ flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start' }}>
               <View style={styles.avatar}>
                 {m.avatarUrl ? <Image source={{ uri: m.avatarUrl }} style={{ width: 48, height: 48 }} />
-                  : <Text style={{ color: '#047857', fontSize: FontSize.base, fontWeight: FontWeight.semibold }}>{String(m.name || '?').charAt(0).toUpperCase()}</Text>}
+                  : <Text style={{ color: '#0d6349', fontSize: FontSize.base, fontWeight: FontWeight.semibold }}>{String(m.name || '?').charAt(0).toUpperCase()}</Text>}
               </View>
               <View style={{ flex: 1 }}>
                 <Text style={{ color: c.text, fontSize: FontSize.base, fontWeight: FontWeight.semibold }}>{m.name}</Text>
                 {!!m.headline && <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{m.headline}</Text>}
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
-                  <Briefcase size={13} color="#64748b" />
-                  <Text style={{ color: '#64748b', fontSize: FontSize.xs }}>
+                  <Briefcase size={13} color="#5d6a63" />
+                  <Text style={{ color: '#5d6a63', fontSize: FontSize.xs }}>
                     {[m.organization, m.yearsExperience != null ? `${m.yearsExperience} years experience` : null].filter(Boolean).join(' · ') || 'Mentor'}
                   </Text>
                 </View>
@@ -198,7 +198,7 @@ export function MentorshipScreen() {
             )}
             {!!(m.availability || m.sessionMode) && (
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <Clock size={13} color="#64748b" /><Text style={{ color: '#64748b', fontSize: FontSize.xs }}>{[m.availability, m.sessionMode].filter(Boolean).join(' · ')}</Text>
+                <Clock size={13} color="#5d6a63" /><Text style={{ color: '#5d6a63', fontSize: FontSize.xs }}>{[m.availability, m.sessionMode].filter(Boolean).join(' · ')}</Text>
               </View>
             )}
             {requesting === m.id ? (
@@ -230,7 +230,7 @@ export function MentorshipScreen() {
                     <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>{s.topic}</Text>
                     <Text style={[styles.tag, { backgroundColor: st.bg, color: st.fg }]}>{st.label}</Text>
                   </View>
-                  <Text style={{ color: '#64748b', fontSize: FontSize.xs }}>{s.mentor?.name} · {fmt(s.scheduledAt)} · {s.durationMinutes} min</Text>
+                  <Text style={{ color: '#5d6a63', fontSize: FontSize.xs }}>{s.mentor?.name} · {fmt(s.scheduledAt)} · {s.durationMinutes} min</Text>
                   {!!s.mentorResponse && <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Mentor: {s.mentorResponse}</Text>}
                   {s.status === 'completed' && !!s.notes && <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Notes: {s.notes}</Text>}
                   <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -241,7 +241,7 @@ export function MentorshipScreen() {
                     )}
                     {['requested', 'upcoming'].includes(s.status) && (
                       <TouchableOpacity onPress={() => cancel(s)} style={styles.btn}>
-                        <X size={16} color="#dc2626" /><Text style={{ color: '#dc2626', fontSize: FontSize.sm }}>Cancel</Text>
+                        <X size={16} color="#9c4430" /><Text style={{ color: '#9c4430', fontSize: FontSize.sm }}>Cancel</Text>
                       </TouchableOpacity>
                     )}
                   </View>

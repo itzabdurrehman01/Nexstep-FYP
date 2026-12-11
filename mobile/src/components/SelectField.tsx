@@ -59,10 +59,10 @@ export function SelectField({ label, value, onChange, options, allLabel, placeho
                   <TouchableOpacity onPress={() => { onChange(item.value); setOpen(false); setQ(''); }} accessibilityState={{ selected: on }}
                     style={[styles.row, on && { backgroundColor: Colors.primary + '18' }]}>
                     <View style={{ flex: 1 }}>
-                      <Text style={{ color: on ? '#047857' : c.text, fontSize: FontSize.sm, fontWeight: on ? FontWeight.semibold : FontWeight.normal }}>{item.label}</Text>
+                      <Text style={{ color: on ? '#0d6349' : c.text, fontSize: FontSize.sm, fontWeight: on ? FontWeight.semibold : FontWeight.normal }}>{item.label}</Text>
                       {!!item.hint && <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{item.hint}</Text>}
                     </View>
-                    {on && <Check size={15} color="#047857" />}
+                    {on && <Check size={15} color="#0d6349" />}
                   </TouchableOpacity>
                 );
               }}
@@ -78,7 +78,7 @@ export function SampleDataNotice({ show = true, ur = false }: { show?: boolean; 
   if (!show) return null;
   return (
     <View style={styles.notice} accessibilityRole="text">
-      <Text style={{ color: '#92400e', fontSize: FontSize.xs, lineHeight: 17 }}>
+      <Text style={{ color: '#855413', fontSize: FontSize.xs, lineHeight: 17 }}>
         <Text style={{ fontWeight: FontWeight.semibold }}>{ur ? 'نمونہ ڈیٹا: ' : 'Sample data: '}</Text>
         {ur ? 'یہ معلومات ڈیمو کے لیے ہیں۔ فیس، میرٹ اور آخری تاریخیں سرکاری ویب سائٹ پر ضرور چیک کریں۔' : 'some items are demo content. Check fees, cut-offs and deadlines on the official website before applying.'}
       </Text>
@@ -93,5 +93,5 @@ const styles = StyleSheet.create({
   head:     { flexDirection: 'row', alignItems: 'center' },
   search:   { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md },
   row:      { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: Spacing.md, paddingVertical: 10, borderRadius: Radius.lg },
-  notice:   { borderRadius: Radius.lg, paddingHorizontal: Spacing.md, paddingVertical: 8, backgroundColor: '#fffbeb' },
+  notice:   { borderRadius: Radius.lg, paddingHorizontal: Spacing.md, paddingVertical: 8, backgroundColor: '#fcf6ea' },
 });

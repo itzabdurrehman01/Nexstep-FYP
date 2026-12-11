@@ -23,7 +23,7 @@ import {
   type Degree, type MatchProfile,
 } from '../../config/degreesData';
 
-const GREEN = '#059669';
+const GREEN = '#0f7a58';
 const MAX_COMPARE = 4;
 
 // Same lists as the website (and the backend's /api/degree-outcomes).
@@ -60,7 +60,7 @@ const SORTS: Record<string, (a: Degree, b: Degree) => number> = {
 
 const byId = (id: string) => DEGREES.find((d) => d.id === id);
 const DEGREE_OPTIONS = DEGREES.map((d) => ({ value: d.id, label: d.name, hint: d.field }));
-const demandColor = (d?: string) => (d === 'Very High' || d === 'High' ? ['#047857', 'rgba(16,185,129,0.12)'] : d === 'Medium' ? ['#b45309', 'rgba(245,158,11,0.14)'] : ['#64748b', 'rgba(100,116,139,0.12)']);
+const demandColor = (d?: string) => (d === 'Very High' || d === 'High' ? ['#0d6349', 'rgba(16,185,129,0.12)'] : d === 'Medium' ? ['#a96c15', 'rgba(245,158,11,0.14)'] : ['#5d6a63', 'rgba(100,116,139,0.12)']);
 
 type Profile = MatchProfile & { targetCareer?: string | null; education?: { stream?: string | null; program?: string | null; degree?: string | null } | null };
 
@@ -213,7 +213,7 @@ function TargetPanel({ profile, targetDegrees, onCompare, onNavigate, ur }: {
             style={[styles.box, { borderWidth: 1, borderColor: c.border }]} accessibilityRole="button">
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
               <Text style={{ color: c.text, fontWeight: FontWeight.bold, flex: 1 }}>{d.name}</Text>
-              <View style={[styles.badge, { backgroundColor: 'rgba(16,185,129,0.12)' }]}><Text style={{ color: '#047857', fontSize: 11, fontWeight: FontWeight.bold }}>{score}% fit</Text></View>
+              <View style={[styles.badge, { backgroundColor: 'rgba(16,185,129,0.12)' }]}><Text style={{ color: '#0d6349', fontSize: 11, fontWeight: FontWeight.bold }}>{score}% fit</Text></View>
             </View>
             <Text style={{ color: c.muted, fontSize: 11 }}>{d.field}</Text>
             {reasons.map((r) => (
@@ -225,7 +225,7 @@ function TargetPanel({ profile, targetDegrees, onCompare, onNavigate, ur }: {
           </TouchableOpacity>
         ))}
         {(!hasQuiz || !hasMarks) && (
-          <Text style={{ color: '#b45309', fontSize: 11 }}>{!hasQuiz ? 'Take the interest quiz' : 'Add your Matric / Inter marks in Settings'} for a closer match.</Text>
+          <Text style={{ color: '#a96c15', fontSize: 11 }}>{!hasQuiz ? 'Take the interest quiz' : 'Add your Matric / Inter marks in Settings'} for a closer match.</Text>
         )}
       </View>
     </>
@@ -406,7 +406,7 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 999, alignSelf: 'flex-start' },
   box: { borderRadius: Radius.xl, padding: Spacing.md, gap: 6 },
-  label: { color: '#64748b', fontSize: 11, fontWeight: FontWeight.extrabold, textTransform: 'uppercase' },
+  label: { color: '#5d6a63', fontSize: 11, fontWeight: FontWeight.extrabold, textTransform: 'uppercase' },
   chip: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, borderWidth: 1 },
   cta: { backgroundColor: GREEN, paddingHorizontal: 14, paddingVertical: 10, borderRadius: Radius.lg, alignItems: 'center', alignSelf: 'flex-start' },
   ghostBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', borderWidth: 1, paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.lg },

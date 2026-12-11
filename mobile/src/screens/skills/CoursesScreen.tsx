@@ -7,7 +7,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, ActivityIndicator, Linking } from 'react-native';
 import { BookOpen, Award, Search, Clock, Star, Sparkles, ExternalLink, Download, CheckCircle2, Play, AlertTriangle, GraduationCap } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { Card } from '../../components/Card';
 import { SelectField, SampleDataNotice } from '../../components/SelectField';
 import { fetchCourses } from '../../api/careers';
@@ -87,8 +87,8 @@ export function CoursesScreen() {
           <View style={styles.heroIcon}><BookOpen size={28} color="#020617" strokeWidth={2.25} /></View>
           <View style={{ flex: 1, gap: 6 }}>
             <View style={styles.heroPill}>
-              <Award size={13} color="#059669" />
-              <Text style={{ color: '#059669', fontSize: 11, fontWeight: FontWeight.bold }}>{courses.length} Certified Courses</Text>
+              <Award size={13} color="#0f7a58" />
+              <Text style={{ color: '#0f7a58', fontSize: 11, fontWeight: FontWeight.bold }}>{courses.length} Certified Courses</Text>
             </View>
             <Text style={[styles.h1, { color: c.text }]}>Certified Courses & Digital Skill Pathways</Text>
             <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>
@@ -109,12 +109,12 @@ export function CoursesScreen() {
 
       {!!fetchError && (
         <View style={styles.alert}>
-          <AlertTriangle size={20} color="#1d4ed8" />
+          <AlertTriangle size={20} color="#264940" />
           <Text style={{ flex: 1, color: '#1e3a8a', fontWeight: FontWeight.semibold, fontSize: FontSize.sm }}>{fetchError}</Text>
         </View>
       )}
 
-      {loading ? <ActivityIndicator color="#059669" size="large" /> : filteredCourses.length === 0 ? (
+      {loading ? <ActivityIndicator color="#0f7a58" size="large" /> : filteredCourses.length === 0 ? (
         <View style={{ alignItems: 'center', padding: Spacing.xl, gap: Spacing.sm }}>
           <GraduationCap size={36} color={c.muted} strokeWidth={1.8} />
           <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.base }}>No matching courses found</Text>
@@ -132,10 +132,10 @@ export function CoursesScreen() {
           <Card key={co.id} dark={dark} elevated style={styles.card}>
             <View style={{ flexDirection: 'row', gap: Spacing.sm, alignItems: 'flex-start' }}>
               <View style={{ flex: 1, gap: 4 }}>
-                <Text numberOfLines={1} style={[caps, { color: '#047857' }]}>{co.provider}</Text>
+                <Text numberOfLines={1} style={[caps, { color: '#0d6349' }]}>{co.provider}</Text>
                 <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.lg }}>{co.title}</Text>
               </View>
-              <Text style={[styles.badge, isFree ? { backgroundColor: '#d1fae5', color: '#065f46' } : { backgroundColor: '#e0f2fe', color: '#075985' }]}>{co.price}</Text>
+              <Text style={[styles.badge, isFree ? { backgroundColor: '#d1fae5', color: '#0e4f3c' } : { backgroundColor: '#e0f2fe', color: '#075985' }]}>{co.price}</Text>
             </View>
 
             <Text numberOfLines={2} style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>{co.description}</Text>
@@ -143,9 +143,9 @@ export function CoursesScreen() {
             <View style={[styles.metaRow, { borderTopColor: c.border }]}>
               <View style={styles.meta}><Clock size={15} color="#94a3b8" /><Text style={{ color: c.muted, fontSize: FontSize.sm }}>{co.duration}</Text></View>
               {co.rating > 0 && (
-                <View style={styles.meta}><Star size={15} color="#f59e0b" fill="#f59e0b" /><Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>{co.rating}</Text></View>
+                <View style={styles.meta}><Star size={15} color="#e3a03a" fill="#e3a03a" /><Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>{co.rating}</Text></View>
               )}
-              <View style={styles.meta}><Sparkles size={15} color="#10b981" /><Text style={{ color: c.muted, fontSize: FontSize.sm }}>{co.studentsCount ? `${co.studentsCount.toLocaleString()} Enrolled` : 'New course'}</Text></View>
+              <View style={styles.meta}><Sparkles size={15} color="#179068" /><Text style={{ color: c.muted, fontSize: FontSize.sm }}>{co.studentsCount ? `${co.studentsCount.toLocaleString()} Enrolled` : 'New course'}</Text></View>
             </View>
 
             <View style={{ gap: 6 }}>
@@ -184,15 +184,15 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   content: { padding: Spacing.lg, paddingBottom: 60, gap: Spacing.md },
   card: { padding: Spacing.lg, borderRadius: Radius['2xl'], gap: Spacing.md },
-  h1: { fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
+  h1: { fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
   heroIcon: { width: 56, height: 56, borderRadius: Radius['2xl'], backgroundColor: '#38bdf8', alignItems: 'center', justifyContent: 'center' },
   heroPill: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(16,185,129,0.1)', borderWidth: 1, borderColor: 'rgba(16,185,129,0.2)' },
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md },
-  alert: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center', padding: Spacing.md, borderRadius: Radius.xl, backgroundColor: '#eff6ff', borderWidth: 1, borderColor: '#bfdbfe' },
+  alert: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center', padding: Spacing.md, borderRadius: Radius.xl, backgroundColor: '#eef3f2', borderWidth: 1, borderColor: '#bfdbfe' },
   badge: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, fontSize: FontSize.xs, fontWeight: FontWeight.bold, overflow: 'hidden' },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.md, paddingTop: Spacing.sm, borderTopWidth: 1 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   footer: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: Spacing.sm, paddingTop: Spacing.md, borderTopWidth: 1 },
-  primaryBtn: { backgroundColor: '#059669', borderRadius: Radius.lg, paddingHorizontal: Spacing.md, paddingVertical: 8 },
+  primaryBtn: { backgroundColor: '#0f7a58', borderRadius: Radius.lg, paddingHorizontal: Spacing.md, paddingVertical: 8 },
   secondaryBtn: { borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md, paddingVertical: 8 },
 });

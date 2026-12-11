@@ -5,9 +5,9 @@ import { AlertCircle, Plus, X } from 'lucide-react-native';
 import { useTheme } from '../context/ThemeContext';
 import { FontSize, FontWeight, Radius } from '../utils/theme';
 
-const GREEN = '#10b981';
+const GREEN = '#179068';
 
-export function SectionHeader({ Icon, title, subtitle, color = '#059669' }: { Icon: any; title: string; subtitle: string; color?: string }) {
+export function SectionHeader({ Icon, title, subtitle, color = '#0f7a58' }: { Icon: any; title: string; subtitle: string; color?: string }) {
   const { colors: c } = useTheme();
   return (
     <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
@@ -25,13 +25,13 @@ export function Field({ label, value, onChange, error, Icon, placeholder, keyboa
   return (
     <View style={{ gap: 4 }}>
       <Text style={[styles.label, { color: c.muted }]}>{label}</Text>
-      <View style={[styles.inputRow, { borderColor: error ? '#f87171' : c.border, backgroundColor: c.surface2 }]}>
+      <View style={[styles.inputRow, { borderColor: error ? '#e0896f' : c.border, backgroundColor: c.surface2 }]}>
         {Icon && <Icon size={15} color={c.muted} />}
         <TextInput value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={c.muted} keyboardType={keyboard ?? 'default'}
           editable={editable} autoCapitalize={keyboard === 'url' || keyboard === 'email-address' ? 'none' : 'sentences'} style={{ flex: 1, color: c.text, fontSize: FontSize.sm, paddingVertical: 10 }} accessibilityLabel={label} />
       </View>
       {!!help && <Text style={{ color: c.muted, fontSize: 11 }}>{help}</Text>}
-      {!!error && <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><AlertCircle size={12} color="#dc2626" /><Text style={{ color: '#dc2626', fontSize: FontSize.xs, flex: 1 }}>{error}</Text></View>}
+      {!!error && <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}><AlertCircle size={12} color="#9c4430" /><Text style={{ color: '#9c4430', fontSize: FontSize.xs, flex: 1 }}>{error}</Text></View>}
     </View>
   );
 }
@@ -51,8 +51,8 @@ export function TagInput({ label, value, onChange, suggestions = [], maxTags = 1
       <View style={[styles.tagBox, { borderColor: c.border, backgroundColor: c.surface2 }]}>
         {value.map((tag) => (
           <View key={tag} style={styles.tag}>
-            <Text style={{ color: '#047857', fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>{tag}</Text>
-            <TouchableOpacity onPress={() => onChange(value.filter((t) => t !== tag))} accessibilityLabel={`Remove ${tag}`} hitSlop={6}><X size={12} color="#047857" /></TouchableOpacity>
+            <Text style={{ color: '#0d6349', fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>{tag}</Text>
+            <TouchableOpacity onPress={() => onChange(value.filter((t) => t !== tag))} accessibilityLabel={`Remove ${tag}`} hitSlop={6}><X size={12} color="#0d6349" /></TouchableOpacity>
           </View>
         ))}
         {value.length < maxTags && (

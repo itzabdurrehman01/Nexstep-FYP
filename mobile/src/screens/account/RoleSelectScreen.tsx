@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { EducationLevelForm } from '../../components/EducationLevelForm';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
-import { Colors, FontSize, FontWeight, Spacing } from '../../utils/theme';
+import { Colors, FontSize, FontWeight, Spacing, Fonts } from '../../utils/theme';
 
 interface Props {
   onSaved: (level: string) => void;
@@ -35,6 +35,6 @@ const styles = StyleSheet.create({
   content: { padding: Spacing['2xl'], paddingBottom: 60, gap: Spacing.xl },
   header: { gap: Spacing.xs },
   eyebrow: { color: Colors.primary, fontSize: FontSize.xs, letterSpacing: 1.2, fontWeight: FontWeight.extrabold },
-  title: { fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
+  title: { fontFamily: Fonts.display, fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
   subtitle: { fontSize: FontSize.sm, lineHeight: 20 },
 });

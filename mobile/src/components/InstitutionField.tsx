@@ -94,8 +94,8 @@ export function InstitutionField({ level, value, onChange }: { level?: string | 
               initialNumToRender={20}
               ListHeaderComponent={typed && !exact ? (
                 <TouchableOpacity onPress={() => choose(typed)} style={[styles.row, { backgroundColor: Colors.primary + '14' }]}>
-                  <PencilLine size={16} color="#047857" />
-                  <Text style={{ color: '#047857', fontSize: FontSize.sm, fontWeight: FontWeight.semibold, flex: 1 }}>
+                  <PencilLine size={16} color="#0d6349" />
+                  <Text style={{ color: '#0d6349', fontSize: FontSize.sm, fontWeight: FontWeight.semibold, flex: 1 }}>
                     {ur ? `"${typed}" استعمال کریں` : `Use "${typed}"`}
                   </Text>
                 </TouchableOpacity>
@@ -109,10 +109,10 @@ export function InstitutionField({ level, value, onChange }: { level?: string | 
                   <TouchableOpacity onPress={() => choose(item.name)} accessibilityState={{ selected: on }}
                     style={[styles.row, on && { backgroundColor: Colors.primary + '18' }]}>
                     <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={{ color: on ? '#047857' : c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>{item.name}</Text>
+                      <Text style={{ color: on ? '#0d6349' : c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>{item.name}</Text>
                       {!!item.hint && <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{item.hint}</Text>}
                     </View>
-                    {on && <Check size={16} color="#047857" />}
+                    {on && <Check size={16} color="#0d6349" />}
                   </TouchableOpacity>
                 );
               }}

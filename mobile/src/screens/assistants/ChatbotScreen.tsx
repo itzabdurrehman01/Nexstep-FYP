@@ -20,7 +20,7 @@ import { VoiceAssistant } from '../../components/VoiceAssistant';
 
 type Msg = { id: number; sender: 'ai' | 'user'; text: string; timestamp: string; isOffline?: boolean; isRateLimited?: boolean };
 const now = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-const GREEN = '#10b981';
+const GREEN = '#179068';
 
 function offlineFallback(lang: string) {
   return lang === 'ur'
@@ -153,24 +153,24 @@ export function ChatbotScreen() {
           <View style={{ flex: 1, gap: 2 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
               <Text style={{ color: c.text, fontWeight: FontWeight.extrabold, fontSize: FontSize.base }}>{lang === 'ur' ? 'اے آئی کیریئر مشیر' : 'AI Career Counselor'}</Text>
-              <View style={styles.aiBadge}><Sparkles size={11} color="#7c3aed" /><Text style={{ color: '#7c3aed', fontSize: 11, fontWeight: FontWeight.bold }}>Gemini Powered</Text></View>
+              <View style={styles.aiBadge}><Sparkles size={11} color="#85506a" /><Text style={{ color: '#85506a', fontSize: 11, fontWeight: FontWeight.bold }}>Gemini Powered</Text></View>
               {(isOffline || isRateLimited) && (
-                <View style={[styles.aiBadge, { backgroundColor: isRateLimited ? '#fef3c7' : '#fee2e2' }]}>
-                  {!isRateLimited && <WifiOff size={11} color="#b91c1c" />}
-                  <Text style={{ color: isRateLimited ? '#92400e' : '#b91c1c', fontSize: 11, fontWeight: FontWeight.bold }}>{isRateLimited ? 'Rate limited' : 'Offline'}</Text>
+                <View style={[styles.aiBadge, { backgroundColor: isRateLimited ? '#f8e9c9' : '#f5ddd4' }]}>
+                  {!isRateLimited && <WifiOff size={11} color="#7f3829" />}
+                  <Text style={{ color: isRateLimited ? '#855413' : '#7f3829', fontSize: 11, fontWeight: FontWeight.bold }}>{isRateLimited ? 'Rate limited' : 'Offline'}</Text>
                 </View>
               )}
             </View>
             <Text style={{ color: c.muted, fontSize: 11 }}>{lang === 'ur' ? 'اپنے کیریئر کے بارے میں فوری رہنمائی حاصل کریں' : 'Get immediate guidance for your academic and career journey.'}</Text>
             {aiLeft && (
-              <Text style={{ color: aiLeft.remaining === 0 ? '#d97706' : c.muted, fontSize: 11, fontWeight: FontWeight.medium }}>
+              <Text style={{ color: aiLeft.remaining === 0 ? '#c9861f' : c.muted, fontSize: 11, fontWeight: FontWeight.medium }}>
                 {lang === 'ur' ? `آج کی AI درخواستیں باقی: ${aiLeft.remaining} / ${aiLeft.limit}` : `AI requests left today: ${aiLeft.remaining} of ${aiLeft.limit}`}
               </Text>
             )}
             <Text style={{ color: c.muted, fontSize: 11 }}>{lang === 'ur' ? 'جواب منتخب زبان میں آتا ہے، اور یہ گفتگو یاد رکھی جاتی ہے۔' : 'Replies follow Urdu or English, and this chat remembers the conversation.'}</Text>
           </View>
           <View style={{ gap: 6, alignItems: 'flex-end' }}>
-            <TouchableOpacity onPress={() => setShowVoiceAssistant(true)} accessibilityLabel="Open voice assistant mode" style={[styles.smallBtn, { backgroundColor: '#059669', borderColor: '#059669' }]}>
+            <TouchableOpacity onPress={() => setShowVoiceAssistant(true)} accessibilityLabel="Open voice assistant mode" style={[styles.smallBtn, { backgroundColor: '#0f7a58', borderColor: '#0f7a58' }]}>
               <Mic size={15} color="#fff" /><Text style={{ color: '#fff', fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>Voice</Text>
             </TouchableOpacity>
             <View style={{ flexDirection: 'row', gap: 6 }}>
@@ -196,7 +196,7 @@ export function ChatbotScreen() {
 
         {isOffline && (
           <View style={styles.offline} accessibilityRole="alert">
-            <AlertTriangle size={20} color="#b45309" />
+            <AlertTriangle size={20} color="#a96c15" />
             <View style={{ flex: 1 }}>
               <Text style={{ color: '#78350f', fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>NexStep AI Counselor temporarily unavailable</Text>
               <Text style={{ color: '#334155', fontSize: FontSize.xs, marginTop: 2 }}>Gemini services are experiencing high demand or a temporary outage. Your questions are saved — please retry shortly.</Text>
@@ -221,7 +221,7 @@ export function ChatbotScreen() {
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6 }}>
               {suggestedPrompts.slice(0, 4).map((p) => (
                 <TouchableOpacity key={`cta-${p}`} onPress={() => handleSend(p)} disabled={loading} style={[styles.aiBadge, { paddingVertical: 5 }]}>
-                  <MessageCircleQuestion size={12} color="#7c3aed" /><Text style={{ color: '#7c3aed', fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{p}</Text>
+                  <MessageCircleQuestion size={12} color="#85506a" /><Text style={{ color: '#85506a', fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{p}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -233,17 +233,17 @@ export function ChatbotScreen() {
           const warn = msg.isOffline || msg.isRateLimited;
           return (
             <View key={msg.id} style={{ flexDirection: 'row', gap: 8, justifyContent: isAi ? 'flex-start' : 'flex-end', alignItems: 'flex-start' }}>
-              {isAi && <View style={[styles.avatar, { backgroundColor: warn ? '#fbbf24' : GREEN }]}>{msg.isOffline ? <WifiOff size={15} color="#fff" /> : <Bot size={15} color="#020617" strokeWidth={2.25} />}</View>}
+              {isAi && <View style={[styles.avatar, { backgroundColor: warn ? '#f0b75a' : GREEN }]}>{msg.isOffline ? <WifiOff size={15} color="#fff" /> : <Bot size={15} color="#020617" strokeWidth={2.25} />}</View>}
               <View style={[styles.bubble, isAi
-                ? (warn ? { backgroundColor: '#fffbeb', borderColor: '#fde68a', borderWidth: 1, borderTopLeftRadius: 6 } : { backgroundColor: c.bg, borderColor: c.border, borderWidth: 1, borderTopLeftRadius: 6 })
+                ? (warn ? { backgroundColor: '#fcf6ea', borderColor: '#fde68a', borderWidth: 1, borderTopLeftRadius: 6 } : { backgroundColor: c.bg, borderColor: c.border, borderWidth: 1, borderTopLeftRadius: 6 })
                 : { backgroundColor: GREEN, borderTopRightRadius: 6 }]}>
-                {isAi ? <ChatText text={msg.text} style={{ color: warn ? '#0f172a' : c.text, fontSize: FontSize.sm, lineHeight: 20 }} />
+                {isAi ? <ChatText text={msg.text} style={{ color: warn ? '#12201a' : c.text, fontSize: FontSize.sm, lineHeight: 20 }} />
                   : <Text style={{ color: '#fff', fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>{msg.text}</Text>}
                 <Text style={{ alignSelf: 'flex-end', marginTop: 6, fontSize: 11, fontWeight: FontWeight.semibold, color: isAi ? '#94a3b8' : 'rgba(236,253,245,0.8)' }}>
                   {msg.timestamp}{msg.isOffline ? ' · offline' : ''}{msg.isRateLimited ? ' · rate-limited' : ''}
                 </Text>
               </View>
-              {!isAi && <View style={[styles.avatar, { backgroundColor: '#0f172a' }]}><User size={15} color="#fff" strokeWidth={2.25} /></View>}
+              {!isAi && <View style={[styles.avatar, { backgroundColor: '#12201a' }]}><User size={15} color="#fff" strokeWidth={2.25} /></View>}
             </View>
           );
         })}
@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
   aiBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: '#f3e8ff' },
   smallBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: Radius.lg, borderWidth: 1 },
   promptChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1 },
-  offline: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center', padding: Spacing.md, borderRadius: Radius.xl, backgroundColor: '#fffbeb', borderWidth: 1, borderColor: '#fde68a' },
+  offline: { flexDirection: 'row', gap: Spacing.sm, alignItems: 'center', padding: Spacing.md, borderRadius: Radius.xl, backgroundColor: '#fcf6ea', borderWidth: 1, borderColor: '#fde68a' },
   log: { flex: 1, marginHorizontal: Spacing.md, borderRadius: Radius['2xl'], borderWidth: 1 },
   cta: { borderWidth: 2, borderStyle: 'dashed', borderColor: 'rgba(52,211,153,0.6)', backgroundColor: 'rgba(16,185,129,0.05)', borderRadius: 24, padding: Spacing.xl, alignItems: 'center', gap: Spacing.md },
   ctaIcon: { width: 80, height: 80, borderRadius: 24, backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center' },

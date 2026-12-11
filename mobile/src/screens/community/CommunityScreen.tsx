@@ -8,7 +8,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput, Modal,
 import { Users, Heart, MessageCircle, Plus, Search, Send, Sparkles, X, CheckCircle2, Trash2 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
-import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { SelectField } from '../../components/SelectField';
 import { apiClient } from '../../api/client';
 
@@ -79,10 +79,10 @@ function ConfirmDelete({ copy, question, onConfirm }: { copy: Copy; question: st
   }
   return (
     <View accessibilityRole="alert" style={{ gap: 6, flexShrink: 1 }}>
-      <Text style={{ color: '#b91c1c', fontSize: 11, fontWeight: FontWeight.bold }}>{question}</Text>
+      <Text style={{ color: '#7f3829', fontSize: 11, fontWeight: FontWeight.bold }}>{question}</Text>
       <View style={{ flexDirection: 'row', gap: 6 }}>
         <TouchableOpacity disabled={busy} onPress={async () => { setBusy(true); try { await onConfirm(); } finally { setBusy(false); setAsking(false); } }}
-          style={[styles.smallBtn, { backgroundColor: '#dc2626' }, busy && { opacity: 0.6 }]}>
+          style={[styles.smallBtn, { backgroundColor: '#9c4430' }, busy && { opacity: 0.6 }]}>
           <Text style={{ color: '#fff', fontSize: 11, fontWeight: FontWeight.extrabold }}>{copy.yesDelete}</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={() => setAsking(false)} style={[styles.smallBtn, { backgroundColor: c.surface2 }]}>
@@ -153,7 +153,7 @@ function PostThread({ postId, copy, onCountChange }: { postId: string; copy: Cop
         <TextInput value={text} onChangeText={setText} placeholder={copy.replyPlaceholder} placeholderTextColor={c.muted} maxLength={3000}
           style={[styles.input, { flex: 1, paddingVertical: 9, borderColor: c.border, backgroundColor: c.surface, color: c.text }]} />
         <TouchableOpacity onPress={send} disabled={sending || !text.trim()} accessibilityLabel={copy.sendReply}
-          style={[styles.btn, { backgroundColor: '#10b981', paddingHorizontal: 12 }, (sending || !text.trim()) && { opacity: 0.5 }]}>
+          style={[styles.btn, { backgroundColor: '#179068', paddingHorizontal: 12 }, (sending || !text.trim()) && { opacity: 0.5 }]}>
           <Send size={14} color="#fff" /><Text style={{ color: '#fff', fontSize: FontSize.xs, fontWeight: FontWeight.extrabold }}>{copy.sendReply}</Text>
         </TouchableOpacity>
       </View>
@@ -274,7 +274,7 @@ export function CommunityScreen() {
               const active = selectedTag === key;
               return (
                 <TouchableOpacity key={key} onPress={() => setSelectedTag(key)} accessibilityState={{ selected: active }}
-                  style={[styles.chip, { backgroundColor: active ? '#10b981' : c.surface2 }]}>
+                  style={[styles.chip, { backgroundColor: active ? '#179068' : c.surface2 }]}>
                   <Text style={{ color: active ? '#fff' : c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.extrabold }}>{lang === 'ur' ? ur : en}</Text>
                 </TouchableOpacity>
               );
@@ -299,7 +299,7 @@ export function CommunityScreen() {
                 </View>
               </View>
               {post.solved && (
-                <View style={styles.solved}><CheckCircle2 size={14} color="#065f46" /><Text style={{ color: '#065f46', fontSize: 11, fontWeight: FontWeight.extrabold }}>{copy.solved}</Text></View>
+                <View style={styles.solved}><CheckCircle2 size={14} color="#0e4f3c" /><Text style={{ color: '#0e4f3c', fontSize: 11, fontWeight: FontWeight.extrabold }}>{copy.solved}</Text></View>
               )}
             </View>
             <Text style={{ color: c.text, fontSize: FontSize.base, fontWeight: FontWeight.extrabold, marginTop: Spacing.md }}>{post.title}</Text>
@@ -324,10 +324,10 @@ export function CommunityScreen() {
         ))}
         {!visiblePosts.length && (
           <View style={[styles.empty, { borderColor: c.border, backgroundColor: c.surface }]}>
-            <Sparkles size={24} color="#10b981" />
+            <Sparkles size={24} color="#179068" />
             <Text style={{ color: c.text, fontWeight: FontWeight.bold, marginTop: 8 }}>{copy.noResults}</Text>
             <TouchableOpacity onPress={() => { setSelectedTag('All'); setQuery(''); }} style={{ marginTop: 12 }}>
-              <Text style={{ color: '#059669', fontSize: FontSize.xs, fontWeight: FontWeight.extrabold }}>{copy.clear}</Text>
+              <Text style={{ color: '#0f7a58', fontSize: FontSize.xs, fontWeight: FontWeight.extrabold }}>{copy.clear}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -339,8 +339,8 @@ export function CommunityScreen() {
           <View style={[styles.sheet, { backgroundColor: c.surface }]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <View>
-                <Text style={{ color: '#059669', fontSize: 11, fontWeight: FontWeight.extrabold, letterSpacing: 1.4 }}>{copy.modalEyebrow.toUpperCase()}</Text>
-                <Text style={{ color: c.text, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold, marginTop: 2 }}>{copy.modalTitle}</Text>
+                <Text style={{ color: '#0f7a58', fontSize: 11, fontWeight: FontWeight.extrabold, letterSpacing: 1.4 }}>{copy.modalEyebrow.toUpperCase()}</Text>
+                <Text style={{ color: c.text, fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold, marginTop: 2 }}>{copy.modalTitle}</Text>
               </View>
               <TouchableOpacity onPress={() => setShowAskModal(false)} accessibilityLabel={copy.cancel} style={{ padding: 6 }}><X size={20} color={c.muted} /></TouchableOpacity>
             </View>
@@ -361,7 +361,7 @@ export function CommunityScreen() {
                 <Text style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.extrabold }}>{copy.cancel}</Text>
               </TouchableOpacity>
               <TouchableOpacity onPress={handleCreatePost} disabled={submitting || !newTitle.trim() || !newContent.trim()}
-                style={[styles.btn, { backgroundColor: '#10b981' }, (submitting || !newTitle.trim() || !newContent.trim()) && { opacity: 0.6 }]}>
+                style={[styles.btn, { backgroundColor: '#179068' }, (submitting || !newTitle.trim() || !newContent.trim()) && { opacity: 0.6 }]}>
                 <Send size={14} color="#fff" /><Text style={{ color: '#fff', fontSize: FontSize.xs, fontWeight: FontWeight.extrabold }}>{copy.publish}</Text>
               </TouchableOpacity>
             </View>
@@ -378,7 +378,7 @@ const styles = StyleSheet.create({
   heroIcon: { width: 28, height: 28, borderRadius: 8, backgroundColor: 'rgba(52,211,153,0.15)', alignItems: 'center', justifyContent: 'center' },
   eyebrow: { flex: 1, color: '#6ee7b7', fontSize: 11, fontWeight: FontWeight.extrabold, letterSpacing: 1.6 },
   heroTitle: { color: '#fff', fontSize: 30, fontWeight: FontWeight.extrabold, letterSpacing: -1 },
-  askBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#34d399', borderRadius: Radius.xl, paddingVertical: 12 },
+  askBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#4cc497', borderRadius: Radius.xl, paddingVertical: 12 },
   heroStat: { borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.1)', paddingTop: Spacing.md },
   toolbar: { borderWidth: 1, borderRadius: 28, padding: Spacing.md, gap: Spacing.sm },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: Radius.xl, paddingHorizontal: 14 },
@@ -396,6 +396,6 @@ const styles = StyleSheet.create({
   sheet: { borderTopLeftRadius: Radius['2xl'], borderTopRightRadius: Radius['2xl'], padding: Spacing.xl, gap: Spacing.md },
   label: { fontSize: FontSize.xs, fontWeight: FontWeight.extrabold },
   input: { borderWidth: 1, borderRadius: Radius.xl, paddingHorizontal: 14, paddingVertical: 12, fontSize: FontSize.sm },
-  error: { backgroundColor: '#fef2f2', color: '#b91c1c', fontSize: FontSize.xs, fontWeight: FontWeight.semibold, padding: 10, borderRadius: Radius.lg, overflow: 'hidden' },
+  error: { backgroundColor: '#fbf0ec', color: '#7f3829', fontSize: FontSize.xs, fontWeight: FontWeight.semibold, padding: 10, borderRadius: Radius.lg, overflow: 'hidden' },
   btn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 10, borderRadius: Radius.xl },
 });

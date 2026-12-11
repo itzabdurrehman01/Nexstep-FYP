@@ -12,24 +12,24 @@ import {
   ClipboardCheck, ChevronRight, ArrowLeft, Send,
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { apiClient } from '../../api/client';
 import { actOnMentorSession, fetchMentorWorkspace } from '../../api/features';
 
-const GREEN = '#059669';
+const GREEN = '#0f7a58';
 const errMsg = (e: any) => e?.response?.data?.error || e?.message || 'Something went wrong.';
 const fmt = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
 const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 const fmtSecs = (s: number) => { const n = Math.max(0, Math.round(Number(s) || 0)); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; };
-const scoreColor = (p: number) => (p >= 80 ? '#059669' : p >= 60 ? '#2563eb' : p >= 40 ? '#d97706' : '#dc2626');
+const scoreColor = (p: number) => (p >= 80 ? '#0f7a58' : p >= 60 ? '#2f5a51' : p >= 40 ? '#c9861f' : '#9c4430');
 
 const STATUS: Record<string, { label: string; fg: string; bg: string }> = {
-  requested: { label: 'Waiting for you', fg: '#b45309', bg: '#fffbeb' },
-  upcoming: { label: 'Scheduled', fg: '#047857', bg: '#ecfdf5' },
-  completed: { label: 'Completed', fg: '#334155', bg: '#f1f5f9' },
-  declined: { label: 'Declined', fg: '#b91c1c', bg: '#fef2f2' },
-  cancelled: { label: 'Cancelled', fg: '#b91c1c', bg: '#fef2f2' },
-  no_show: { label: 'No show', fg: '#b91c1c', bg: '#fef2f2' },
+  requested: { label: 'Waiting for you', fg: '#a96c15', bg: '#fcf6ea' },
+  upcoming: { label: 'Scheduled', fg: '#0d6349', bg: '#ecfdf5' },
+  completed: { label: 'Completed', fg: '#334155', bg: '#efe8db' },
+  declined: { label: 'Declined', fg: '#7f3829', bg: '#fbf0ec' },
+  cancelled: { label: 'Cancelled', fg: '#7f3829', bg: '#fbf0ec' },
+  no_show: { label: 'No show', fg: '#7f3829', bg: '#fbf0ec' },
 };
 
 type TabId = 'requests' | 'upcoming' | 'reviews' | 'students' | 'history';
@@ -48,7 +48,7 @@ function Btn({ title, onPress, Icon, kind = 'ghost', busy, disabled }: { title: 
   const fg = kind === 'ghost' ? c.text : '#fff';
   return (
     <TouchableOpacity onPress={onPress} disabled={disabled || busy} accessibilityRole="button"
-      style={[styles.btn, kind === 'ghost' ? { borderWidth: 1, borderColor: c.border } : { backgroundColor: kind === 'danger' ? '#dc2626' : GREEN }, (disabled || busy) && { opacity: 0.5 }]}>
+      style={[styles.btn, kind === 'ghost' ? { borderWidth: 1, borderColor: c.border } : { backgroundColor: kind === 'danger' ? '#9c4430' : GREEN }, (disabled || busy) && { opacity: 0.5 }]}>
       {busy ? <ActivityIndicator size="small" color={fg} /> : Icon ? <Icon size={14} color={fg} /> : null}
       <Text style={{ color: fg, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>{title}</Text>
     </TouchableOpacity>
@@ -216,7 +216,7 @@ function ReviewForm({ id, onBack, onSaved }: { id: string; onBack: () => void; o
   return (
     <View style={{ gap: Spacing.md }}>
       <TouchableOpacity onPress={onBack} style={styles.inline}><ArrowLeft size={15} color={c.muted} /><Text style={{ color: c.muted, fontSize: FontSize.sm }}>All interviews</Text></TouchableOpacity>
-      {!data ? (error ? <Text style={{ color: '#dc2626' }}>{error}</Text> : <ActivityIndicator color={GREEN} />) : (
+      {!data ? (error ? <Text style={{ color: '#9c4430' }}>{error}</Text> : <ActivityIndicator color={GREEN} />) : (
         <>
           <View style={[...card, { flexDirection: 'row', alignItems: 'center' }]}>
             <View style={{ flex: 1, gap: 2 }}>
@@ -224,7 +224,7 @@ function ReviewForm({ id, onBack, onSaved }: { id: string; onBack: () => void; o
               <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{data.student?.name}{data.student?.level ? ` · ${data.student.level}` : ''} · {fmtDate(data.submittedAt)}</Text>
             </View>
             <View style={{ alignItems: 'center' }}>
-              <Text style={{ color: avg != null ? scoreColor(avg) : c.muted, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold }}>{avg != null ? `${avg}%` : '–'}</Text>
+              <Text style={{ color: avg != null ? scoreColor(avg) : c.muted, fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold }}>{avg != null ? `${avg}%` : '–'}</Text>
               <Text style={{ color: c.muted, fontSize: 11 }}>Overall score</Text>
             </View>
           </View>
@@ -259,7 +259,7 @@ function ReviewForm({ id, onBack, onSaved }: { id: string; onBack: () => void; o
               <TextInput value={overall} onChangeText={setOverall} multiline maxLength={4000} placeholderTextColor={c.muted}
                 placeholder="e.g. Confident delivery. Practise structuring answers with the STAR method and slow down a little." style={[...input, { minHeight: 80, textAlignVertical: 'top' }]} />
             </Labeled>
-            {!!error && <View style={styles.inline}><AlertCircle size={14} color="#dc2626" /><Text style={{ color: '#dc2626', fontSize: FontSize.xs, flex: 1 }}>{error}</Text></View>}
+            {!!error && <View style={styles.inline}><AlertCircle size={14} color="#9c4430" /><Text style={{ color: '#9c4430', fontSize: FontSize.xs, flex: 1 }}>{error}</Text></View>}
             {saved && <View style={styles.inline}><CheckCircle2 size={14} color={GREEN} /><Text style={{ color: GREEN, fontSize: FontSize.xs, flex: 1 }}>Review sent. The student has been notified.</Text></View>}
             <Btn title={data.status === 'reviewed' ? 'Update review' : 'Send review'} Icon={Send} kind="primary" busy={busy} disabled={!allScored} onPress={submit} />
           </View>
@@ -286,7 +286,7 @@ function MentorReviews({ onCountChange }: { onCountChange: (n: number) => void }
   if (!items) return <ActivityIndicator color={GREEN} />;
   return (
     <View style={{ gap: Spacing.sm }}>
-      {!!error && <Text style={{ color: '#dc2626', fontSize: FontSize.xs }}>{error}</Text>}
+      {!!error && <Text style={{ color: '#9c4430', fontSize: FontSize.xs }}>{error}</Text>}
       {items.length === 0 ? <Empty Icon={ClipboardCheck} title="No mock interviews to review" text="When an assigned student sends a recorded interview it appears here." /> : items.map((it) => (
         <TouchableOpacity key={it.id} onPress={() => setOpenId(it.id)} style={[...card, { flexDirection: 'row', alignItems: 'center' }]}>
           <View style={{ flex: 1, gap: 2 }}>
@@ -295,7 +295,7 @@ function MentorReviews({ onCountChange }: { onCountChange: (n: number) => void }
           </View>
           {it.status === 'reviewed'
             ? <Text style={{ color: scoreColor(it.overallScore), fontWeight: FontWeight.extrabold }}>{it.overallScore}%</Text>
-            : <View style={[styles.badge, { backgroundColor: '#fffbeb' }]}><Text style={{ color: '#b45309', fontSize: 11, fontWeight: FontWeight.bold }}>Needs review</Text></View>}
+            : <View style={[styles.badge, { backgroundColor: '#fcf6ea' }]}><Text style={{ color: '#a96c15', fontSize: 11, fontWeight: FontWeight.bold }}>Needs review</Text></View>}
           <ChevronRight size={16} color={c.muted} />
         </TouchableOpacity>
       ))}
@@ -365,7 +365,7 @@ export function MentorPortalScreen() {
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load()} tintColor={GREEN} />}>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8 }}>
         <View style={{ flex: 1, gap: 4 }}>
-          <Text style={{ color: c.text, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold }}>Mentor workspace</Text>
+          <Text style={{ color: c.text, fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold }}>Mentor workspace</Text>
           <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>Answer session requests and score mock interviews from the students assigned to you.</Text>
         </View>
         <Btn title="Refresh" Icon={RefreshCw} busy={refreshing} onPress={() => void load()} />
@@ -375,12 +375,12 @@ export function MentorPortalScreen() {
         {stats.map(({ id, label, value, Icon }) => (
           <TouchableOpacity key={id} onPress={() => setTab(id)} style={[...card, styles.stat]}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Text style={{ color: c.muted, fontSize: FontSize.xs }}>{label}</Text><Icon size={15} color={c.muted} /></View>
-            <Text style={{ color: c.text, fontSize: FontSize['2xl'], fontWeight: FontWeight.bold }}>{sessions ? value : '–'}</Text>
+            <Text style={{ color: c.text, fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.bold }}>{sessions ? value : '–'}</Text>
           </TouchableOpacity>
         ))}
       </View>
 
-      {!!error && <View style={styles.inline}><AlertCircle size={14} color="#dc2626" /><Text style={{ color: '#dc2626', fontSize: FontSize.sm, flex: 1 }}>{error}</Text></View>}
+      {!!error && <View style={styles.inline}><AlertCircle size={14} color="#9c4430" /><Text style={{ color: '#9c4430', fontSize: FontSize.sm, flex: 1 }}>{error}</Text></View>}
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} accessibilityRole="tablist">
         {tabs.map(({ id, label, Icon, count }) => {

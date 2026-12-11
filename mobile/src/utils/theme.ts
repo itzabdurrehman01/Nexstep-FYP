@@ -5,43 +5,53 @@
  */
 
 export const Colors = {
-  // Brand
-  primary:       '#10b981',   // electric emerald
-  primaryLight:  '#d1fae5',   // emerald-100
-  primaryHover:  '#047857',
-  accent:        '#7c3aed',   // violet
-  gold:          '#f59e0b',
-  cyanGlow:      '#06b6d4',
+  // Brand — NexStep green, marigold accent, ink (same palette as the website)
+  primary:       '#0f7a58',
+  primaryLight:  '#d3efe3',
+  primaryHover:  '#0d6349',
+  accent:        '#c9861f',   // marigold (was violet)
+  gold:          '#e3a03a',
+  cyanGlow:      '#3f6f65',   // ink-teal (kept for older imports)
+  ink:           '#12201a',
+  paper:         '#f6f2ea',
+  marigold:      '#e3a03a',
+  clay:          '#b9533a',
 
-  // Glass & Glow Effects
-  emeraldGlow:   'rgba(16, 185, 129, 0.25)',
-  violetGlow:    'rgba(124, 58, 237, 0.25)',
-  glassSurface:  'rgba(255, 255, 255, 0.75)',
-  glassBorder:   'rgba(255, 255, 255, 0.4)',
-  glassSurfaceDark: 'rgba(16, 23, 41, 0.85)',
-  glassBorderDark:  'rgba(255, 255, 255, 0.08)',
+  // Former glass/glow effects: flat, paper-like surfaces now
+  emeraldGlow:   'rgba(15, 122, 88, 0.12)',
+  violetGlow:    'rgba(227, 160, 58, 0.14)',
+  glassSurface:  '#ffffff',
+  glassBorder:   '#e4dccd',
+  glassSurfaceDark: '#15201b',
+  glassBorderDark:  '#2a3a33',
 
   // Status
-  danger:        '#dc2626',
-  warning:       '#d97706',
-  success:       '#16a34a',
-  info:          '#2563eb',
+  danger:        '#9c4430',
+  warning:       '#a96c15',
+  success:       '#0f7a58',
+  info:          '#2f5a51',
 
-  // Light mode surfaces
-  bgLight:       '#f6f8fc',
+  // Light mode: warm paper
+  bgLight:       '#f6f2ea',
   surfaceLight:  '#ffffff',
-  surface2Light: '#f1f5f9',
-  borderLight:   '#e2e8f0',
-  textLight:     '#0f172a',
-  mutedLight:    '#64748b',
+  surface2Light: '#efe8db',
+  borderLight:   '#e4dccd',
+  textLight:     '#12201a',
+  mutedLight:    '#5d6a63',
 
-  // Dark mode surfaces
-  bgDark:        '#050810',
-  surfaceDark:   '#101729',
-  surface2Dark:  '#0b1220',
-  borderDark:    '#23304a',
-  textDark:      '#f8fafc',
-  mutedDark:     '#b1bfd4',
+  // Dark mode: deep green-black
+  bgDark:        '#0f1714',
+  surfaceDark:   '#15201b',
+  surface2Dark:  '#1b2822',
+  borderDark:    '#2a3a33',
+  textDark:      '#f1ece2',
+  mutedDark:     '#b3bdb6',
+} as const;
+
+/** Display serif for titles (loaded in App.tsx); body text stays the system font. */
+export const Fonts = {
+  display: 'Fraunces_600SemiBold',
+  displayItalic: 'Fraunces_500Medium_Italic',
 } as const;
 
 export const Spacing = {
@@ -95,13 +105,15 @@ export function getColors(dark: boolean) {
     muted:    dark ? Colors.mutedDark    : Colors.mutedLight,
     // Semantic colors deliberately shift by mode. This keeps labels, badges and
     // controls legible against both the light canvas and the near-black canvas.
-    primary:  dark ? '#34d399' : '#047857',
+    primary:  dark ? '#4cc497' : '#0f7a58',
     onPrimary: dark ? '#06281f' : '#f8fffc',
-    accent:   dark ? '#c4b5fd' : '#6d28d9',
-    gold:     dark ? '#fbbf24' : '#a16207',
-    danger:   dark ? '#f87171' : '#b91c1c',
-    warning:  dark ? '#fbbf24' : '#b45309',
-    success:  dark ? '#4ade80' : '#15803d',
-    info:     dark ? '#60a5fa' : '#1d4ed8',
+    accent:   dark ? '#f0b75a' : '#a96c15',
+    gold:     dark ? '#f0b75a' : '#a96c15',
+    danger:   dark ? '#e0896f' : '#9c4430',
+    warning:  dark ? '#f0b75a' : '#a96c15',
+    success:  dark ? '#4cc497' : '#0f7a58',
+    info:     dark ? '#8aaea5' : '#2f5a51',
+    ink:      dark ? '#f1ece2' : '#12201a',
+    paper:    dark ? '#0f1714' : '#f6f2ea',
   };
 }

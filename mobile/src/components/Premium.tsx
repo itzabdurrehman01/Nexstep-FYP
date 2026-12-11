@@ -28,9 +28,9 @@ export function PlanBadge({ plan }: { plan: Plan }) {
   if (!plan) return null;
   const premium = plan.tier === 'premium';
   return (
-    <View style={[styles.badge, { backgroundColor: premium ? (dark ? 'rgba(245,158,11,0.15)' : '#fffbeb') : c.surface2 }]}>
-      {premium && <Crown size={13} color="#b45309" />}
-      <Text style={{ fontSize: FontSize.xs, fontWeight: FontWeight.medium, color: premium ? '#92400e' : c.muted }}>{premium ? 'Premium' : 'Free plan'}</Text>
+    <View style={[styles.badge, { backgroundColor: premium ? (dark ? 'rgba(245,158,11,0.15)' : '#fcf6ea') : c.surface2 }]}>
+      {premium && <Crown size={13} color="#a96c15" />}
+      <Text style={{ fontSize: FontSize.xs, fontWeight: FontWeight.medium, color: premium ? '#855413' : c.muted }}>{premium ? 'Premium' : 'Free plan'}</Text>
     </View>
   );
 }
@@ -39,9 +39,9 @@ export function PlanBadge({ plan }: { plan: Plan }) {
 export function UpgradeCard({ title, text, onUpgrade }: { title: string; text?: string; onUpgrade?: () => void }) {
   const { dark, colors: c } = useTheme();
   return (
-    <View style={[styles.card, { backgroundColor: dark ? 'rgba(245,158,11,0.08)' : '#fffbeb', borderColor: dark ? 'rgba(245,158,11,0.35)' : '#fde68a' }]}>
+    <View style={[styles.card, { backgroundColor: dark ? 'rgba(245,158,11,0.08)' : '#fcf6ea', borderColor: dark ? 'rgba(245,158,11,0.35)' : '#fde68a' }]}>
       <View style={{ flexDirection: 'row', gap: Spacing.md }}>
-        <View style={styles.lock}><Lock size={18} color="#b45309" /></View>
+        <View style={styles.lock}><Lock size={18} color="#a96c15" /></View>
         <View style={{ flex: 1 }}>
           <Text style={{ color: c.text, fontWeight: FontWeight.semibold, fontSize: FontSize.sm }}>{title}</Text>
           {!!text && <Text style={{ color: c.muted, fontSize: FontSize.sm, marginTop: 2 }}>{text}</Text>}
@@ -59,6 +59,6 @@ export function UpgradeCard({ title, text, onUpgrade }: { title: string; text?: 
 const styles = StyleSheet.create({
   badge: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 28, paddingHorizontal: 10, borderRadius: Radius.lg },
   card:  { borderWidth: 1, borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.md },
-  lock:  { width: 40, height: 40, borderRadius: Radius.lg, backgroundColor: '#fef3c7', alignItems: 'center', justifyContent: 'center' },
-  btn:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40, borderRadius: Radius.lg, backgroundColor: '#f59e0b' },
+  lock:  { width: 40, height: 40, borderRadius: Radius.lg, backgroundColor: '#f8e9c9', alignItems: 'center', justifyContent: 'center' },
+  btn:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 40, borderRadius: Radius.lg, backgroundColor: '#e3a03a' },
 });

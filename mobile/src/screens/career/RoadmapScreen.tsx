@@ -15,14 +15,14 @@ import { resetRoadmap, saveRoadmap } from '../../api/features';
 import { ProgressRing } from '../../components/ProgressRing';
 import { computeRoadmapProgress, getDefaultMilestonesForCareer, getRoadmapCareerOptions, type RoadmapMilestone } from '../../config/roadmapTemplates';
 import { useTheme } from '../../context/ThemeContext';
-import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { Colors, FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 
 type Cat = { label: string; color: string; bg: string; border: string; icon: LucideIcon };
 const CATEGORY_CONFIG: Record<string, Cat> = {
-  foundation:   { label: 'Foundation',        color: '#3b82f6', bg: '#eff6ff', border: '#bfdbfe', icon: School },
-  intermediate: { label: 'Intermediate',      color: '#10b981', bg: '#ecfdf5', border: '#a7f3d0', icon: BookOpen },
-  prep:         { label: 'University Prep',   color: '#8b5cf6', bg: '#eff6ff', border: '#bfdbfe', icon: Target },
-  university:   { label: 'University Degree', color: '#f59e0b', bg: '#fffbeb', border: '#fde68a', icon: GraduationCap },
+  foundation:   { label: 'Foundation',        color: '#3f6f65', bg: '#eef3f2', border: '#bfdbfe', icon: School },
+  intermediate: { label: 'Intermediate',      color: '#179068', bg: '#ecfdf5', border: '#a7f3d0', icon: BookOpen },
+  prep:         { label: 'University Prep',   color: '#85506a', bg: '#eef3f2', border: '#bfdbfe', icon: Target },
+  university:   { label: 'University Degree', color: '#e3a03a', bg: '#fcf6ea', border: '#fde68a', icon: GraduationCap },
   professional: { label: 'Career Launch',     color: '#14b8a6', bg: '#ecfdf5', border: '#a7f3d0', icon: Rocket },
 };
 const CATEGORY_ORDER = ['foundation', 'intermediate', 'prep', 'university', 'professional'];
@@ -152,7 +152,7 @@ export function RoadmapScreen({ onNavigate }: { onNavigate?: (route: string) => 
       <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={styles.content}>
         <View style={styles.hero}>
           <View style={styles.heroIcon}><MapIcon size={36} color="#020617" /></View>
-          <Text style={[styles.heroTitle, { color: '#34d399', textAlign: 'center' }]}>Start Your Career Roadmap</Text>
+          <Text style={[styles.heroTitle, { color: '#4cc497', textAlign: 'center' }]}>Start Your Career Roadmap</Text>
           <Text style={{ color: '#cbd5e1', fontSize: FontSize.sm, textAlign: 'center', lineHeight: 20 }}>A personalized step-by-step journey from where you are today to your dream career. Track milestones, complete tasks, and watch your progress grow.</Text>
         </View>
         <View style={card}>
@@ -198,13 +198,13 @@ export function RoadmapScreen({ onNavigate }: { onNavigate?: (route: string) => 
         <View style={styles.backdrop}>
           <View style={[styles.modal, { backgroundColor: c.surface }]} accessibilityViewIsModal>
             <View style={styles.rowGap}>
-              <View style={[styles.iconBox, { backgroundColor: '#fef2f2' }]}><AlertTriangle size={20} color="#dc2626" /></View>
+              <View style={[styles.iconBox, { backgroundColor: '#fbf0ec' }]}><AlertTriangle size={20} color="#9c4430" /></View>
               <Text style={[styles.h3, { color: c.text, flex: 1 }]}>Reset Roadmap Progress?</Text>
             </View>
             <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>This action will permanently clear all milestones and completed tasks for your current roadmap. This cannot be undone.</Text>
             <View style={[styles.rowGap, styles.warnBox]}>
-              <RotateCcw size={16} color="#dc2626" />
-              <View><Text style={{ color: '#b91c1c', fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>Irreversible</Text><Text style={{ color: '#b91c1c', fontSize: FontSize.xs }}>All saved progress will be lost</Text></View>
+              <RotateCcw size={16} color="#9c4430" />
+              <View><Text style={{ color: '#7f3829', fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>Irreversible</Text><Text style={{ color: '#7f3829', fontSize: FontSize.xs }}>All saved progress will be lost</Text></View>
             </View>
             <View style={{ flexDirection: 'row', gap: Spacing.sm }}>
               <TouchableOpacity onPress={() => setConfirmReset(false)} style={[styles.ghostBtn, { borderColor: c.border, flex: 1 }]}><Text style={{ color: c.text, fontWeight: FontWeight.semibold }}>Cancel</Text></TouchableOpacity>
@@ -220,13 +220,13 @@ export function RoadmapScreen({ onNavigate }: { onNavigate?: (route: string) => 
           <View style={{ flex: 1 }}>
             <Text style={styles.heroTitle}>Career Roadmap</Text>
             <Text style={{ color: '#94a3b8', fontSize: FontSize.sm, marginTop: 2 }}>
-              {profile?.targetCareer ? <>Your guided path to becoming a <Text style={{ color: '#34d399', fontWeight: FontWeight.semibold }}>{profile.targetCareer}</Text></> : 'Track your journey from foundation to career launch'}
+              {profile?.targetCareer ? <>Your guided path to becoming a <Text style={{ color: '#4cc497', fontWeight: FontWeight.semibold }}>{profile.targetCareer}</Text></> : 'Track your journey from foundation to career launch'}
             </Text>
           </View>
         </View>
         <View style={[styles.rowGap, { flexWrap: 'wrap' }]}>
-          <View style={styles.heroPill}><Calendar size={12} color="#34d399" /><Text style={styles.heroPillText}>{progress.doneTasks}/{progress.totalTasks} tasks</Text></View>
-          <View style={styles.rowGap}><View style={styles.liveDot} /><Text style={{ color: '#64748b', fontSize: 11, fontWeight: FontWeight.medium }}>Auto-saved</Text></View>
+          <View style={styles.heroPill}><Calendar size={12} color="#4cc497" /><Text style={styles.heroPillText}>{progress.doneTasks}/{progress.totalTasks} tasks</Text></View>
+          <View style={styles.rowGap}><View style={styles.liveDot} /><Text style={{ color: '#5d6a63', fontSize: 11, fontWeight: FontWeight.medium }}>Auto-saved</Text></View>
         </View>
         <View style={[styles.rowGap, { gap: Spacing.lg }]}>
           <ProgressRing value={progress.pct} size={104} stroke={10} color={Colors.primary} trackColor="rgba(255,255,255,0.1)">
@@ -242,8 +242,8 @@ export function RoadmapScreen({ onNavigate }: { onNavigate?: (route: string) => 
         </View>
         <View style={[styles.rowGap, { gap: Spacing.sm }]}>
           <TouchableOpacity onPress={() => setPickerOpen((o) => !o)} accessibilityState={{ expanded: pickerOpen }} style={[styles.heroBtn, { flex: 1, justifyContent: 'space-between' }]}>
-            <Text numberOfLines={1} style={{ color: '#e2e8f0', fontWeight: FontWeight.bold, fontSize: FontSize.xs, flex: 1 }}>{selectedCareerId === 'default' ? 'General Career Pathway' : trackLabel}</Text>
-            <ChevronDown size={14} color="#e2e8f0" style={{ transform: [{ rotate: pickerOpen ? '180deg' : '0deg' }] }} />
+            <Text numberOfLines={1} style={{ color: '#e4dccd', fontWeight: FontWeight.bold, fontSize: FontSize.xs, flex: 1 }}>{selectedCareerId === 'default' ? 'General Career Pathway' : trackLabel}</Text>
+            <ChevronDown size={14} color="#e4dccd" style={{ transform: [{ rotate: pickerOpen ? '180deg' : '0deg' }] }} />
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setConfirmReset(true)} accessibilityLabel="Reset roadmap progress" style={styles.heroBtn}><RotateCcw size={16} color="#94a3b8" /></TouchableOpacity>
         </View>
@@ -254,8 +254,8 @@ export function RoadmapScreen({ onNavigate }: { onNavigate?: (route: string) => 
               return (
                 <TouchableOpacity key={opt.id} onPress={() => { setPickerOpen(false); generate(opt.id); }} accessibilityState={{ selected: on }}
                   style={[styles.pickerRow, on && { backgroundColor: Colors.primary + '18' }]}>
-                  <Text style={{ color: on ? '#047857' : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.semibold, flex: 1 }}>{opt.label}</Text>
-                  {on && <CheckCircle2 size={14} color="#047857" />}
+                  <Text style={{ color: on ? '#0d6349' : c.text, fontSize: FontSize.xs, fontWeight: FontWeight.semibold, flex: 1 }}>{opt.label}</Text>
+                  {on && <CheckCircle2 size={14} color="#0d6349" />}
                 </TouchableOpacity>
               );
             })}
@@ -301,7 +301,7 @@ export function RoadmapScreen({ onNavigate }: { onNavigate?: (route: string) => 
                   </View>
                   <View style={styles.rowGap}>
                     <Text style={{ color: c.muted, fontSize: 11, fontWeight: FontWeight.bold }}>{done}/{m.tasks.length}</Text>
-                    <Text style={[styles.status, m.status === 'completed' ? { backgroundColor: '#d1fae5', color: '#047857' } : m.status === 'current' ? { backgroundColor: '#fef3c7', color: '#b45309' } : { backgroundColor: c.surface2, color: c.muted }]}>{m.status === 'current' ? 'Active' : m.status}</Text>
+                    <Text style={[styles.status, m.status === 'completed' ? { backgroundColor: '#d1fae5', color: '#0d6349' } : m.status === 'current' ? { backgroundColor: '#f8e9c9', color: '#a96c15' } : { backgroundColor: c.surface2, color: c.muted }]}>{m.status === 'current' ? 'Active' : m.status}</Text>
                   </View>
                 </View>
                 <View style={{ padding: Spacing.lg, gap: Spacing.md }}>
@@ -316,7 +316,7 @@ export function RoadmapScreen({ onNavigate }: { onNavigate?: (route: string) => 
                   <Text style={[styles.overline, { color: c.muted }]}>ACTION ITEMS</Text>
                   {m.tasks.map((task) => <TaskButton key={task.id} m={m} task={task} cat={cat} />)}
                   {m.status === 'completed' && (
-                    <View style={[styles.rowGap, styles.doneBox]}><Award size={16} color="#065f46" /><Text style={{ color: '#065f46', fontSize: FontSize.xs, fontWeight: FontWeight.bold, flex: 1 }}>Milestone completed — excellent progress!</Text></View>
+                    <View style={[styles.rowGap, styles.doneBox]}><Award size={16} color="#0e4f3c" /><Text style={{ color: '#0e4f3c', fontSize: FontSize.xs, fontWeight: FontWeight.bold, flex: 1 }}>Milestone completed — excellent progress!</Text></View>
                   )}
                 </View>
               </View>
@@ -341,7 +341,7 @@ export function RoadmapScreen({ onNavigate }: { onNavigate?: (route: string) => 
           </View>
 
           <View style={card}>
-            <View style={styles.rowGap}><TrendingUp size={16} color="#f59e0b" /><Text style={[styles.h4, { color: c.text }]}>Milestones Breakdown</Text></View>
+            <View style={styles.rowGap}><TrendingUp size={16} color="#e3a03a" /><Text style={[styles.h4, { color: c.text }]}>Milestones Breakdown</Text></View>
             {categorized.map((m) => {
               const cat = catOf(m.category);
               const pct = m.tasks.length ? Math.round((m.tasks.filter((t) => t.done).length / m.tasks.length) * 100) : 0;
@@ -360,7 +360,7 @@ export function RoadmapScreen({ onNavigate }: { onNavigate?: (route: string) => 
 
           {nextTask && (
             <View style={[styles.card, { backgroundColor: c.surface, borderColor: '#fcd34d', borderWidth: 2 }]}>
-              <View style={[styles.rowGap, styles.focusPill]}><Zap size={12} color="#b45309" /><Text style={{ color: '#b45309', fontSize: 11, fontWeight: FontWeight.extrabold, letterSpacing: 0.6 }}>FOCUS NOW</Text></View>
+              <View style={[styles.rowGap, styles.focusPill]}><Zap size={12} color="#a96c15" /><Text style={{ color: '#a96c15', fontSize: 11, fontWeight: FontWeight.extrabold, letterSpacing: 0.6 }}>FOCUS NOW</Text></View>
               <Text style={[styles.overline, { color: c.muted }]}>{nextTask.milestone.title.toUpperCase()}</Text>
               <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>{nextTask.task.text}</Text>
               <TouchableOpacity onPress={() => toggleTask(nextTask.milestone.id, nextTask.task.id)} style={styles.amberBtn}>
@@ -378,7 +378,7 @@ export function RoadmapScreen({ onNavigate }: { onNavigate?: (route: string) => 
 
           {progress.pct === 100 && (
             <View style={[styles.card, { backgroundColor: dark ? 'rgba(16,185,129,0.12)' : '#ecfdf5', borderColor: '#a7f3d0' }]}>
-              <GraduationCap size={26} color="#047857" />
+              <GraduationCap size={26} color="#0d6349" />
               <Text style={{ color: c.text, fontWeight: FontWeight.extrabold }}>Roadmap Complete!</Text>
               <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Prepare for your next step with our AI mock interview.</Text>
               <TouchableOpacity onPress={() => onNavigate?.('mockInterview')} style={styles.primaryBtn}><Sparkles size={14} color="#020617" /><Text style={styles.primaryText}>Practice Interview</Text><ArrowRight size={14} color="#020617" /></TouchableOpacity>
@@ -419,7 +419,7 @@ export function RoadmapScreen({ onNavigate }: { onNavigate?: (route: string) => 
                     <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>{m.title}</Text>
                     <Text style={{ color: c.muted, fontSize: 11 }}>{m.period} · {done}/{m.tasks.length} tasks</Text>
                   </View>
-                  {done === m.tasks.length && <View style={[styles.rowGap, styles.donePill]}><CheckCircle2 size={12} color="#047857" /><Text style={{ color: '#047857', fontSize: 11, fontWeight: FontWeight.extrabold }}>Done</Text></View>}
+                  {done === m.tasks.length && <View style={[styles.rowGap, styles.donePill]}><CheckCircle2 size={12} color="#0d6349" /><Text style={{ color: '#0d6349', fontSize: 11, fontWeight: FontWeight.extrabold }}>Done</Text></View>}
                 </View>
                 <Bar pct={m.tasks.length ? Math.round((done / m.tasks.length) * 100) : 0} color={cat.color} h={6} />
                 {m.tasks.map((task) => <TaskButton key={task.id} m={m} task={task} cat={cat} />)}
@@ -441,9 +441,9 @@ export function RoadmapScreen({ onNavigate }: { onNavigate?: (route: string) => 
             <View style={styles.statGrid}>
               {([
                 ['TOTAL TASKS', progress.totalTasks, c.text, ListChecks],
-                ['COMPLETED', progress.doneTasks, '#059669', CheckCircle2],
-                ['REMAINING', progress.totalTasks - progress.doneTasks, '#d97706', Clock],
-                ['MILESTONES', `${progress.completedMilestones}/${progress.totalMilestones}`, '#2563eb', Flag],
+                ['COMPLETED', progress.doneTasks, '#0f7a58', CheckCircle2],
+                ['REMAINING', progress.totalTasks - progress.doneTasks, '#c9861f', Clock],
+                ['MILESTONES', `${progress.completedMilestones}/${progress.totalMilestones}`, '#2f5a51', Flag],
               ] as [string, string | number, string, LucideIcon][]).map(([l, v, col, Icon]) => (
                 <View key={l} style={[styles.statCell, { backgroundColor: c.surface2, borderColor: c.border }]}>
                   <View style={styles.rowGap}><Icon size={13} color={col} /><Text style={{ color: c.muted, fontSize: 10, fontWeight: FontWeight.bold }}>{l}</Text></View>
@@ -455,7 +455,7 @@ export function RoadmapScreen({ onNavigate }: { onNavigate?: (route: string) => 
 
           <View style={card}>
             <View style={styles.rowBetween}>
-              <View style={styles.rowGap}><Sparkles size={16} color="#3b82f6" /><Text style={[styles.h4, { color: c.text }]}>Phase Progress Rings</Text></View>
+              <View style={styles.rowGap}><Sparkles size={16} color="#3f6f65" /><Text style={[styles.h4, { color: c.text }]}>Phase Progress Rings</Text></View>
               <Text style={{ color: c.muted, fontSize: 10, fontWeight: FontWeight.bold }}>5-PHASE ROADMAP</Text>
             </View>
             <View style={styles.statGrid}>
@@ -492,7 +492,7 @@ export function RoadmapScreen({ onNavigate }: { onNavigate?: (route: string) => 
           </View>
 
           <View style={card}>
-            <View style={styles.rowGap}><Sparkles size={16} color="#f59e0b" /><Text style={[styles.h4, { color: c.text }]}>Next Recommended Step</Text></View>
+            <View style={styles.rowGap}><Sparkles size={16} color="#e3a03a" /><Text style={[styles.h4, { color: c.text }]}>Next Recommended Step</Text></View>
             {nextTask ? (
               <>
                 <View style={[styles.checkGroup, { backgroundColor: tint(catOf(nextTask.milestone.category), 'bg'), borderColor: tint(catOf(nextTask.milestone.category), 'border') }]}>
@@ -503,16 +503,16 @@ export function RoadmapScreen({ onNavigate }: { onNavigate?: (route: string) => 
               </>
             ) : (
               <View style={{ alignItems: 'center', gap: 6, paddingVertical: Spacing.lg }}>
-                <PartyPopper size={28} color="#047857" />
-                <Text style={{ color: '#059669', fontWeight: FontWeight.bold }}>All tasks complete!</Text>
+                <PartyPopper size={28} color="#0d6349" />
+                <Text style={{ color: '#0f7a58', fontWeight: FontWeight.bold }}>All tasks complete!</Text>
                 <Text style={{ color: c.muted, fontSize: FontSize.xs }}>You&apos;re fully prepared for your career journey.</Text>
               </View>
             )}
           </View>
 
           <View style={card}>
-            <View style={styles.rowGap}><Flag size={16} color="#3b82f6" /><Text style={[styles.h4, { color: c.text }]}>Milestone Status</Text></View>
-            {([['completed', 'Completed', '#10b981'], ['current', 'In Progress', '#f59e0b'], ['upcoming', 'Upcoming', '#94a3b8']] as const).map(([s, label, col]) => (
+            <View style={styles.rowGap}><Flag size={16} color="#3f6f65" /><Text style={[styles.h4, { color: c.text }]}>Milestone Status</Text></View>
+            {([['completed', 'Completed', '#179068'], ['current', 'In Progress', '#e3a03a'], ['upcoming', 'Upcoming', '#94a3b8']] as const).map(([s, label, col]) => (
               <View key={s} style={[styles.rowBetween, styles.statusRow, { borderColor: col + '55', backgroundColor: col + '14' }]}>
                 <View style={styles.rowGap}><View style={[styles.dot, { backgroundColor: col, width: 10, height: 10 }]} /><Text style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{label}</Text></View>
                 <Text style={{ color: c.text, fontWeight: FontWeight.extrabold }}>{milestones.filter((m) => m.status === s).length}</Text>
@@ -522,15 +522,15 @@ export function RoadmapScreen({ onNavigate }: { onNavigate?: (route: string) => 
 
           {progress.pct < 100 && progress.upcomingTasks.length > 0 && (
             <View style={card}>
-              <View style={styles.rowGap}><Target size={16} color="#3b82f6" /><Text style={[styles.h4, { color: c.text }]}>Upcoming Tasks</Text></View>
+              <View style={styles.rowGap}><Target size={16} color="#3f6f65" /><Text style={[styles.h4, { color: c.text }]}>Upcoming Tasks</Text></View>
               {progress.upcomingTasks.slice(0, 5).map((t, i) => (
                 <View key={t.id} style={[styles.rowGap, { alignItems: 'flex-start' }]}>
-                  <View style={styles.num}><Text style={{ color: '#1d4ed8', fontSize: 11, fontWeight: FontWeight.extrabold }}>{i + 1}</Text></View>
+                  <View style={styles.num}><Text style={{ color: '#264940', fontSize: 11, fontWeight: FontWeight.extrabold }}>{i + 1}</Text></View>
                   <Text style={{ color: c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.medium, flex: 1, lineHeight: 18 }}>{t.text}</Text>
                 </View>
               ))}
               <TouchableOpacity onPress={() => onNavigate?.('skillGap')} style={styles.rowGap}>
-                <TrendingUp size={14} color="#059669" /><Text style={{ color: '#059669', fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>View Skill Gap Analysis</Text><ChevronRight size={14} color="#059669" />
+                <TrendingUp size={14} color="#0f7a58" /><Text style={{ color: '#0f7a58', fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>View Skill Gap Analysis</Text><ChevronRight size={14} color="#0f7a58" />
               </TouchableOpacity>
             </View>
           )}
@@ -543,15 +543,15 @@ export function RoadmapScreen({ onNavigate }: { onNavigate?: (route: string) => 
 const styles = StyleSheet.create({
   center:      { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content:     { padding: Spacing.lg, paddingBottom: 100, gap: Spacing.md },
-  hero:        { backgroundColor: '#0f172a', borderRadius: 24, padding: Spacing.lg, gap: Spacing.md, borderWidth: 1, borderColor: '#1e293b' },
+  hero:        { backgroundColor: '#12201a', borderRadius: 24, padding: Spacing.lg, gap: Spacing.md, borderWidth: 1, borderColor: '#1e293b' },
   heroIcon:    { width: 72, height: 72, borderRadius: 22, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
   heroIconSm:  { width: 54, height: 54, borderRadius: 16, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center' },
-  heroTitle:   { color: '#fff', fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
+  heroTitle:   { color: '#fff', fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
   heroPill:    { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 99, backgroundColor: 'rgba(30,41,59,0.8)', borderWidth: 1, borderColor: '#334155' },
   heroPillText:{ color: '#cbd5e1', fontSize: 11, fontWeight: FontWeight.bold },
   heroOverline:{ color: '#94a3b8', fontSize: 11, fontWeight: FontWeight.bold, letterSpacing: 0.8 },
   heroBtn:     { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: 12, borderRadius: Radius.lg, borderWidth: 1, borderColor: '#334155' },
-  liveDot:     { width: 6, height: 6, borderRadius: 3, backgroundColor: '#34d399' },
+  liveDot:     { width: 6, height: 6, borderRadius: 3, backgroundColor: '#4cc497' },
   picker:      { borderRadius: Radius.xl, padding: 6 },
   pickerRow:   { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10, borderRadius: Radius.lg },
   phaseCell:   { flex: 1, alignItems: 'center', gap: 4, padding: 4, borderRadius: Radius.md, backgroundColor: 'rgba(255,255,255,0.05)' },
@@ -573,12 +573,12 @@ const styles = StyleSheet.create({
   option:      { flexDirection: 'row', alignItems: 'center', padding: 12, borderRadius: Radius.lg, borderWidth: 1 },
   primaryBtn:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 46, borderRadius: Radius.lg, backgroundColor: Colors.primary },
   primaryText: { color: '#020617', fontWeight: FontWeight.extrabold, fontSize: FontSize.sm },
-  amberBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 42, borderRadius: Radius.lg, backgroundColor: '#f59e0b' },
+  amberBtn:    { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 42, borderRadius: Radius.lg, backgroundColor: '#e3a03a' },
   ghostBtn:    { height: 44, borderRadius: Radius.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  dangerBtn:   { height: 44, borderRadius: Radius.lg, backgroundColor: '#dc2626', alignItems: 'center', justifyContent: 'center' },
+  dangerBtn:   { height: 44, borderRadius: Radius.lg, backgroundColor: '#9c4430', alignItems: 'center', justifyContent: 'center' },
   backdrop:    { flex: 1, backgroundColor: 'rgba(2,6,23,0.6)', justifyContent: 'center', padding: Spacing.lg },
   modal:       { borderRadius: Radius['2xl'], padding: Spacing.xl, gap: Spacing.md },
-  warnBox:     { padding: 12, borderRadius: Radius.lg, backgroundColor: '#fef2f2' },
+  warnBox:     { padding: 12, borderRadius: Radius.lg, backgroundColor: '#fbf0ec' },
   statBox:     { flex: 1, alignItems: 'center', padding: 10, borderRadius: Radius.lg, borderWidth: 1 },
   dot:         { width: 8, height: 8, borderRadius: 5 },
   focusPill:   { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, backgroundColor: 'rgba(245,158,11,0.2)', gap: 5 },
@@ -588,5 +588,5 @@ const styles = StyleSheet.create({
   statGrid:    { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm, alignSelf: 'stretch' },
   statCell:    { width: '48%', flexGrow: 1, padding: Spacing.md, borderRadius: Radius.xl, borderWidth: 1, gap: 6 },
   statusRow:   { padding: 12, borderRadius: Radius.lg, borderWidth: 1 },
-  num:         { width: 20, height: 20, borderRadius: 10, backgroundColor: '#dbeafe', alignItems: 'center', justifyContent: 'center' },
+  num:         { width: 20, height: 20, borderRadius: 10, backgroundColor: '#dbe6e3', alignItems: 'center', justifyContent: 'center' },
 });

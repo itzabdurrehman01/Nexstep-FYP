@@ -11,7 +11,7 @@ import {
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { Colors, FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { createAlert, deleteAlert, fetchAlertsAndNotifications, fetchProfile, markAllNotificationsRead, updateAlert } from '../../api/careers';
 import { fetchMentorSessions } from '../../api/features';
 import { apiClient } from '../../api/client';
@@ -183,7 +183,7 @@ function MonthCalendar({ items }: { items: { key: string; kind: string; title: s
                 <Text style={{ fontSize: FontSize.xs, color: isSel ? '#fff' : inMonth ? c.text : c.border }}>{d.getDate()}</Text>
                 {its.length > 0 && (
                   <View style={{ flexDirection: 'row', gap: 2 }}>
-                    {its.slice(0, 3).map((it, i) => <View key={i} style={[styles.dot, { backgroundColor: isSel ? '#fff' : it.kind === 'session' ? '#3b82f6' : '#f59e0b' }]} />)}
+                    {its.slice(0, 3).map((it, i) => <View key={i} style={[styles.dot, { backgroundColor: isSel ? '#fff' : it.kind === 'session' ? '#3f6f65' : '#e3a03a' }]} />)}
                   </View>
                 )}
               </TouchableOpacity>
@@ -191,15 +191,15 @@ function MonthCalendar({ items }: { items: { key: string; kind: string; title: s
           })}
         </View>
         <View style={{ flexDirection: 'row', gap: Spacing.lg, marginTop: Spacing.sm }}>
-          <View style={styles.legend}><View style={[styles.dot, { backgroundColor: '#f59e0b' }]} /><Text style={{ color: c.muted, fontSize: 11 }}>Your alerts</Text></View>
-          <View style={styles.legend}><View style={[styles.dot, { backgroundColor: '#3b82f6' }]} /><Text style={{ color: c.muted, fontSize: 11 }}>Mentor sessions</Text></View>
+          <View style={styles.legend}><View style={[styles.dot, { backgroundColor: '#e3a03a' }]} /><Text style={{ color: c.muted, fontSize: 11 }}>Your alerts</Text></View>
+          <View style={styles.legend}><View style={[styles.dot, { backgroundColor: '#3f6f65' }]} /><Text style={{ color: c.muted, fontSize: 11 }}>Mentor sessions</Text></View>
         </View>
       </View>
       <View style={[styles.panel, { backgroundColor: c.surface, borderColor: c.border }]}>
         <Text style={{ color: c.text, fontWeight: FontWeight.semibold, marginBottom: Spacing.sm }}>{selected.toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
         {dayItems.length === 0 ? <Text style={{ color: c.muted, fontSize: FontSize.sm }}>Nothing on this day.</Text> : dayItems.map((it) => (
           <View key={it.key} style={[styles.dayItem, { backgroundColor: c.surface2 }]}>
-            <View style={[styles.dot, { width: 8, height: 8, marginTop: 6, backgroundColor: it.kind === 'session' ? '#3b82f6' : '#f59e0b' }]} />
+            <View style={[styles.dot, { width: 8, height: 8, marginTop: 6, backgroundColor: it.kind === 'session' ? '#3f6f65' : '#e3a03a' }]} />
             <View style={{ flex: 1 }}>
               <Text style={{ color: c.text, fontWeight: FontWeight.semibold, fontSize: FontSize.sm }}>{it.title}</Text>
               <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{new Date(it.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}{it.sub ? ` · ${it.sub}` : ''}</Text>
@@ -278,7 +278,7 @@ export function CalendarNotifScreen() {
     const remindLabel = REMIND.find(([v]) => v === a.remindBeforeMinutes)?.[1];
     return (
       <View style={[styles.alertRow, { borderColor: c.border }]}>
-        <View style={styles.alertIcon}><T.icon size={18} color="#b45309" /></View>
+        <View style={styles.alertIcon}><T.icon size={18} color="#a96c15" /></View>
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={{ color: c.text, fontWeight: FontWeight.semibold, fontSize: FontSize.sm }}>{a.title} <Text style={{ color: c.muted, fontWeight: FontWeight.normal, fontSize: FontSize.xs }}>· {T.label}</Text></Text>
           <View style={styles.meta}><Clock size={12} color={c.muted} /><Text style={{ color: c.muted, fontSize: 11 }}>{fmt(a.alertAt)}</Text></View>
@@ -306,8 +306,8 @@ export function CalendarNotifScreen() {
         </TouchableOpacity>
       )}
 
-      {!!error && <Text style={[styles.banner, { backgroundColor: '#fef2f2', color: '#b91c1c' }]}>{error}</Text>}
-      {!!notice && <Text style={[styles.banner, { backgroundColor: '#ecfdf5', color: '#065f46' }]}>{notice}</Text>}
+      {!!error && <Text style={[styles.banner, { backgroundColor: '#fbf0ec', color: '#7f3829' }]}>{error}</Text>}
+      {!!notice && <Text style={[styles.banner, { backgroundColor: '#ecfdf5', color: '#0e4f3c' }]}>{notice}</Text>}
 
       {editing && (
         <View style={[styles.panel, { backgroundColor: c.surface, borderColor: c.border }]}>
@@ -397,7 +397,7 @@ export function CalendarNotifScreen() {
 
 const styles = StyleSheet.create({
   content:   { padding: Spacing.lg, paddingBottom: 80, gap: Spacing.md },
-  title:     { fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
+  title:     { fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
   label:     { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, marginTop: 4 },
   input:     { borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md, height: 44 },
   wrap:      { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
   count:     { minWidth: 18, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: Colors.primaryHover, alignItems: 'center', justifyContent: 'center' },
   empty:     { borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius['2xl'], paddingVertical: Spacing['3xl'], paddingHorizontal: Spacing.lg, alignItems: 'center', gap: 2 },
   alertRow:  { flexDirection: 'row', gap: Spacing.md, paddingVertical: Spacing.md, borderTopWidth: StyleSheet.hairlineWidth },
-  alertIcon: { width: 38, height: 38, borderRadius: Radius.lg, backgroundColor: '#fffbeb', alignItems: 'center', justifyContent: 'center' },
+  alertIcon: { width: 38, height: 38, borderRadius: Radius.lg, backgroundColor: '#fcf6ea', alignItems: 'center', justifyContent: 'center' },
   meta:      { flexDirection: 'row', alignItems: 'center', gap: 4 },
   smallBtn:  { borderWidth: 1, borderRadius: Radius.md, paddingHorizontal: Spacing.md, height: 32, justifyContent: 'center' },
   iconBtn:   { width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: Radius.md },

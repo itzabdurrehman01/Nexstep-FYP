@@ -16,14 +16,14 @@ import { AREAS, LIKERT, RECOMMENDATIONS, RIASEC_TYPES, recommendationGroup, scor
 import { NAV_ITEMS } from '../../config/navigation';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
-import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { Colors, FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 
 const ICONS: Record<string, LucideIcon> = { Stethoscope, Cog, Laptop, Briefcase, Scale, Palette, Wrench, HeartHandshake };
 /** Website page ids → mobile route ids. */
 const ROUTE: Record<string, string> = { careerAi: 'career', careerRoadmap: 'roadmap', aiChatbot: 'chatbot', dashboard: 'home' };
 const toRoute = (id: string) => ROUTE[id] || id;
 
-function Bar({ value, color = '#10b981' }: { value: number; color?: string }) {
+function Bar({ value, color = '#179068' }: { value: number; color?: string }) {
   const { colors: c } = useTheme();
   return <View style={{ height: 8, borderRadius: 4, backgroundColor: c.surface2, overflow: 'hidden' }}><View style={{ height: '100%', width: `${value}%`, backgroundColor: color }} /></View>;
 }
@@ -130,7 +130,7 @@ export function AssessmentScreen({ onDone, forceStart, onNavigate, onSaved }: Pr
       <View style={styles.row}><ListChecks size={22} color={Colors.primary} /><Text style={[styles.title, { color: c.text }]}>{ur ? 'دلچسپی کوئز' : 'Interest quiz'}</Text></View>
       <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>{ur ? '30 سوالات — آپ کی جماعت اور دلچسپی کے مطابق (Gemini)۔ نتیجہ نمبروں کے ساتھ ملا کر کیریئر تجویز کرتا ہے۔' : '30 questions tailored to your class and interests (Gemini when available), then combined with your marks.'}</Text>
 
-      {!!error && <View style={styles.warn} accessibilityRole="alert"><AlertCircle size={15} color="#92400e" /><Text style={{ color: '#92400e', fontSize: FontSize.sm, flex: 1 }}>{error}</Text></View>}
+      {!!error && <View style={styles.warn} accessibilityRole="alert"><AlertCircle size={15} color="#855413" /><Text style={{ color: '#855413', fontSize: FontSize.sm, flex: 1 }}>{error}</Text></View>}
 
       {phase === 'loading' ? (
         <View style={{ paddingVertical: 60, alignItems: 'center' }}><ActivityIndicator color={c.muted} /></View>
@@ -165,7 +165,7 @@ export function AssessmentScreen({ onDone, forceStart, onNavigate, onSaved }: Pr
               return (
                 <TouchableOpacity key={o.value} onPress={() => answer(o.value)} accessibilityRole="radio" accessibilityState={{ checked: sel }}
                   style={[styles.option, { borderColor: sel ? Colors.primary : c.border, backgroundColor: sel ? (Colors.primary + '18') : 'transparent' }]}>
-                  <Text style={{ color: sel ? '#065f46' : c.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>{ur ? o.ur : o.en}</Text>
+                  <Text style={{ color: sel ? '#0e4f3c' : c.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>{ur ? o.ur : o.en}</Text>
                 </TouchableOpacity>
               );
             })}
@@ -216,7 +216,7 @@ export function AssessmentScreen({ onDone, forceStart, onNavigate, onSaved }: Pr
             return (
               <View key={areaId} style={[styles.card, { backgroundColor: c.surface, borderColor: i === 0 ? Colors.primary : c.border, borderWidth: i === 0 ? 2 : 1 }]}>
                 <View style={[styles.row, { alignItems: 'flex-start' }]}>
-                  <View style={styles.areaIcon}><Icon size={20} color="#047857" /></View>
+                  <View style={styles.areaIcon}><Icon size={20} color="#0d6349" /></View>
                   <View style={{ flex: 1, gap: 6 }}>
                     <View style={styles.between}>
                       <Text style={{ color: c.text, fontWeight: FontWeight.semibold, fontSize: FontSize.sm, flex: 1 }}>{i + 1}. {ur ? area.ur : area.en}</Text>
@@ -247,7 +247,7 @@ export function AssessmentScreen({ onDone, forceStart, onNavigate, onSaved }: Pr
             {result.ranked.map((a) => (
               <View key={a} style={{ gap: 4 }}>
                 <View style={styles.between}><Text style={{ color: c.text, fontSize: FontSize.xs }}>{ur ? AREAS[a].ur : AREAS[a].en}</Text><Text style={{ color: c.muted, fontSize: FontSize.xs }}>{result.areaPct[a]}%</Text></View>
-                <Bar value={result.areaPct[a]} color="#3b82f6" />
+                <Bar value={result.areaPct[a]} color="#3f6f65" />
               </View>
             ))}
             <Text style={{ color: c.muted, fontSize: FontSize.xs, lineHeight: 18 }}>
@@ -258,7 +258,7 @@ export function AssessmentScreen({ onDone, forceStart, onNavigate, onSaved }: Pr
             {matches.map((m, i) => (
               <View key={m.id || i} style={[styles.between, styles.matchRow, { backgroundColor: c.surface2 }]}>
                 <Text numberOfLines={1} style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium, flex: 1 }}>{i + 1}. {m.title}</Text>
-                <Text style={{ color: '#047857', fontSize: FontSize.xs }}>{m.matchScore}%</Text>
+                <Text style={{ color: '#0d6349', fontSize: FontSize.xs }}>{m.matchScore}%</Text>
               </View>
             ))}
             <TouchableOpacity onPress={() => go('dashboard')} style={styles.primary}><Text style={styles.primaryText}>{ur ? 'ڈیش بورڈ پر جائیں' : 'Continue to dashboard'}</Text><ArrowRight size={16} color="#fff" /></TouchableOpacity>
@@ -272,13 +272,13 @@ export function AssessmentScreen({ onDone, forceStart, onNavigate, onSaved }: Pr
 
 const styles = StyleSheet.create({
   content:   { padding: Spacing.lg, paddingBottom: 100, gap: Spacing.md },
-  title:     { fontSize: FontSize['2xl'], fontWeight: FontWeight.semibold },
+  title:     { fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.semibold },
   row:       { flexDirection: 'row', alignItems: 'center', gap: 8 },
   between:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   card:      { borderWidth: 1, borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.md },
   tile:      { borderRadius: Radius.lg, padding: Spacing.md },
-  warn:      { flexDirection: 'row', gap: 8, padding: Spacing.md, borderRadius: Radius.lg, backgroundColor: '#fffbeb' },
-  overline:  { color: '#047857', fontSize: FontSize.xs, fontWeight: FontWeight.semibold, letterSpacing: 0.5 },
+  warn:      { flexDirection: 'row', gap: 8, padding: Spacing.md, borderRadius: Radius.lg, backgroundColor: '#fcf6ea' },
+  overline:  { color: '#0d6349', fontSize: FontSize.xs, fontWeight: FontWeight.semibold, letterSpacing: 0.5 },
   option:    { minHeight: 48, borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md, justifyContent: 'center' },
   primary:   { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 42, paddingHorizontal: Spacing.lg, borderRadius: Radius.lg, backgroundColor: Colors.primaryHover },
   primaryText: { color: '#fff', fontWeight: FontWeight.medium, fontSize: FontSize.sm },

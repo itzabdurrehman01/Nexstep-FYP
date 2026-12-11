@@ -102,7 +102,7 @@ export function FscMapperScreen({ onNavigate }: Props) {
       {/* Merit calculator card */}
       <Card dark={dark} elevated style={styles.card}>
         <View style={styles.row}>
-          <Award size={20} color="#059669" />
+          <Award size={20} color="#0f7a58" />
           <Text style={[styles.h1, { color: c.text }]}>FSc Stream & Entry Test Career Path Mapper</Text>
         </View>
         <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Enter FSc Percentage & Entry Test Scores</Text>
@@ -133,7 +133,7 @@ export function FscMapperScreen({ onNavigate }: Props) {
       {/* IBCC Cambridge A-Level equivalence */}
       <Card dark={dark} elevated style={styles.card}>
         <View style={styles.row}>
-          <FileText size={20} color="#2563eb" />
+          <FileText size={20} color="#2f5a51" />
           <Text style={[styles.h2, { color: c.text, flex: 1 }]}>Cambridge O/A-Level IBCC Equivalence Calculator</Text>
         </View>
         <Text style={styles.ibccBadge}>Official IBCC Formula</Text>
@@ -148,12 +148,12 @@ export function FscMapperScreen({ onNavigate }: Props) {
         ))}
         <View style={styles.ibccResult}>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: '#0f172a', fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>Estimated IBCC Equivalent Marks:</Text>
+            <Text style={{ color: '#12201a', fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>Estimated IBCC Equivalent Marks:</Text>
             <Text style={{ color: '#475569', fontSize: FontSize.xs }}>
               {ibccPct >= 60 ? 'Meets eligibility for PMDC Medical & PEC Engineering entry tests.' : 'Below the 60% needed for PMDC Medical & PEC Engineering entry tests.'}
             </Text>
           </View>
-          <Text style={{ color: '#047857', fontWeight: FontWeight.extrabold, fontSize: FontSize.lg }}>{ibccMarks} / 1100 ({ibccPct}%)</Text>
+          <Text style={{ color: '#0d6349', fontWeight: FontWeight.extrabold, fontSize: FontSize.lg }}>{ibccMarks} / 1100 ({ibccPct}%)</Text>
         </View>
       </Card>
 
@@ -167,13 +167,13 @@ export function FscMapperScreen({ onNavigate }: Props) {
             </View>
             <View style={{ alignItems: 'flex-end' }}>
               <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Your Aggregate</Text>
-              <Text style={{ color: '#047857', fontWeight: FontWeight.extrabold, fontSize: FontSize.xl }}>{calcResult.aggregateScore}%</Text>
+              <Text style={{ color: '#0d6349', fontWeight: FontWeight.extrabold, fontSize: FontSize.xl }}>{calcResult.aggregateScore}%</Text>
             </View>
           </View>
 
           {calcResult.matches.map((car: any) => {
-            const tone = car.fitCategory === 'Strong Match' ? { bg: '#d1fae5', fg: '#065f46' }
-              : car.fitCategory === 'Possible Match' ? { bg: '#fef3c7', fg: '#92400e' } : { bg: '#ffe4e6', fg: '#9f1239' };
+            const tone = car.fitCategory === 'Strong Match' ? { bg: '#d1fae5', fg: '#0e4f3c' }
+              : car.fitCategory === 'Possible Match' ? { bg: '#f8e9c9', fg: '#855413' } : { bg: '#ffe4e6', fg: '#9f1239' };
             return (
               <View key={car.id} style={[styles.matchCard, { borderColor: c.border, backgroundColor: c.surface2 }]}>
                 <View style={[styles.row, { justifyContent: 'space-between' }]}>
@@ -204,7 +204,7 @@ export function FscMapperScreen({ onNavigate }: Props) {
       {/* Entry test guide */}
       <Card dark={dark} elevated style={styles.card}>
         <View style={[styles.row, { paddingBottom: Spacing.sm, borderBottomWidth: 1, borderBottomColor: c.border }]}>
-          <BookOpen size={20} color="#059669" />
+          <BookOpen size={20} color="#0f7a58" />
           <Text style={[styles.h2, { color: c.text, flex: 1 }]}>Pakistan Entry Tests Guide (MDCAT, ECAT, NTS-NAT, NUMS, GAT)</Text>
         </View>
         {tests.length === 0 && (
@@ -274,7 +274,7 @@ function Block({ c, k, v, green }: { c: any; k: string; v: string; green?: boole
   return (
     <View>
       <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>{k}</Text>
-      <Text style={{ color: green ? '#047857' : c.muted, fontWeight: green ? FontWeight.semibold : FontWeight.normal, fontSize: FontSize.xs, marginTop: 2 }}>{v}</Text>
+      <Text style={{ color: green ? '#0d6349' : c.muted, fontWeight: green ? FontWeight.semibold : FontWeight.normal, fontSize: FontSize.xs, marginTop: 2 }}>{v}</Text>
     </View>
   );
 }
@@ -292,13 +292,13 @@ const styles = StyleSheet.create({
   h2: { fontSize: FontSize.base, fontWeight: FontWeight.bold },
   label: { fontSize: FontSize.xs, fontWeight: FontWeight.bold },
   input: { borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md, paddingVertical: 8, fontSize: FontSize.sm },
-  primaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#059669', borderRadius: Radius.xl, paddingVertical: 11, paddingHorizontal: Spacing.lg },
+  primaryBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: '#0f7a58', borderRadius: Radius.xl, paddingVertical: 11, paddingHorizontal: Spacing.lg },
   primaryBtnText: { color: '#fff', fontWeight: FontWeight.bold, fontSize: FontSize.xs },
-  ibccBadge: { alignSelf: 'flex-start', backgroundColor: '#eff6ff', color: '#1d4ed8', borderColor: '#bfdbfe', borderWidth: 1, fontSize: FontSize.xs, fontWeight: FontWeight.bold, paddingHorizontal: 10, paddingVertical: 3, borderRadius: Radius.md },
+  ibccBadge: { alignSelf: 'flex-start', backgroundColor: '#eef3f2', color: '#264940', borderColor: '#bfdbfe', borderWidth: 1, fontSize: FontSize.xs, fontWeight: FontWeight.bold, paddingHorizontal: 10, paddingVertical: 3, borderRadius: Radius.md },
   subBox: { padding: Spacing.sm, borderRadius: Radius.xl, borderWidth: 1 },
   ibccResult: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, padding: Spacing.md, borderRadius: Radius.xl, backgroundColor: '#ecfdf5', borderWidth: 1, borderColor: '#a7f3d0' },
   matchCard: { padding: Spacing.lg, borderRadius: Radius['2xl'], borderWidth: 1, gap: Spacing.sm },
   fitPill: { paddingHorizontal: 10, paddingVertical: 2, borderRadius: Radius.sm, fontSize: 11, fontWeight: FontWeight.bold, overflow: 'hidden' },
   testBox: { borderWidth: 1, borderRadius: Radius.xl, overflow: 'hidden' },
-  conducted: { fontSize: 11, paddingHorizontal: 8, paddingVertical: 2, borderRadius: Radius.sm, backgroundColor: '#d1fae5', color: '#065f46', fontWeight: FontWeight.bold, overflow: 'hidden' },
+  conducted: { fontSize: 11, paddingHorizontal: 8, paddingVertical: 2, borderRadius: Radius.sm, backgroundColor: '#d1fae5', color: '#0e4f3c', fontWeight: FontWeight.bold, overflow: 'hidden' },
 });

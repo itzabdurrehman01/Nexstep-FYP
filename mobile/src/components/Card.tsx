@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, StyleSheet, StyleProp, ViewStyle } from 'react-native';
-import { Spacing, Radius, getColors } from '../utils/theme';
+import { Spacing, Radius, getColors, Colors } from '../utils/theme';
 import { useTheme } from '../context/ThemeContext';
 
 interface Props {
@@ -21,10 +21,12 @@ export function Card({ children, style, dark, elevated, glow }: Props) {
       styles.card,
       {
         backgroundColor: c.surface,
-        borderColor:     glow ? c.primary : c.border,
-        shadowColor:     glow ? c.primary : '#000',
-        shadowOpacity:   elevated || glow ? (isDark ? 0.35 : 0.12) : 0,
-        shadowRadius:    glow ? 14 : 8,
+        // Flat paper cards with a hairline; "glow" is a marigold edge, "elevated" a soft lift.
+        borderColor:     glow ? Colors.marigold : c.border,
+        shadowColor:     '#12201a',
+        shadowOpacity:   elevated ? (isDark ? 0.3 : 0.08) : 0,
+        shadowRadius:    elevated ? 16 : 0,
+        elevation:       elevated ? 2 : 0,
       },
       style,
     ]}>
@@ -38,7 +40,6 @@ const styles = StyleSheet.create({
     borderRadius:  Radius['2xl'],
     borderWidth:   1,
     padding:       Spacing.xl,
-    shadowOffset:  { width: 0, height: 4 },
-    elevation:     4,
+    shadowOffset:  { width: 0, height: 6 },
   },
 });

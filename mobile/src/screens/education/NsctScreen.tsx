@@ -13,7 +13,7 @@ import { fetchProfile } from '../../api/careers';
 import { SelectField } from '../../components/SelectField';
 import { INDUS_URL } from '../skills/IndusTechScreen';
 
-const GREEN = '#059669';
+const GREEN = '#0f7a58';
 
 type Course = { name: string; topics: string };
 type Programme = { code: string; name: string; domain: Course[] };
@@ -170,7 +170,7 @@ export function NsctScreen({ onNavigate }: { onNavigate?: (route: string) => voi
     return (
       <View style={{ flex: 1, backgroundColor: c.bg, padding: Spacing.md }}>
         <View style={[card, { flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
-          {error ? <><AlertCircle size={16} color="#dc2626" /><Text style={{ color: '#dc2626', flex: 1 }}>{error}</Text></>
+          {error ? <><AlertCircle size={16} color="#9c4430" /><Text style={{ color: '#9c4430', flex: 1 }}>{error}</Text></>
             : <><ActivityIndicator color={GREEN} /><Text style={{ color: c.muted }}>Loading NSCT information…</Text></>}
         </View>
       </View>
@@ -189,9 +189,9 @@ export function NsctScreen({ onNavigate }: { onNavigate?: (route: string) => voi
             <Text style={styles.kicker}>NSCT MOCK · {test.programmeName}</Text>
             <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{answered} of {test.questions.length} answered</Text>
           </View>
-          <View style={[styles.timer, { backgroundColor: low ? '#fee2e2' : '#ecfdf5' }]} accessibilityLabel={`Time left ${mmss(timeLeft)}`}>
-            <Clock size={14} color={low ? '#dc2626' : GREEN} />
-            <Text style={{ color: low ? '#dc2626' : '#047857', fontWeight: FontWeight.bold }}>{mmss(timeLeft)}</Text>
+          <View style={[styles.timer, { backgroundColor: low ? '#f5ddd4' : '#ecfdf5' }]} accessibilityLabel={`Time left ${mmss(timeLeft)}`}>
+            <Clock size={14} color={low ? '#9c4430' : GREEN} />
+            <Text style={{ color: low ? '#9c4430' : '#0d6349', fontWeight: FontWeight.bold }}>{mmss(timeLeft)}</Text>
           </View>
         </View>
         <View style={card}>
@@ -228,7 +228,7 @@ export function NsctScreen({ onNavigate }: { onNavigate?: (route: string) => voi
               const here = i === current;
               return (
                 <TouchableOpacity key={qq.id} onPress={() => setCurrent(i)} accessibilityLabel={`Question ${i + 1}${done ? ', answered' : ''}`}
-                  style={[styles.navDot, { backgroundColor: done ? GREEN : c.surface2, borderColor: here ? '#0f172a' : 'transparent' }]}>
+                  style={[styles.navDot, { backgroundColor: done ? GREEN : c.surface2, borderColor: here ? '#12201a' : 'transparent' }]}>
                   <Text style={{ color: done ? '#fff' : c.text, fontSize: 12, fontWeight: FontWeight.semibold }}>{i + 1}</Text>
                 </TouchableOpacity>
               );
@@ -267,7 +267,7 @@ export function NsctScreen({ onNavigate }: { onNavigate?: (route: string) => voi
                   <Text style={{ color: c.text, fontSize: FontSize.xs, flex: 1 }}>{s.course}</Text>
                   <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{s.correct}/{s.total}</Text>
                 </View>
-                <View style={[styles.bar, { backgroundColor: c.surface2 }]}><View style={{ width: `${p}%`, height: '100%', borderRadius: 4, backgroundColor: p >= 60 ? GREEN : p >= 40 ? '#f59e0b' : '#ef4444' }} /></View>
+                <View style={[styles.bar, { backgroundColor: c.surface2 }]}><View style={{ width: `${p}%`, height: '100%', borderRadius: 4, backgroundColor: p >= 60 ? GREEN : p >= 40 ? '#e3a03a' : '#b9533a' }} /></View>
               </View>
             );
           })}
@@ -282,8 +282,8 @@ export function NsctScreen({ onNavigate }: { onNavigate?: (route: string) => voi
                 <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{i + 1}. {q.course}</Text>
                 <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>{q.question}</Text>
                 <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
-                  {ok ? <CheckCircle2 size={14} color={GREEN} style={{ marginTop: 3 }} /> : <XCircle size={14} color="#dc2626" style={{ marginTop: 3 }} />}
-                  <Text style={{ flex: 1, color: ok ? '#047857' : '#dc2626', fontSize: FontSize.sm }}>
+                  {ok ? <CheckCircle2 size={14} color={GREEN} style={{ marginTop: 3 }} /> : <XCircle size={14} color="#9c4430" style={{ marginTop: 3 }} />}
+                  <Text style={{ flex: 1, color: ok ? '#0d6349' : '#9c4430', fontSize: FontSize.sm }}>
                     {mine === undefined ? 'Not answered' : `Your answer: ${'ABCD'[mine]}. ${q.options[mine]}`}
                   </Text>
                 </View>
@@ -306,8 +306,8 @@ export function NsctScreen({ onNavigate }: { onNavigate?: (route: string) => voi
         <P muted>When and where the test is held, what it covers, and AI mock tests for your own degree.</P>
         {nextSitting?.startDate && (
           <View style={styles.next}>
-            <CalendarDays size={14} color="#065f46" />
-            <Text style={{ color: '#065f46', fontSize: FontSize.xs, fontWeight: FontWeight.bold, flex: 1 }}>
+            <CalendarDays size={14} color="#0e4f3c" />
+            <Text style={{ color: '#0e4f3c', fontSize: FontSize.xs, fontWeight: FontWeight.bold, flex: 1 }}>
               Next: {fmtDate(nextSitting.startDate)}{nextSitting.endDate && nextSitting.endDate !== nextSitting.startDate ? ` – ${fmtDate(nextSitting.endDate)}` : ''}
               {daysUntil(nextSitting.startDate) > 0 ? ` · ${daysUntil(nextSitting.startDate)} days left` : ' · happening now'}
             </Text>
@@ -378,7 +378,7 @@ export function NsctScreen({ onNavigate }: { onNavigate?: (route: string) => voi
         <>
           {info.sittings.map((s) => {
             const days = s.startDate ? daysUntil(s.startDate) : null;
-            const badge = s.status === 'held' ? ['Held', '#f1f5f9', '#475569'] : s.status === 'expected' ? ['Date not announced', '#fef3c7', '#92400e'] : ['Announced', '#d1fae5', '#065f46'];
+            const badge = s.status === 'held' ? ['Held', '#efe8db', '#475569'] : s.status === 'expected' ? ['Date not announced', '#f8e9c9', '#855413'] : ['Announced', '#d1fae5', '#0e4f3c'];
             return (
               <View key={s.id} style={card}>
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
@@ -442,8 +442,8 @@ export function NsctScreen({ onNavigate }: { onNavigate?: (route: string) => voi
               {busy && <ActivityIndicator color="#fff" size="small" />}
               <Text style={styles.btnSolidText}>{busy ? 'Gemini is writing your test…' : 'Start mock test'}</Text>
             </TouchableOpacity>
-            {!!error && <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }} accessibilityRole="alert"><AlertCircle size={14} color="#dc2626" /><Text style={{ color: '#dc2626', flex: 1, fontSize: FontSize.sm }}>{error}</Text></View>}
-            {!info.mock.aiEnabled && <Text style={{ color: '#b45309', fontSize: FontSize.sm }}>The AI question writer is offline right now, so a test may not start.</Text>}
+            {!!error && <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center' }} accessibilityRole="alert"><AlertCircle size={14} color="#9c4430" /><Text style={{ color: '#9c4430', flex: 1, fontSize: FontSize.sm }}>{error}</Text></View>}
+            {!info.mock.aiEnabled && <Text style={{ color: '#a96c15', fontSize: FontSize.sm }}>The AI question writer is offline right now, so a test may not start.</Text>}
           </View>
           <View style={card}>
             <H>Your past mock tests</H>

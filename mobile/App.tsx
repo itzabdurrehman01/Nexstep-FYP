@@ -19,6 +19,7 @@ import { Colors } from './src/utils/theme';
 import { ThemeProvider, useTheme } from './src/context/ThemeContext';
 import { LanguageProvider } from './src/context/LanguageContext';
 import { ClerkProvider } from '@clerk/expo';
+import { useFonts, Fraunces_600SemiBold, Fraunces_500Medium_Italic } from '@expo-google-fonts/fraunces';
 import { tokenCache } from '@clerk/expo/token-cache';
 
 const clerkPublishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY;
@@ -64,6 +65,9 @@ function RootRouter() {
 
 export default function App() {
   if (!clerkPublishableKey) throw new Error('EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY is not configured.');
+  // Display serif for titles; the app still renders if the font fails to load (system font fallback).
+  const [fontsLoaded, fontError] = useFonts({ Fraunces_600SemiBold, Fraunces_500Medium_Italic });
+  if (!fontsLoaded && !fontError) return <View style={{ flex: 1, backgroundColor: Colors.paper }} />;
   return (
     <ClerkProvider publishableKey={clerkPublishableKey} tokenCache={tokenCache} telemetry={false}>
     <GestureHandlerRootView style={{ flex: 1 }}>

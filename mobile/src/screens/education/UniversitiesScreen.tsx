@@ -16,7 +16,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { buildCityMapHtml, groupUniversitiesByCity, sortCitiesNear } from '../../data/pakistanCities';
 import { FIELD_GROUPS, fieldsForPrograms } from '../../utils/fieldOfStudy';
 import { matchesStream, profileStream } from '../../utils/streamMatch';
-import { Colors, FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { Colors, FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { trackUsage } from '../../utils/usageTracker';
 import { buildMeritIndex, degreeOptions, degreesFor, formatPct, formatRange, meritForDegree, meritRange, type DegreeMerit, type MeritIndex } from '../../utils/degreeMerit';
 
@@ -120,9 +120,10 @@ export function UniversitiesScreen() {
         .sort((a, b) => b.m.meritPct - a.m.meritPct)
         .map((x) => x.u);
     }
-    if (!studentStream) return base;
-    const matched = base.filter((u) => matchesStream(`${u.name} ${u.programs.join(' ')} ${u.description || ''}`, studentStream));
-    return matched.length ? matched : base;
+    // Group matches first, nothing hidden (same as the website).
+    if (!studentStream || field !== 'All') return base;
+    const fits = (u: Uni) => matchesStream(`${u.name} ${u.programs.join(' ')} ${u.description || ''}`, studentStream);
+    return [...base].sort((a, b) => Number(fits(b)) - Number(fits(a)));
   }, [allUnis, search, city, type, tier, field, maxFee, studentStream, degree, meritIndex]);
 
   const meritDegreeOptions = useMemo(() => degreeOptions(meritIndex)
@@ -183,19 +184,19 @@ export function UniversitiesScreen() {
         <View style={styles.row}>
           <View style={styles.heroIcon}><GraduationCap size={26} color="#020617" /></View>
           <View style={{ flex: 1, gap: 4 }}>
-            <View style={styles.pill}><Check size={13} color="#059669" /><Text style={styles.pillText}>HEC Recognized • {unis.length} Institutes</Text></View>
+            <View style={styles.pill}><Check size={13} color="#0f7a58" /><Text style={styles.pillText}>HEC Recognized • {unis.length} Institutes</Text></View>
             <Text style={[styles.title, { color: c.text }]}>Pakistani Universities Directory</Text>
           </View>
         </View>
-        {!!studentStream && <Text style={{ color: '#047857', fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Showing programmes related to {studentStream}</Text>}
+        {!!studentStream && <Text style={{ color: '#0d6349', fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>{studentStream} matches first — every university is still listed</Text>}
         <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>Filter Pakistani universities by HEC rank tier, annual fee budget, city, and offered programs</Text>
 
         <View style={[styles.row, { flexWrap: 'wrap' }]}>
           <View style={[styles.seg, { backgroundColor: c.surface2, borderColor: c.border }]} accessibilityRole="tablist">
             {(['grid', 'map'] as const).map((m) => (
               <TouchableOpacity key={m} onPress={() => setView(m)} accessibilityRole="tab" accessibilityState={{ selected: view === m }} style={[styles.segBtn, view === m && { backgroundColor: c.surface }]}>
-                {m === 'map' && <MapPin size={13} color={view === m ? '#047857' : c.muted} />}
-                <Text style={{ color: view === m ? '#047857' : c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{m === 'grid' ? 'Grid View' : 'City Map'}</Text>
+                {m === 'map' && <MapPin size={13} color={view === m ? '#0d6349' : c.muted} />}
+                <Text style={{ color: view === m ? '#0d6349' : c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{m === 'grid' ? 'Grid View' : 'City Map'}</Text>
               </TouchableOpacity>
             ))}
           </View>
@@ -206,7 +207,7 @@ export function UniversitiesScreen() {
           )}
         </View>
         {limitWarn && (
-          <View style={[styles.row, styles.warn]}><Layers size={16} color="#92400e" /><Text style={{ color: '#92400e', fontSize: FontSize.sm, fontWeight: FontWeight.semibold, flex: 1 }}>You can compare up to 3 universities at a time. Remove one from your selection to add another.</Text></View>
+          <View style={[styles.row, styles.warn]}><Layers size={16} color="#855413" /><Text style={{ color: '#855413', fontSize: FontSize.sm, fontWeight: FontWeight.semibold, flex: 1 }}>You can compare up to 3 universities at a time. Remove one from your selection to add another.</Text></View>
         )}
 
         <View style={[styles.searchBox, { borderColor: c.border, backgroundColor: c.surface }]}>
@@ -227,15 +228,15 @@ export function UniversitiesScreen() {
           placeholder={`Search all ${allUnis.length} universities…`} searchPlaceholder="Type a university name…" />
         <SampleDataNotice show={allUnis.some((u) => u.isSample)} />
 
-        <View style={styles.row}><DollarSign size={15} color="#10b981" /><Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>Max Annual Fee (PKR): <Text style={{ color: '#047857', fontWeight: FontWeight.extrabold }}>PKR {maxFee.toLocaleString()}</Text></Text></View>
+        <View style={styles.row}><DollarSign size={15} color="#179068" /><Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>Max Annual Fee (PKR): <Text style={{ color: '#0d6349', fontWeight: FontWeight.extrabold }}>PKR {maxFee.toLocaleString()}</Text></Text></View>
         <View style={styles.row} accessibilityLabel="Maximum annual fee budget">
           <TouchableOpacity onPress={() => setMaxFee((f) => Math.max(40000, f - 50000))} style={[styles.step, { borderColor: c.border }]} accessibilityLabel="Lower budget"><Minus size={16} color={c.text} /></TouchableOpacity>
-          <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: c.surface2, overflow: 'hidden' }}><View style={{ height: '100%', width: `${((maxFee - 40000) / (2000000 - 40000)) * 100}%`, backgroundColor: '#059669' }} /></View>
+          <View style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: c.surface2, overflow: 'hidden' }}><View style={{ height: '100%', width: `${((maxFee - 40000) / (2000000 - 40000)) * 100}%`, backgroundColor: '#0f7a58' }} /></View>
           <TouchableOpacity onPress={() => setMaxFee((f) => Math.min(2000000, f + 50000))} style={[styles.step, { borderColor: c.border }]} accessibilityLabel="Raise budget"><Plus size={16} color={c.text} /></TouchableOpacity>
         </View>
       </View>
 
-      {!!fetchError && <View style={[styles.row, styles.info]}><AlertTriangle size={16} color="#1d4ed8" /><Text style={{ color: '#1d4ed8', fontSize: FontSize.sm, fontWeight: FontWeight.semibold, flex: 1 }}>{fetchError}</Text></View>}
+      {!!fetchError && <View style={[styles.row, styles.info]}><AlertTriangle size={16} color="#264940" /><Text style={{ color: '#264940', fontSize: FontSize.sm, fontWeight: FontWeight.semibold, flex: 1 }}>{fetchError}</Text></View>}
 
       {view === 'map' ? (
         <View style={{ gap: Spacing.sm }}>
@@ -262,7 +263,7 @@ export function UniversitiesScreen() {
         <>
           {recommended.length > 0 && (
             <View style={[styles.card, { backgroundColor: '#ecfdf5', borderColor: '#a7f3d0' }]}>
-              <Text style={{ color: '#0f172a', fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>Matched to your marks, budget, and city</Text>
+              <Text style={{ color: '#12201a', fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>Matched to your marks, budget, and city</Text>
               <Text style={{ color: '#475569', fontSize: FontSize.xs, lineHeight: 18 }}>{recommended.map((u) => `${u.name} (${u.city})`).join(' · ')}</Text>
             </View>
           )}
@@ -289,18 +290,18 @@ export function UniversitiesScreen() {
                 <View style={[styles.row, { alignItems: 'flex-start' }]}>
                   <View style={{ flex: 1, gap: 4 }}>
                     <Text style={{ color: c.text, fontWeight: FontWeight.bold, fontSize: FontSize.base }}>{u.name}</Text>
-                    <View style={styles.row}><MapPin size={13} color="#059669" /><Text style={{ color: c.muted, fontSize: FontSize.xs }}>{u.city}{u.province ? `, ${u.province}` : ''}</Text></View>
-                    <View style={[styles.row, styles.badge, { backgroundColor: '#ecfdf5' }]}><Check size={11} color="#047857" /><Text style={{ color: '#047857', fontSize: 10, fontWeight: FontWeight.bold, flexShrink: 1 }}>{u.sourceName || 'HEC Pakistan Recognized'} • {u.isSample ? 'SAMPLE' : 'VERIFIED'}{!u.retrievedAt && u.verifiedYear ? ` • checked ${u.verifiedYear}` : ''}</Text></View>
+                    <View style={styles.row}><MapPin size={13} color="#0f7a58" /><Text style={{ color: c.muted, fontSize: FontSize.xs }}>{u.city}{u.province ? `, ${u.province}` : ''}</Text></View>
+                    <View style={[styles.row, styles.badge, { backgroundColor: '#ecfdf5' }]}><Check size={11} color="#0d6349" /><Text style={{ color: '#0d6349', fontSize: 10, fontWeight: FontWeight.bold, flexShrink: 1 }}>{u.sourceName || 'HEC Pakistan Recognized'} • {u.isSample ? 'SAMPLE' : 'VERIFIED'}{!u.retrievedAt && u.verifiedYear ? ` • checked ${u.verifiedYear}` : ''}</Text></View>
                     <SourceStamp sourceUrl={u.sourcePageUrl} retrievedAt={u.retrievedAt} freshnessStatus={u.freshnessStatus} color={c.muted} />
                   </View>
                   <TouchableOpacity onPress={() => toggleBookmark(u)} accessibilityLabel={saved ? 'Remove from saved bookmarks' : 'Save bookmark'} accessibilityState={{ selected: saved }}
-                    style={[styles.bookmark, { borderColor: saved ? '#fde68a' : c.border, backgroundColor: saved ? '#fffbeb' : c.surface2 }]}>
-                    <Bookmark size={16} color={saved ? '#d97706' : c.muted} fill={saved ? '#d97706' : 'transparent'} />
+                    style={[styles.bookmark, { borderColor: saved ? '#fde68a' : c.border, backgroundColor: saved ? '#fcf6ea' : c.surface2 }]}>
+                    <Bookmark size={16} color={saved ? '#c9861f' : c.muted} fill={saved ? '#c9861f' : 'transparent'} />
                   </TouchableOpacity>
-                  <Text style={[styles.badge, { backgroundColor: u.type === 'Public' ? '#eff6ff' : '#f5f3ff', color: u.type === 'Public' ? '#1d4ed8' : '#6d28d9', fontSize: 11, fontWeight: FontWeight.bold }]}>{u.type}</Text>
+                  <Text style={[styles.badge, { backgroundColor: u.type === 'Public' ? '#eef3f2' : '#f6f0f2', color: u.type === 'Public' ? '#264940' : '#6d3f56', fontSize: 11, fontWeight: FontWeight.bold }]}>{u.type}</Text>
                 </View>
                 <View style={[styles.stats, { backgroundColor: c.surface2, borderColor: c.border }]}>
-                  {([[meritTitle, meritValue, '#047857'], ['ANNUAL FEE', `PKR ${(u.annualFeePkr / 1000).toFixed(0)}k/yr`, c.text], ['HEC RANKING', u.hecRankTier, c.text], ['HOSTEL', u.hasHostel ? 'Available' : 'Not listed', c.text]] as [string, string, string][]).map(([l, v, col]) => (
+                  {([[meritTitle, meritValue, '#0d6349'], ['ANNUAL FEE', `PKR ${(u.annualFeePkr / 1000).toFixed(0)}k/yr`, c.text], ['HEC RANKING', u.hecRankTier, c.text], ['HOSTEL', u.hasHostel ? 'Available' : 'Not listed', c.text]] as [string, string, string][]).map(([l, v, col]) => (
                     <View key={l} style={{ width: '50%', paddingVertical: 4 }}>
                       <Text style={{ color: c.muted, fontSize: 10, fontWeight: FontWeight.extrabold }}>{l}</Text>
                       <Text style={{ color: col, fontWeight: FontWeight.bold }}>{v}</Text>
@@ -313,16 +314,16 @@ export function UniversitiesScreen() {
                     <View style={[styles.meritList, { borderColor: c.border }]}>
                       {shown.map((d, i) => (
                         <View key={d.programName} style={[styles.meritRow, i > 0 && { borderTopWidth: 1, borderColor: c.border }, chosen === d && { backgroundColor: '#ecfdf5' }]}>
-                          <Text style={{ color: chosen === d ? '#0f172a' : c.text, fontSize: FontSize.xs, flex: 1 }} numberOfLines={1}>{d.programName}</Text>
-                          <Text style={{ color: '#047857', fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{formatPct(d.meritPct)}</Text>
+                          <Text style={{ color: chosen === d ? '#12201a' : c.text, fontSize: FontSize.xs, flex: 1 }} numberOfLines={1}>{d.programName}</Text>
+                          <Text style={{ color: '#0d6349', fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{formatPct(d.meritPct)}</Text>
                           <Text style={{ color: c.muted, fontSize: 10 }}>{d.academicYear}</Text>
                         </View>
                       ))}
                     </View>
                     {degrees.length > 4 && (
                       <TouchableOpacity onPress={() => toggleMeritList(u.id)} accessibilityState={{ expanded: meritOpen }} style={styles.row}>
-                        <Text style={{ color: '#047857', fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>{meritOpen ? 'Show fewer' : `Show all ${degrees.length} degrees`}</Text>
-                        {meritOpen ? <ChevronUp size={14} color="#047857" /> : <ChevronDown size={14} color="#047857" />}
+                        <Text style={{ color: '#0d6349', fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>{meritOpen ? 'Show fewer' : `Show all ${degrees.length} degrees`}</Text>
+                        {meritOpen ? <ChevronUp size={14} color="#0d6349" /> : <ChevronDown size={14} color="#0d6349" />}
                       </TouchableOpacity>
                     )}
                   </View>
@@ -353,7 +354,7 @@ export function UniversitiesScreen() {
           <View style={[styles.modal, { backgroundColor: c.surface }]}>
             <View style={[styles.row, { alignItems: 'flex-start' }]}>
               <View style={{ flex: 1, gap: 4 }}>
-                <View style={styles.pill}><Layers size={13} color="#059669" /><Text style={styles.pillText}>Side-by-Side Comparison</Text></View>
+                <View style={styles.pill}><Layers size={13} color="#0f7a58" /><Text style={styles.pillText}>Side-by-Side Comparison</Text></View>
                 <Text style={{ color: c.text, fontSize: FontSize.xl, fontWeight: FontWeight.extrabold }}>University Comparison</Text>
               </View>
               <TouchableOpacity onPress={() => setShowCompare(false)} accessibilityLabel="Close comparison modal" style={{ padding: 6 }}><X size={20} color={c.muted} /></TouchableOpacity>
@@ -369,7 +370,7 @@ export function UniversitiesScreen() {
                   {degreesFor(meritIndex, u).map((d) => (
                     <View key={d.programName} style={[styles.row, { justifyContent: 'space-between' }]}>
                       <Text style={{ color: c.muted, fontSize: FontSize.sm, flex: 1 }} numberOfLines={1}>{d.programName}</Text>
-                      <Text style={{ color: '#047857', fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>{formatPct(d.meritPct)}</Text>
+                      <Text style={{ color: '#0d6349', fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>{formatPct(d.meritPct)}</Text>
                     </View>
                   ))}
                   <Text style={{ color: c.muted, fontSize: 10, fontWeight: FontWeight.extrabold }}>PROGRAMS OFFERED</Text>
@@ -388,16 +389,16 @@ const styles = StyleSheet.create({
   content:   { padding: Spacing.lg, paddingBottom: 100, gap: Spacing.md },
   card:      { borderWidth: 1, borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.md },
   row:       { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  heroIcon:  { width: 54, height: 54, borderRadius: 16, backgroundColor: '#34d399', alignItems: 'center', justifyContent: 'center' },
+  heroIcon:  { width: 54, height: 54, borderRadius: 16, backgroundColor: '#4cc497', alignItems: 'center', justifyContent: 'center' },
   pill:      { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, backgroundColor: 'rgba(16,185,129,0.1)', borderWidth: 1, borderColor: 'rgba(16,185,129,0.2)' },
-  pillText:  { color: '#059669', fontSize: 11, fontWeight: FontWeight.bold },
-  title:     { fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
+  pillText:  { color: '#0f7a58', fontSize: 11, fontWeight: FontWeight.bold },
+  title:     { fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
   seg:       { flexDirection: 'row', gap: 4, padding: 4, borderRadius: Radius.lg, borderWidth: 1 },
   segBtn:    { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: Radius.md },
   primaryBtn:{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 38, paddingHorizontal: 12, borderRadius: Radius.lg, backgroundColor: Colors.primaryHover },
   primaryText:{ color: '#fff', fontSize: FontSize.xs, fontWeight: FontWeight.semibold },
-  warn:      { padding: Spacing.md, borderRadius: Radius.lg, backgroundColor: '#fffbeb' },
-  info:      { padding: Spacing.md, borderRadius: Radius.lg, backgroundColor: '#eff6ff' },
+  warn:      { padding: Spacing.md, borderRadius: Radius.lg, backgroundColor: '#fcf6ea' },
+  info:      { padding: Spacing.md, borderRadius: Radius.lg, backgroundColor: '#eef3f2' },
   searchBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: Radius.lg, paddingHorizontal: Spacing.md },
   step:      { width: 36, height: 36, borderRadius: Radius.lg, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   map:       { height: 340, borderWidth: 1, borderRadius: Radius.xl, overflow: 'hidden' },

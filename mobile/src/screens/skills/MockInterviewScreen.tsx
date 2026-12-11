@@ -14,7 +14,7 @@ import {
   History, Play, UserRound, Trash2, ClipboardList, Info, ArrowLeft,
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { SelectField } from '../../components/SelectField';
 import { apiClient } from '../../api/client';
 import { PlanBadge, UpgradeCard, usePlan } from '../../components/Premium';
@@ -22,7 +22,7 @@ import { fetchProfile } from '../../api/careers';
 import { getQuestionsForCategory, INTERVIEW_CATEGORIES, interviewCategoriesFor } from '../../config/interviewQuestions';
 
 const MAX_SECONDS = 180;
-const GREEN = '#059669';
+const GREEN = '#0f7a58';
 
 type Answer = { question: string; transcript: string; durationSeconds: number };
 
@@ -32,10 +32,10 @@ const fmtSecs = (s: number) => {
   return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
 };
 const MI_STATUS: Record<string, { label: string; bg: string; fg: string }> = {
-  submitted: { label: 'Waiting for review', bg: '#fffbeb', fg: '#b45309' },
-  reviewed: { label: 'Reviewed', bg: '#ecfdf5', fg: '#047857' },
+  submitted: { label: 'Waiting for review', bg: '#fcf6ea', fg: '#a96c15' },
+  reviewed: { label: 'Reviewed', bg: '#ecfdf5', fg: '#0d6349' },
 };
-const scoreTone = (pct: number) => (pct >= 80 ? '#059669' : pct >= 60 ? '#2563eb' : pct >= 40 ? '#d97706' : '#dc2626');
+const scoreTone = (pct: number) => (pct >= 80 ? '#0f7a58' : pct >= 60 ? '#2f5a51' : pct >= 40 ? '#c9861f' : '#9c4430');
 
 async function miApi(path = '', method: 'get' | 'post' | 'delete' = 'get', body?: any) {
   try {
@@ -47,7 +47,7 @@ async function miApi(path = '', method: 'get' | 'post' | 'delete' = 'get', body?
 }
 
 function Notice({ tone = 'info', children }: { tone?: 'info' | 'warn' | 'error'; children: React.ReactNode }) {
-  const t = tone === 'error' ? { bg: '#fef2f2', fg: '#b91c1c' } : tone === 'warn' ? { bg: '#fffbeb', fg: '#92400e' } : { bg: '#eff6ff', fg: '#1e40af' };
+  const t = tone === 'error' ? { bg: '#fbf0ec', fg: '#7f3829' } : tone === 'warn' ? { bg: '#fcf6ea', fg: '#855413' } : { bg: '#eef3f2', fg: '#1f3a33' };
   const Icon = tone === 'error' ? AlertCircle : Info;
   return (
     <View style={[styles.notice, { backgroundColor: t.bg }]} accessibilityRole={tone === 'error' ? 'alert' : 'text'}>
@@ -60,7 +60,7 @@ function Notice({ tone = 'info', children }: { tone?: 'info' | 'warn' | 'error';
 function Btn({ title, onPress, disabled, ghost, danger, icon, c }: { title: string; onPress: () => void; disabled?: boolean; ghost?: boolean; danger?: boolean; icon?: React.ReactNode; c: any }) {
   return (
     <TouchableOpacity onPress={onPress} disabled={disabled} accessibilityRole="button"
-      style={[styles.btn, ghost ? { borderWidth: 1, borderColor: c.border } : { backgroundColor: danger ? '#dc2626' : GREEN }, disabled && { opacity: 0.5 }]}>
+      style={[styles.btn, ghost ? { borderWidth: 1, borderColor: c.border } : { backgroundColor: danger ? '#9c4430' : GREEN }, disabled && { opacity: 0.5 }]}>
       {icon}
       <Text style={{ color: ghost ? c.text : '#fff', fontWeight: FontWeight.semibold, fontSize: FontSize.sm }}>{title}</Text>
     </TouchableOpacity>
@@ -123,7 +123,7 @@ function QuestionStep({ index, total, question, hint, saved, autoRead, onSave, o
       <View style={styles.rowBetween}>
         <Text style={{ color: c.muted, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Question {index + 1} of {total}</Text>
         <View style={[styles.progress, { backgroundColor: c.surface2 }]}>
-          <View style={{ height: '100%', backgroundColor: '#10b981', width: `${((index + 1) / total) * 100}%` }} />
+          <View style={{ height: '100%', backgroundColor: '#179068', width: `${((index + 1) / total) * 100}%` }} />
         </View>
       </View>
 
@@ -149,7 +149,7 @@ function QuestionStep({ index, total, question, hint, saved, autoRead, onSave, o
           <View style={{ gap: 4 }}>
             <View style={styles.rowStart}>
               <View style={styles.dot} />
-              <Text style={{ color: '#dc2626', fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>Answering {fmtSecs(seconds)} / {fmtSecs(MAX_SECONDS)}</Text>
+              <Text style={{ color: '#9c4430', fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>Answering {fmtSecs(seconds)} / {fmtSecs(MAX_SECONDS)}</Text>
             </View>
             <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Tap the microphone key on your keyboard and speak — your words are typed into the box below.</Text>
           </View>
@@ -208,8 +208,8 @@ function InterviewDetail({ id, onBack, onDeleted, c }: { id: string; onBack: () 
               <View style={{ alignItems: 'flex-end', gap: 6 }}>
                 <Text style={[styles.pill, { backgroundColor: MI_STATUS.submitted.bg, color: MI_STATUS.submitted.fg }]}>{MI_STATUS.submitted.label}</Text>
                 <TouchableOpacity onPress={remove} disabled={busy} style={styles.rowStart}>
-                  {busy ? <ActivityIndicator size="small" color="#dc2626" /> : <Trash2 size={14} color="#dc2626" />}
-                  <Text style={{ color: '#dc2626', fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Withdraw</Text>
+                  {busy ? <ActivityIndicator size="small" color="#9c4430" /> : <Trash2 size={14} color="#9c4430" />}
+                  <Text style={{ color: '#9c4430', fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Withdraw</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -354,7 +354,7 @@ export function MockInterviewScreen({ onNavigate }: { onNavigate?: (route: strin
     <ScrollView style={{ flex: 1, backgroundColor: c.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={{ gap: Spacing.md }}>
         <View>
-          <Text style={{ color: c.text, fontSize: FontSize['2xl'], fontWeight: FontWeight.semibold }}>Mock interview</Text>
+          <Text style={{ color: c.text, fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.semibold }}>Mock interview</Text>
           <Text style={{ color: c.muted, fontSize: FontSize.sm, marginTop: 4 }}>Answer out loud — your words are written down as you speak — then send the answers to your mentor for a score and feedback.</Text>
         </View>
         <View accessibilityRole="tablist" style={[styles.tabs, { backgroundColor: c.surface2 }]}>
@@ -424,7 +424,7 @@ export function MockInterviewScreen({ onNavigate }: { onNavigate?: (route: strin
               <View style={styles.rowBetween}>
                 <Text style={{ flex: 1, color: c.text, fontWeight: FontWeight.semibold, fontSize: FontSize.sm }}>{i + 1}. {a.question}</Text>
                 <TouchableOpacity onPress={() => { setIdx(i); setPhase('interview'); }} disabled={!!sending}>
-                  <Text style={{ color: '#047857', fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Redo</Text>
+                  <Text style={{ color: '#0d6349', fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Redo</Text>
                 </TouchableOpacity>
               </View>
               {!!a.transcript && <Text style={[styles.transcript, { backgroundColor: c.surface2, color: c.muted }]}>{a.transcript}</Text>}
@@ -460,7 +460,7 @@ const styles = StyleSheet.create({
   iconBtn: { width: 40, height: 40, borderRadius: Radius.xl, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   progress: { height: 6, flex: 1, maxWidth: 190, borderRadius: 999, overflow: 'hidden' },
   recorder: { borderRadius: Radius['2xl'], padding: Spacing.md, gap: Spacing.md },
-  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#ef4444' },
+  dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#b9533a' },
   textarea: { minHeight: 120, borderWidth: 1, borderRadius: Radius.xl, paddingHorizontal: Spacing.md, paddingVertical: 10, fontSize: FontSize.sm },
   pill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: Radius.md, fontSize: FontSize.xs, fontWeight: FontWeight.semibold, overflow: 'hidden' },
   transcript: { fontSize: FontSize.sm, borderRadius: Radius.xl, paddingHorizontal: Spacing.md, paddingVertical: 8 },

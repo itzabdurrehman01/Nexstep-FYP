@@ -9,12 +9,12 @@ import {
   MessageSquare, ThumbsUp, ThumbsDown, Check, ArrowRight, Zap, CheckCircle2,
 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { apiClient } from '../../api/client';
 import { FAQS, FAQ_CATEGORIES, type FaqCategoryId } from '../../config/faqData';
 
 const ICONS: Record<string, any> = { Layers, Sparkles, GraduationCap, Award, DollarSign, Briefcase };
-const GREEN = '#10b981';
+const GREEN = '#179068';
 
 type Props = { onNavigate?: (route: string) => void };
 
@@ -76,7 +76,7 @@ function FaqAccordion({ onNavigate }: Props) {
     <View style={{ gap: Spacing.lg }}>
       <View style={styles.hero}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 }}>
-          <View style={styles.heroPill}><HelpCircle size={12} color="#34d399" /><Text style={{ color: '#34d399', fontSize: 11, fontWeight: FontWeight.bold }}>Knowledge Base & Support</Text></View>
+          <View style={styles.heroPill}><HelpCircle size={12} color="#4cc497" /><Text style={{ color: '#4cc497', fontSize: 11, fontWeight: FontWeight.bold }}>Knowledge Base & Support</Text></View>
           <Text style={{ color: '#94a3b8', fontSize: 11 }}>| Instant Platform Guidance</Text>
         </View>
         <Text style={styles.heroTitle}>Frequently Asked Questions</Text>
@@ -86,9 +86,9 @@ function FaqAccordion({ onNavigate }: Props) {
         <View style={styles.countBox}>
           <View style={{ flex: 1 }}>
             <Text style={{ color: '#94a3b8', fontSize: 11, fontWeight: FontWeight.extrabold, textTransform: 'uppercase' }}>Total FAQs Available</Text>
-            <Text style={{ color: '#34d399', fontSize: FontSize.xl, fontWeight: FontWeight.extrabold }}>{FAQS.length} Guides</Text>
+            <Text style={{ color: '#4cc497', fontSize: FontSize.xl, fontWeight: FontWeight.extrabold }}>{FAQS.length} Guides</Text>
           </View>
-          <View style={styles.zap}><Zap size={20} color="#34d399" /></View>
+          <View style={styles.zap}><Zap size={20} color="#4cc497" /></View>
         </View>
         <View style={styles.search}>
           <Search size={16} color="#94a3b8" />
@@ -102,7 +102,7 @@ function FaqAccordion({ onNavigate }: Props) {
           const Icon = ICONS[cat.icon] ?? Layers;
           const active = category === cat.id;
           return (
-            <TouchableOpacity key={cat.id} onPress={() => setCategory(cat.id)} style={[styles.chip, active ? { backgroundColor: '#059669', borderColor: '#059669' } : { backgroundColor: c.surface, borderColor: c.border }]} accessibilityState={{ selected: active }}>
+            <TouchableOpacity key={cat.id} onPress={() => setCategory(cat.id)} style={[styles.chip, active ? { backgroundColor: '#0f7a58', borderColor: '#0f7a58' } : { backgroundColor: c.surface, borderColor: c.border }]} accessibilityState={{ selected: active }}>
               <Icon size={14} color={active ? '#fff' : GREEN} />
               <Text style={{ color: active ? '#fff' : c.text, fontSize: 12, fontWeight: FontWeight.extrabold }}>{cat.label}</Text>
             </TouchableOpacity>
@@ -152,7 +152,7 @@ function FaqAccordion({ onNavigate }: Props) {
 
       <View style={styles.cta}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <MessageSquare size={18} color="#34d399" />
+          <MessageSquare size={18} color="#4cc497" />
           <Text style={{ color: '#fff', fontSize: FontSize.base, fontWeight: FontWeight.bold, flex: 1 }}>Have a specific question not listed here?</Text>
         </View>
         <Text style={{ color: '#cbd5e1', fontSize: FontSize.sm, lineHeight: 20 }}>Chat with the 24/7 NexStep AI Student Assistant or submit a inquiry directly to our counseling team.</Text>
@@ -217,31 +217,31 @@ function BugForm() {
 
 const styles = StyleSheet.create({
   content: { padding: Spacing.lg, paddingBottom: 60, gap: Spacing.lg },
-  header: { backgroundColor: '#0f172a', borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.md },
+  header: { backgroundColor: '#12201a', borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.md },
   headerIcon: { width: 44, height: 44, borderRadius: Radius.xl, backgroundColor: GREEN, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { color: '#fff', fontSize: FontSize.lg, fontWeight: FontWeight.extrabold },
   headerSub: { color: '#94a3b8', fontSize: 12 },
   switch: { flexDirection: 'row', alignSelf: 'flex-start', backgroundColor: '#1e293b', borderRadius: Radius.lg, padding: 4, gap: 4 },
   switchBtn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: Radius.md },
-  hero: { backgroundColor: '#0f172a', borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.md },
+  hero: { backgroundColor: '#12201a', borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.md },
   heroPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: 'rgba(16,185,129,0.12)', borderWidth: 1, borderColor: 'rgba(16,185,129,0.3)' },
-  heroTitle: { color: '#fff', fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
+  heroTitle: { color: '#fff', fontFamily: Fonts.display, fontSize: FontSize['2xl'], fontWeight: FontWeight.extrabold },
   countBox: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(30,41,59,0.9)', borderRadius: Radius.xl, padding: Spacing.md, borderWidth: 1, borderColor: '#334155' },
   zap: { width: 40, height: 40, borderRadius: Radius.lg, backgroundColor: 'rgba(16,185,129,0.12)', alignItems: 'center', justifyContent: 'center' },
   search: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(30,41,59,0.9)', borderRadius: Radius.xl, paddingHorizontal: 14, borderWidth: 1, borderColor: '#334155' },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, paddingVertical: 8, borderRadius: Radius.lg, borderWidth: 1 },
   expandBtn: { alignSelf: 'flex-end', paddingHorizontal: 12, paddingVertical: 7, borderRadius: Radius.lg, borderWidth: 1 },
   empty: { alignItems: 'center', gap: 8, padding: Spacing.xl, borderRadius: Radius['2xl'], borderWidth: 1 },
-  resetBtn: { backgroundColor: '#059669', paddingHorizontal: 14, paddingVertical: 8, borderRadius: Radius.lg, marginTop: 4 },
+  resetBtn: { backgroundColor: '#0f7a58', paddingHorizontal: 14, paddingVertical: 8, borderRadius: Radius.lg, marginTop: 4 },
   item: { borderRadius: Radius['2xl'], borderWidth: 1, overflow: 'hidden' },
   itemHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: Spacing.md },
   qNum: { width: 28, height: 28, borderRadius: Radius.lg, alignItems: 'center', justifyContent: 'center' },
   feedback: { borderTopWidth: 1, paddingTop: Spacing.sm, gap: 8 },
   fbBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 5, borderRadius: Radius.md, borderWidth: 1 },
-  cta: { backgroundColor: '#0f172a', borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.md },
-  ctaBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#059669', borderRadius: Radius.xl, paddingVertical: 12 },
+  cta: { backgroundColor: '#12201a', borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.md },
+  ctaBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#0f7a58', borderRadius: Radius.xl, paddingVertical: 12 },
   bugCard: { borderRadius: Radius['2xl'], borderWidth: 1, padding: Spacing.lg, gap: Spacing.sm },
   success: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: Spacing.md, borderRadius: Radius.lg, backgroundColor: 'rgba(16,185,129,0.1)', borderWidth: 1, borderColor: 'rgba(16,185,129,0.3)' },
   textarea: { minHeight: 110, borderWidth: 1, borderRadius: Radius.lg, padding: Spacing.md, textAlignVertical: 'top', fontSize: FontSize.sm },
-  submit: { backgroundColor: '#059669', borderRadius: Radius.xl, paddingVertical: 12, alignItems: 'center', marginTop: 4 },
+  submit: { backgroundColor: '#0f7a58', borderRadius: Radius.xl, paddingVertical: 12, alignItems: 'center', marginTop: 4 },
 });

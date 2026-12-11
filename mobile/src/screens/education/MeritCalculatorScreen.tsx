@@ -13,8 +13,8 @@ import { apiClient } from '../../api/client';
 import { fetchProfile } from '../../api/careers';
 import { SampleDataNotice, SelectField } from '../../components/SelectField';
 import { useTheme } from '../../context/ThemeContext';
-import { profileStream, programmesForStream } from '../../utils/streamMatch';
-import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
+import { profileStream, programmeRouteNote, programmesForStream } from '../../utils/streamMatch';
+import { FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 
 type AdmissionType = 'university' | 'college' | 'polytechnic' | 'school';
 const ADMISSION_TYPES: { value: AdmissionType; label: string; plural: string; one: string }[] = [
@@ -38,11 +38,11 @@ const formulaText = (w?: Weights) => (!w ? '' : ([['Matric', w.matric], ['Inter'
   .filter(([, v]) => Number(v) > 0).map(([l, v]) => `${l} ${Number(v)}%`).join(' · '));
 
 const CHANCE: Record<string, { label: string; color: string; bg: string; border: string; icon: LucideIcon; iconColor: string }> = {
-  LIKELY:        { label: 'Likely Admission', color: '#047857', bg: '#ecfdf5', border: '#a7f3d0', icon: CheckCircle2, iconColor: '#059669' },
-  BORDERLINE:    { label: 'Borderline',       color: '#b45309', bg: '#fffbeb', border: '#fde68a', icon: AlertCircle,  iconColor: '#f59e0b' },
+  LIKELY:        { label: 'Likely Admission', color: '#0d6349', bg: '#ecfdf5', border: '#a7f3d0', icon: CheckCircle2, iconColor: '#0f7a58' },
+  BORDERLINE:    { label: 'Borderline',       color: '#a96c15', bg: '#fcf6ea', border: '#fde68a', icon: AlertCircle,  iconColor: '#e3a03a' },
   UNLIKELY:      { label: 'Unlikely',         color: '#c2410c', bg: '#fff7ed', border: '#fed7aa', icon: TrendingUp,   iconColor: '#f97316' },
-  VERY_UNLIKELY: { label: 'Very Unlikely',    color: '#b91c1c', bg: '#fef2f2', border: '#fecaca', icon: AlertCircle,  iconColor: '#ef4444' },
-  NEEDS_INPUT:   { label: 'Needs your marks', color: '#475569', bg: '#f8fafc', border: '#e2e8f0', icon: PencilLine,   iconColor: '#94a3b8' },
+  VERY_UNLIKELY: { label: 'Very Unlikely',    color: '#7f3829', bg: '#fbf0ec', border: '#fecaca', icon: AlertCircle,  iconColor: '#b9533a' },
+  NEEDS_INPUT:   { label: 'Needs your marks', color: '#475569', bg: '#f6f2ea', border: '#e4dccd', icon: PencilLine,   iconColor: '#94a3b8' },
 };
 
 export function MeritCalculatorScreen() {
@@ -90,10 +90,11 @@ export function MeritCalculatorScreen() {
       m.get(r.program_name)!.add(String(r.university_name).toLowerCase());
     });
     const names = [...m.keys()].sort((a, b) => a.localeCompare(b));
-    // Universities: only programmes the student's group can apply to, best matches first (same rule as the website).
+    // Universities: every programme, direct routes first; others are labelled, not hidden (same as the website).
     return (isUni ? programmesForStream(names, stream) : names).map((p) => {
       const n = m.get(p)?.size || 0;
-      return { value: p, label: p, count: n, hint: `${n} ${n === 1 ? info.one : info.plural}` };
+      const note = isUni ? programmeRouteNote(p, stream) : '';
+      return { value: p, label: p, count: n, hint: `${n} ${n === 1 ? info.one : info.plural}${note ? ` · ${note}` : ''}` };
     });
   }, [cutoffs, year, stream, isUni]); // eslint-disable-line react-hooks/exhaustive-deps
   const institutionOptions = useMemo(() => {
@@ -147,7 +148,7 @@ export function MeritCalculatorScreen() {
   return (
     <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={{ alignItems: 'center', gap: 6 }}>
-        <View style={styles.pill}><Calculator size={15} color="#2563eb" /><Text style={{ color: '#1d4ed8', fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>Merit Cutoff Calculator</Text></View>
+        <View style={styles.pill}><Calculator size={15} color="#2f5a51" /><Text style={{ color: '#264940', fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>Merit Cutoff Calculator</Text></View>
         <Text style={[styles.title, { color: c.text }]}>Will I Get In?</Text>
         <Text style={{ color: c.muted, fontSize: FontSize.sm, textAlign: 'center' }}>Compare your aggregate with the merit each university, college or school published for your programme.</Text>
       </View>
@@ -159,8 +160,8 @@ export function MeritCalculatorScreen() {
             const on = t.value === type;
             return (
               <TouchableOpacity key={t.value} onPress={() => setType(t.value)} accessibilityRole="radio" accessibilityState={{ selected: on }}
-                style={[styles.type, { borderColor: on ? '#3b82f6' : c.border, backgroundColor: on ? '#eff6ff' : c.surface }]}>
-                <Text style={{ color: on ? '#1d4ed8' : c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>{t.label}</Text>
+                style={[styles.type, { borderColor: on ? '#3f6f65' : c.border, backgroundColor: on ? '#eef3f2' : c.surface }]}>
+                <Text style={{ color: on ? '#264940' : c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>{t.label}</Text>
               </TouchableOpacity>
             );
           })}
@@ -179,7 +180,7 @@ export function MeritCalculatorScreen() {
           <Info size={15} color={c.muted} />
           <Text style={{ color: c.muted, fontSize: FontSize.xs, flex: 1, lineHeight: 17 }}>Each institution has its own formula (for example ECAT: Matric 17% · FSc 50% · Test 33%). Your aggregate is worked out with that formula on every result.</Text>
         </View>
-        {!!error && <View style={styles.row}><AlertCircle size={15} color="#ef4444" /><Text style={{ color: '#ef4444', fontSize: FontSize.sm, flex: 1 }}>{error}</Text></View>}
+        {!!error && <View style={styles.row}><AlertCircle size={15} color="#b9533a" /><Text style={{ color: '#b9533a', fontSize: FontSize.sm, flex: 1 }}>{error}</Text></View>}
         <TouchableOpacity onPress={() => void calculate()} disabled={loading || !programOptions.length} style={[styles.button, { opacity: loading || !programOptions.length ? 0.6 : 1 }]}>
           {loading ? <ActivityIndicator color="#fff" /> : <><Calculator size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: FontWeight.bold }}>Calculate My Chances</Text></>}
         </TouchableOpacity>
@@ -187,7 +188,7 @@ export function MeritCalculatorScreen() {
 
       {results && (
         <View style={{ gap: Spacing.md }}>
-          <Text style={{ color: c.text, fontSize: FontSize.lg, fontWeight: FontWeight.bold }}>Results for <Text style={{ color: '#2563eb' }}>{results.programSearched}</Text> — {results.year === 'latest' ? 'latest merit' : results.year}</Text>
+          <Text style={{ color: c.text, fontSize: FontSize.lg, fontWeight: FontWeight.bold }}>Results for <Text style={{ color: '#2f5a51' }}>{results.programSearched}</Text> — {results.year === 'latest' ? 'latest merit' : results.year}</Text>
           {shown.length === 0 && (
             <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border, alignItems: 'center' }]}>
               <Search size={36} color={c.border} />
@@ -201,7 +202,7 @@ export function MeritCalculatorScreen() {
                 <View style={[styles.row, { alignItems: 'flex-start' }]}>
                   <View style={{ flex: 1 }}>
                     <View style={styles.row}><cfg.icon size={15} color={cfg.iconColor} /><Text style={{ color: '#1e293b', fontWeight: FontWeight.bold, fontSize: FontSize.sm, flex: 1 }}>{r.universityName}</Text></View>
-                    <Text style={{ color: '#64748b', fontSize: FontSize.xs, marginTop: 2 }}>{r.programName}{r.entryTest ? ` · ${r.entryTest}` : ''}{r.city ? ` · ${r.city}` : ''}  <Text style={{ fontWeight: '700', color: r.estimate ? '#64748b' : '#047857' }}>{r.estimate ? 'Estimate' : 'Verified'}</Text></Text>
+                    <Text style={{ color: '#5d6a63', fontSize: FontSize.xs, marginTop: 2 }}>{r.programName}{r.entryTest ? ` · ${r.entryTest}` : ''}{r.city ? ` · ${r.city}` : ''}  <Text style={{ fontWeight: '700', color: r.estimate ? '#5d6a63' : '#0d6349' }}>{r.estimate ? 'Estimate' : 'Verified'}</Text></Text>
                     {!!r.weights && <Text style={{ color: '#94a3b8', fontSize: 11, marginTop: 2 }}>Formula: {formulaText(r.weights)}</Text>}
                   </View>
                   <Text style={[styles.chance, { color: cfg.color, borderColor: cfg.border }]}>{cfg.label}</Text>
@@ -211,20 +212,20 @@ export function MeritCalculatorScreen() {
                 ) : (
                   <View style={[styles.row, { gap: 6 }]}>
                     {([[`${r.yourAggregate}%`, 'Your Score', '#1e293b', 'rgba(255,255,255,0.6)'], [`${r.meritCutoff}%`, `${r.academicYear} Merit`, '#1e293b', 'rgba(255,255,255,0.6)'],
-                      [`${r.gap >= 0 ? '+' : ''}${r.gap}%`, 'Gap', r.gap >= 0 ? '#047857' : '#dc2626', r.gap >= 0 ? '#ecfdf5' : '#fef2f2']] as [string, string, string, string][]).map(([v, l, col, bg]) => (
-                      <View key={l} style={[styles.stat, { backgroundColor: bg }]}><Text style={{ color: col, fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>{v}</Text><Text style={{ color: '#64748b', fontSize: FontSize.xs }}>{l}</Text></View>
+                      [`${r.gap >= 0 ? '+' : ''}${r.gap}%`, 'Gap', r.gap >= 0 ? '#0d6349' : '#9c4430', r.gap >= 0 ? '#ecfdf5' : '#fbf0ec']] as [string, string, string, string][]).map(([v, l, col, bg]) => (
+                      <View key={l} style={[styles.stat, { backgroundColor: bg }]}><Text style={{ color: col, fontWeight: FontWeight.bold, fontSize: FontSize.xs }}>{v}</Text><Text style={{ color: '#5d6a63', fontSize: FontSize.xs }}>{l}</Text></View>
                     ))}
                   </View>
                 )}
                 {!!r.sourceUrl && (
-                  <TouchableOpacity onPress={() => Linking.openURL(r.sourceUrl)} style={styles.row}><ExternalLink size={12} color="#2563eb" /><Text style={{ color: '#2563eb', fontSize: FontSize.xs }}>Source</Text></TouchableOpacity>
+                  <TouchableOpacity onPress={() => Linking.openURL(r.sourceUrl)} style={styles.row}><ExternalLink size={12} color="#2f5a51" /><Text style={{ color: '#2f5a51', fontSize: FontSize.xs }}>Source</Text></TouchableOpacity>
                 )}
               </View>
             );
           })}
           <View style={[styles.row, styles.note]}>
-            <AlertCircle size={15} color="#92400e" />
-            <Text style={{ color: '#92400e', fontSize: FontSize.xs, flex: 1, lineHeight: 17 }}>Verified merit comes from published merit lists (tap Source). Merit marked Estimate is approximate, not an official figure. Merit changes every year, so always check the official admissions portal before applying.</Text>
+            <AlertCircle size={15} color="#855413" />
+            <Text style={{ color: '#855413', fontSize: FontSize.xs, flex: 1, lineHeight: 17 }}>Verified merit comes from published merit lists (tap Source). Merit marked Estimate is approximate, not an official figure. Merit changes every year, so always check the official admissions portal before applying.</Text>
           </View>
         </View>
       )}
@@ -256,12 +257,12 @@ function MeritLists({ type }: { type: AdmissionType }) {
 
   return (
     <View style={{ gap: Spacing.md }}>
-      <View style={styles.row}><ListOrdered size={18} color="#2563eb" /><Text style={{ color: c.text, fontSize: FontSize.lg, fontWeight: FontWeight.bold }}>Merit lists — {info.plural}</Text></View>
+      <View style={styles.row}><ListOrdered size={18} color="#2f5a51" /><Text style={{ color: c.text, fontSize: FontSize.lg, fontWeight: FontWeight.bold }}>Merit lists — {info.plural}</Text></View>
       <View style={[styles.field, { borderColor: c.border, backgroundColor: c.surface }]}>
         <Search size={15} color={c.muted} />
         <TextInput value={search} onChangeText={setSearch} placeholder={`Search ${info.plural} or city`} placeholderTextColor={c.muted} style={[styles.input, { color: c.text }]} />
       </View>
-      {!data ? <ActivityIndicator color="#2563eb" /> : data.list.length === 0 ? (
+      {!data ? <ActivityIndicator color="#2f5a51" /> : data.list.length === 0 ? (
         <Text style={{ color: c.muted, textAlign: 'center' }}>No merit has been published for {info.plural}{search ? ' matching your search' : ''} yet.</Text>
       ) : (
         <>
@@ -282,8 +283,8 @@ function MeritLists({ type }: { type: AdmissionType }) {
                       <Text style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.bold }}>{p.latest.meritPct}% <Text style={{ color: c.muted, fontWeight: FontWeight.normal }}>{p.latest.academicYear}</Text></Text>
                       {diff != null && diff !== 0 && (
                         <View style={styles.row}>
-                          {diff > 0 ? <TrendingUp size={11} color="#dc2626" /> : <TrendingDown size={11} color="#059669" />}
-                          <Text style={{ color: diff > 0 ? '#dc2626' : '#059669', fontSize: 10 }}>{diff > 0 ? '+' : ''}{diff}</Text>
+                          {diff > 0 ? <TrendingUp size={11} color="#9c4430" /> : <TrendingDown size={11} color="#0f7a58" />}
+                          <Text style={{ color: diff > 0 ? '#9c4430' : '#0f7a58', fontSize: 10 }}>{diff > 0 ? '+' : ''}{diff}</Text>
                         </View>
                       )}
                     </View>
@@ -305,8 +306,8 @@ function MeritLists({ type }: { type: AdmissionType }) {
 
 const styles = StyleSheet.create({
   content: { padding: Spacing.lg, paddingBottom: 100, gap: Spacing.lg },
-  pill:    { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 99, backgroundColor: '#eff6ff', borderWidth: 1, borderColor: '#bfdbfe' },
-  title:   { fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
+  pill:    { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 6, borderRadius: 99, backgroundColor: '#eef3f2', borderWidth: 1, borderColor: '#bfdbfe' },
+  title:   { fontFamily: Fonts.display, fontSize: FontSize['3xl'], fontWeight: FontWeight.extrabold },
   card:    { borderWidth: 1, borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.sm },
   label:   { fontSize: FontSize.sm, fontWeight: FontWeight.semibold, marginTop: 4 },
   types:   { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -315,11 +316,11 @@ const styles = StyleSheet.create({
   input:   { flex: 1, paddingVertical: 10, fontSize: FontSize.sm },
   row:     { flexDirection: 'row', alignItems: 'center', gap: 6 },
   agg:     { padding: Spacing.md, borderRadius: Radius.lg },
-  button:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 46, borderRadius: Radius.lg, backgroundColor: '#2563eb', marginTop: 4 },
+  button:  { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 46, borderRadius: Radius.lg, backgroundColor: '#2f5a51', marginTop: 4 },
   result:  { borderWidth: 2, borderRadius: Radius['2xl'], padding: Spacing.lg, gap: Spacing.sm },
   chance:  { fontSize: FontSize.xs, fontWeight: FontWeight.extrabold, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, borderWidth: 1, overflow: 'hidden' },
   stat:    { flex: 1, alignItems: 'center', padding: 8, borderRadius: Radius.md },
-  note:    { alignItems: 'flex-start', padding: Spacing.md, borderRadius: Radius.lg, backgroundColor: '#fffbeb', borderWidth: 1, borderColor: '#fde68a' },
+  note:    { alignItems: 'flex-start', padding: Spacing.md, borderRadius: Radius.lg, backgroundColor: '#fcf6ea', borderWidth: 1, borderColor: '#fde68a' },
   listRow: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 6, alignItems: 'flex-start' },
   more:    { alignItems: 'center', paddingVertical: 12, borderWidth: 1, borderRadius: Radius.lg },
 });
