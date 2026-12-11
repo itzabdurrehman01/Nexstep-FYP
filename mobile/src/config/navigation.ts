@@ -4,7 +4,7 @@
  */
 import type { LucideIcon } from 'lucide-react-native';
 import {
-  AudioLines, BadgeCheck, BarChart3, Network, ScanSearch, BookOpen, Bot, Briefcase, Building2, Calculator, Calendar,
+  ArrowRightLeft, AudioLines, BadgeCheck, BarChart3, Network, ScanSearch, BookOpen, Bot, Briefcase, Building2, Calculator, Calendar,
   ClipboardList, Compass, Crown, FileText, GraduationCap, Globe, Home, Layers,
   Info, LifeBuoy, ListChecks, Lock, Mail, Mic, Route, School, Settings, Sparkles, Target, TrendingUp, UserCog,
   UserRound, Users, Wrench,
@@ -30,6 +30,7 @@ export const NAV_ITEMS: Record<string, NavItem> = {
   quiz: { id: 'quiz', label: 'Interest Quiz', labelUr: 'دلچسپی کوئز', short: 'Quiz', shortUr: 'کوئز', desc: 'RIASEC interest assessment', icon: ListChecks },
   roadmap: { id: 'roadmap', label: 'Roadmap', labelUr: 'روڈ میپ', short: 'Roadmap', shortUr: 'روڈ میپ', desc: 'Milestones towards your goal', icon: Route },
   skillGap: { id: 'skillGap', label: 'Skill Gap', labelUr: 'مہارتوں کا فرق', short: 'Skills', shortUr: 'مہارتیں', desc: 'Skills to build next', icon: Target },
+  careerComparison: { id: 'careerComparison', label: 'Compare Careers', labelUr: 'کیریئرز کا موازنہ', short: 'Compare', shortUr: 'موازنہ', desc: 'Pay, skills and demand side by side', icon: ArrowRightLeft },
   degreeCareer: { id: 'degreeCareer', label: 'Degree to Career', labelUr: 'ڈگری سے کیریئر', short: 'Degrees', shortUr: 'ڈگری', desc: 'Compare degrees, then see jobs in each field', icon: GraduationCap },
   universities: { id: 'universities', label: 'Universities', labelUr: 'یونیورسٹیاں', short: 'Unis', shortUr: 'یونیورسٹی', desc: 'Search and compare institutions', icon: Building2 },
   scholarships: { id: 'scholarships', label: 'Scholarships', labelUr: 'اسکالرشپس', short: 'Aid', shortUr: 'اسکالرشپ', desc: 'Funding opportunities', icon: GraduationCap },
@@ -66,7 +67,7 @@ type Group = { id: string; title: string; titleUr: string; items: string[] };
 
 const STUDENT_GROUPS: Group[] = [
   { id: 'overview', title: 'Overview', titleUr: 'جائزہ', items: ['home', 'entryTestPrep', 'progressTracker', 'pathway', 'analytics', 'calendarNotif'] },
-  { id: 'career', title: 'Career', titleUr: 'کیریئر', items: ['career', 'quiz', 'roadmap', 'skillGap', 'degreeCareer'] },
+  { id: 'career', title: 'Career', titleUr: 'کیریئر', items: ['career', 'quiz', 'roadmap', 'skillGap', 'careerComparison', 'degreeCareer'] },
   { id: 'education', title: 'Education', titleUr: 'تعلیم', items: ['universities', 'scholarships', 'meritCalculator', 'fscMapper', 'grade8Matric', 'transnational'] },
   { id: 'skills', title: 'Skills & Jobs', titleUr: 'مہارتیں اور نوکریاں', items: ['nsct', 'indusTech', 'jobs', 'courses', 'tevtaIt', 'cvMatch', 'resume', 'mockInterview'] },
   { id: 'assist', title: 'AI Assistants', titleUr: 'اے آئی معاون', items: ['chatbot', 'voiceAssistant'] },
