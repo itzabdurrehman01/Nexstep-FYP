@@ -74,6 +74,7 @@ import { aiQuota, requirePremium } from './src/services/plan.service.js';
 import { pool, query, queryOne } from './src/routes/db.js';
 import { startBackgroundScheduler } from './src/services/scheduler.js';
 import { careerRoute } from './src/services/streamRoutes.js';
+import { catalogCourses, catalogPathways } from './src/services/catalog.service.js';
 import { liveDataAdminRouter, liveDataCron, liveDataPublicRouter } from './src/routes/liveData.routes.js';
 import { ensureLiveDataSchema, listEntryTests } from './src/services/liveData.service.js';
 import { generateCounselingResponse } from './src/services/aiCounselorEngine.js';
@@ -1219,8 +1220,15 @@ app.use('/api/nsct', createNsctRouter({
   aiLimiter,
   aiQuota: aiQuota(),
 }));
-app.get('/api/tevta-it', (_req, res) => res.json({ tevta: TEVTA_COURSES, freeIt: FREE_IT_COURSES }));
-app.get('/api/transnational', (_req, res) => res.json({ data: TRANSNATIONAL_PATHWAYS }));
+// Catalogue from the database (imported once from the old files, then edited by admins / refreshed by scrapers).
+app.get('/api/tevta-it', async (_req, res) => {
+  try { const [tevta, freeIt] = await Promise.all([catalogCourses('tevta'), catalogCourses('free-it')]); res.json({ tevta, freeIt }); }
+  catch (err: any) { console.error('[tevta-it]', err?.message); res.status(503).json({ error: 'Courses are not available right now.' }); }
+});
+app.get('/api/transnational', async (_req, res) => {
+  try { res.json({ data: await catalogPathways() }); }
+  catch (err: any) { console.error('[transnational]', err?.message); res.status(503).json({ error: 'Pathways are not available right now.' }); }
+});
 
 app.get('/api/jobs', optionalAuth(), async (req, res) => {
   try {
