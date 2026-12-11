@@ -86,10 +86,24 @@ export function keepConfirmed(qs: Mcq[], checkText: string): Mcq[] {
   });
 }
 
+/**
+ * Entry tests are AI-only: hand-written questions are deleted, except ones a student has answered, which are
+ * retired (kept so their results and answer review stay intact, never shown again). Starting tests are not touched.
+ * Safe to run on every start.
+ */
+export async function retireHandWrittenEntryQuestions(): Promise<{ deleted: number; retired: number }> {
+  const del = await pool.query(`DELETE FROM entry_test_questions q
+    WHERE COALESCE(q.source, 'curated') NOT IN ('gemini', 'retired') AND q.test_type NOT LIKE 'PLACEMENT\_%'
+      AND NOT EXISTS (SELECT 1 FROM mock_test_answers a WHERE a.question_id = q.id)`);
+  const ret = await pool.query(`UPDATE entry_test_questions SET source = 'retired'
+    WHERE COALESCE(source, 'curated') NOT IN ('gemini', 'retired') AND test_type NOT LIKE 'PLACEMENT\_%'`);
+  return { deleted: del.rowCount ?? 0, retired: ret.rowCount ?? 0 };
+}
+
 /** Counts per test: AI (Gemini) questions and others. */
 export async function bankStatus() {
   await ensureQuestionSourceColumns();
-  const rows = await query<any>(`SELECT test_type, COUNT(*) FILTER (WHERE source = 'gemini')::int AS ai, COUNT(*) FILTER (WHERE source <> 'gemini')::int AS other
+  const rows = await query<any>(`SELECT test_type, COUNT(*) FILTER (WHERE source = 'gemini')::int AS ai, COUNT(*) FILTER (WHERE source NOT IN ('gemini', 'retired'))::int AS other
     FROM entry_test_questions WHERE test_type = ANY($1) GROUP BY test_type`, [Object.keys(ENTRY_TESTS)]);
   const by = new Map(rows.map((r) => [r.test_type, r]));
   return Object.entries(ENTRY_TESTS).map(([id, t]) => ({ id, label: t.label, subjects: t.subjects, ai: by.get(id)?.ai ?? 0, other: by.get(id)?.other ?? 0, target: TARGET_PER_TEST }));

@@ -25,9 +25,8 @@ const FREE_CERTIFICATIONS = [
 import { createRiasecRouter } from './src/routes/riasec.routes.js';
 import { ensureClassScopeSchema } from './src/services/classScope.js';
 import { ensurePlacementQuestions } from './src/data/mockTests.js';
-import { ensureEntryTestBank } from './src/data/entryTestBank.js';
 import { createQuestionBankAdminRouter, questionBankCron } from './src/routes/questionBank.routes.js';
-import { ensureQuestionSourceColumns } from './src/services/aiQuestionBank.js';
+import { ensureQuestionSourceColumns, retireHandWrittenEntryQuestions } from './src/services/aiQuestionBank.js';
 import { officialCourseUrl, officialJobUrl, officialScholarshipUrl, officialUniversityUrl } from './src/data/officialLinks.js';
 import { CAREER_KNOWLEDGE_BASE } from './src/data/careerKnowledgeBase.js';
 
@@ -118,7 +117,8 @@ ensureCareerAiSchema().catch((err) => console.warn('[BOOTSTRAP] Career AI schema
 ensureManualPaymentsSchema().catch((err) => console.warn('[BOOTSTRAP] Payments schema note:', err?.message?.slice(0, 200)));
 ensurePlacementQuestions().catch((err) => console.warn('[BOOTSTRAP] Starting-test questions note:', err?.message?.slice(0, 200)));
 ensureQuestionSourceColumns().catch((err) => console.warn('[BOOTSTRAP] Question source columns:', err?.message?.slice(0, 200)));
-ensureEntryTestBank().catch((err) => console.warn('[BOOTSTRAP] Entry-test bank note:', err?.message?.slice(0, 200)));
+// Entry tests use only Gemini-written, answer-checked questions: hand-written ones are removed (or retired if a student answered them).
+ensureQuestionSourceColumns().then(retireHandWrittenEntryQuestions).then((n) => { if (n.deleted || n.retired) console.log('[BOOTSTRAP] Hand-written entry-test questions removed:', n); }).catch((err) => console.warn('[BOOTSTRAP] Retire hand-written questions:', err?.message?.slice(0, 200)));
 ensureAlertsSchema().then(() => { startAlertScheduler(); startDeadlineMailer(); }).then(() => ensureClassScopeSchema()).catch((err) => console.warn('[BOOTSTRAP] Alerts schema note:', err?.message?.slice(0, 200)));
 ensureMentorshipSchema().then(() => ensureMockInterviewSchema()).catch((err) => console.warn('[BOOTSTRAP] Mock interview schema note:', err?.message?.slice(0, 200)));
 ensureMentorshipSchema().catch((err) => console.warn('[BOOTSTRAP] Mentorship schema note:', err?.message?.slice(0, 200)));

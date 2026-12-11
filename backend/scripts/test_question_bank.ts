@@ -1,25 +1,8 @@
-/** Mock-test question banks: the hand-written sets are well formed, and Gemini output is parsed and answer-checked. */
+/** Mock-test questions: which tests each class sees, and how Gemini output is parsed and answer-checked. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MORE_BANK } from '../src/data/entryTestBankMore.js';
 import { ENTRY_TESTS, entryTestsFor } from '../src/data/mockTests.js';
 import { checkPrompt, keepConfirmed, parseGenerated, writePrompt } from '../src/services/aiQuestionBank.js';
-
-test('every new test has 20 well-formed questions in its own sections', () => {
-  for (const [id, qs] of Object.entries(MORE_BANK)) {
-    assert.ok(ENTRY_TESTS[id], `${id} is a known test`);
-    assert.equal(qs.length, 20, `${id} has 20 questions`);
-    const stems = new Set<string>();
-    for (const [subject, difficulty, question, a, b, c, d, key] of qs) {
-      assert.ok(ENTRY_TESTS[id].subjects.includes(subject), `${id}: "${subject}" is one of its sections`);
-      assert.ok(['Easy', 'Medium', 'Hard'].includes(difficulty));
-      assert.equal(new Set([a, b, c, d].map((o) => o.toLowerCase())).size, 4, `${id}: four different options for "${question}"`);
-      assert.ok('ABCD'.includes(key));
-      assert.ok(!stems.has(question), `${id}: "${question}" appears once`);
-      stems.add(question);
-    }
-  }
-});
 
 test('each class and group sees the right entry tests', () => {
   const ids = (level: any, stream: any) => entryTestsFor(level, stream).map((t) => t.id);
