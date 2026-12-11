@@ -4,7 +4,7 @@
  * fetcher (robots.txt, allow-listed official sites, one request per site every few seconds).
  */
 import type { PageFetcher } from './http.js';
-import { extractTestDates, findMeritListLinks, parseDigiSkillsCourses, parseHecScholarships, parseHecUniversities, parseMeritTable, parseNjpJobs, parsePeefScholarships } from './parsers.js';
+import { extractTestDates, findMeritListLinks, parseDigiSkillsCourses, parseFpscAdvertisements, parseHecScholarships, parseHecUniversities, parseKppscPosts, parseMeritTable, parseNavttcCourses, parseNjpJobs, parsePeefScholarships, parseSpscAdvertisements } from './parsers.js';
 
 export type LiveContentType = 'universities' | 'scholarships' | 'jobs' | 'courses' | 'entry_tests' | 'merit_cutoffs';
 
@@ -220,6 +220,85 @@ LIVE_SOURCES.push(
       const records = parseDigiSkillsCourses(page.html, page.url);
       if (records.length < 3) throw new Error(`Only ${records.length} courses found — the DigiSkills page layout may have changed.`);
       return { records, sourceUrl: page.url, notices: [], pageErrors: [] };
+    },
+  },
+);
+
+/**
+ * Public service commissions and NAVTTC: the official sites behind most government job and skills
+ * listings. PPSC (Punjab) is not read: its robots.txt asks robots not to.
+ */
+LIVE_SOURCES.push(
+  {
+    slug: 'kppsc-jobs',
+    name: 'KPPSC — Khyber Pakhtunkhwa government posts',
+    publisher: 'Khyber Pakhtunkhwa Public Service Commission',
+    officialUrl: 'https://www.kppsc.gov.pk/advertisement',
+    description: 'Each post in the current KPPSC advertisement: department, BPS grade, vacancies, qualification, age limit and last date.',
+    contentType: 'jobs',
+    refreshDays: 2,
+    official: true,
+    autoPublish: { creates: true, updates: true, removals: true },
+    async collect(fetch) {
+      const page = await fetch(this.officialUrl);
+      const records = parseKppscPosts(page.html, page.url);
+      if (!records.length) throw new Error('No posts found — the KPPSC advertisement page layout may have changed.');
+      return { records, sourceUrl: page.url, notices: [], pageErrors: [] };
+    },
+  },
+  {
+    slug: 'spsc-jobs',
+    name: 'SPSC — Sindh government advertisements',
+    publisher: 'Sindh Public Service Commission',
+    officialUrl: 'https://spsc.gov.pk/advertisement.php',
+    description: 'Open SPSC advertisements (several posts each) with their closing dates and PDF.',
+    contentType: 'jobs',
+    refreshDays: 2,
+    official: true,
+    autoPublish: { creates: true, updates: true, removals: true },
+    async collect(fetch, { now }) {
+      const page = await fetch(this.officialUrl);
+      const records = parseSpscAdvertisements(page.html, page.url, now);
+      // An empty list is normal between advertisements; only a page with no advertisement links at all is a layout change.
+      if (!records.length && !/Advertisement\s+\d{1,2}\/\d{2}/i.test(page.html)) throw new Error('No advertisements found — the SPSC page layout may have changed.');
+      return { records, sourceUrl: page.url, notices: [], pageErrors: [] };
+    },
+  },
+  {
+    slug: 'fpsc-jobs',
+    name: 'FPSC — federal government advertisements',
+    publisher: 'Federal Public Service Commission',
+    officialUrl: 'https://www.fpsc.gov.pk/Jobs?section=GR',
+    description: 'Current FPSC consolidated advertisements for federal posts, with their PDF.',
+    contentType: 'jobs',
+    refreshDays: 2,
+    official: true,
+    autoPublish: { creates: true, updates: true, removals: true },
+    async collect(fetch) {
+      const page = await fetch(this.officialUrl);
+      const records = parseFpscAdvertisements(page.html, page.url);
+      if (!records.length) throw new Error('No advertisements found — the FPSC jobs page layout may have changed.');
+      return { records, sourceUrl: page.url, notices: [], pageErrors: [] };
+    },
+  },
+  {
+    slug: 'navttc-courses',
+    name: 'NAVTTC skills courses',
+    publisher: 'National Vocational & Technical Training Commission',
+    officialUrl: 'https://navttc.gov.pk/cbt-courses/',
+    description: 'Competency-based (CBT) qualifications and conventional short courses offered through NAVTTC-accredited institutes.',
+    contentType: 'courses',
+    refreshDays: 14,
+    official: true,
+    autoPublish: { creates: true, updates: true, removals: false },
+    async collect(fetch) {
+      const records: Record<string, any>[] = []; const pageErrors: string[] = [];
+      for (const [url, kind] of [['https://navttc.gov.pk/cbt-courses/', 'cbt'], ['https://navttc.gov.pk/conventional-courses/', 'conventional']] as const) {
+        try { const p = await fetch(url); records.push(...parseNavttcCourses(p.html, p.url, kind)); }
+        catch (e) { pageErrors.push(`${kind}: ${errText(e)}`); }
+      }
+      if (records.length < 20) throw new Error(pageErrors[0] ? `No courses read. ${pageErrors[0]}` : 'Too few courses found — the NAVTTC course pages may have changed.');
+      return { records, sourceUrl: this.officialUrl, notices: [], pageErrors };
     },
   },
 );
