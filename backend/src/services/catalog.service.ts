@@ -12,6 +12,7 @@ import { CAREERS_DATA } from '../data/careersData.js';
 import { CAREER_EMPLOYABILITY } from '../data/careerEmployability.js';
 import { TEVTA_COURSES, FREE_IT_COURSES } from '../data/tevtaAndItData.js';
 import { TRANSNATIONAL_PATHWAYS } from '../data/transnationalData.js';
+import DEGREES_SEED from '../data/degreesSeed.json';
 import { ensureEducationSchema } from '../routes/education.routes.js';
 
 const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : String(v ?? '').split(/\s*[\/,]\s*/).filter(Boolean));
@@ -38,11 +39,24 @@ export function ensureCatalog(): Promise<void> {
           last_verified_at TIMESTAMPTZ,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+        CREATE TABLE IF NOT EXISTS degrees (
+          id VARCHAR(60) PRIMARY KEY,
+          name TEXT NOT NULL,
+          field VARCHAR(80) NOT NULL,
+          career_slug VARCHAR(80),
+          details JSONB NOT NULL DEFAULT '{}',
+          fit JSONB NOT NULL DEFAULT '{}',
+          is_active BOOLEAN NOT NULL DEFAULT TRUE,
+          verification_status VARCHAR(30) NOT NULL DEFAULT 'EDITORIAL',
+          last_verified_at TIMESTAMPTZ,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
         CREATE TABLE IF NOT EXISTS content_seeds (key VARCHAR(80) PRIMARY KEY, seeded_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
       `);
       await importOnce('catalog-careers-v1', importCareers);
       await importOnce('catalog-courses-v1', importCourses);
       await importOnce('catalog-pathways-v1', importPathways);
+      await importOnce('catalog-degrees-v1', importDegrees);
     })().catch((e) => { ready = null; throw e; });
   }
   return ready;
@@ -96,6 +110,16 @@ async function importPathways() {
   }
 }
 
+/** Bachelor degrees offered in Pakistan (Degree to Career page), with how each one fits a student. */
+async function importDegrees() {
+  for (const d of DEGREES_SEED as any[]) {
+    const { fit, ...details } = d;
+    await query(
+      `INSERT INTO degrees (id, name, field, career_slug, details, fit) VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (id) DO NOTHING`,
+      [d.id, d.name, d.field, d.careerId || null, JSON.stringify(details), JSON.stringify(fit || {})]);
+  }
+}
+
 // ── Reads (what the API serves) ───────────────────────────────────────────────
 const active = `COALESCE(is_active, TRUE) AND COALESCE(fraud_verdict, 'clean') <> 'fake'`;
 
@@ -105,8 +129,16 @@ export async function catalogCareers() {
   const rows = await query<any>(`SELECT * FROM careers ORDER BY title ASC LIMIT 500`);
   return rows.map((r) => {
     const d = r.details || {};
+    const emp = d.employability || {};
     return {
       ...d,
+      hiringSectors: d.hiringSectors || emp.hiringSectors || [r.category || d.category || 'General industry'],
+      postgraduatePaths: d.postgraduatePaths || emp.postgraduatePaths || [],
+      salaryBands: d.salaryBands || emp.salaryBands || {
+        entryPkrMonth: Number(d.avgSalaryPkrMonth) || Number(r.avg_salary_pkr) || 0,
+        midPkrMonth: Number(d.avgMidSalaryPkr) || Number(d.avgSalaryPkrMonth) || 0,
+        seniorPkrMonth: Number(d.avgSalaryPkrSenior) || Number(d.avgLeadSalaryPkr) || 0,
+      },
       id: d.id || r.slug || r.id,
       dbId: r.id,
       title: r.title,
@@ -137,4 +169,11 @@ export async function catalogPathways() {
   await ensureCatalog();
   const rows = await query<any>(`SELECT * FROM pathways ORDER BY id ASC`);
   return rows.map((r) => ({ ...(r.details || {}), id: r.id, qualification: r.qualification, officialUrl: r.official_url, verificationStatus: r.verification_status }));
+}
+
+/** Degrees with their fit, in the database's current state (admins can edit, add or retire them). */
+export async function catalogDegrees() {
+  await ensureCatalog();
+  const rows = await query<any>(`SELECT * FROM degrees WHERE is_active ORDER BY field ASC, name ASC`);
+  return rows.map((r) => ({ ...(r.details || {}), id: r.id, name: r.name, field: r.field, careerId: r.career_slug, fit: r.fit || {}, verificationStatus: r.verification_status, lastVerifiedAt: r.last_verified_at }));
 }

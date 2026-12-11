@@ -13,8 +13,7 @@ import { SCHOLARSHIPS_ADDITIONAL } from '../data/realData/scholarships.js';
 import { JOBS_INTERNSHIPS_DATA } from '../data/mockFullAppData.js';
 import { TEVTA_COURSES, FREE_IT_COURSES } from '../data/tevtaAndItData.js';
 import { COURSES_REAL } from '../data/realData/courses.js';
-import { CAREERS_EXPANDED } from '../data/realData/careers.js';
-import { CAREERS_DATA } from '../data/careersData.js';
+import { catalogCareers } from '../services/catalog.service.js';
 import { listEntryTests } from '../services/liveData.service.js';
 import { officialScholarshipUrl, officialUniversityUrl, toScholarshipDto, toUniversityDto } from '../data/officialLinks.js';
 import { recordUsage } from '../services/usageAnalytics.js';
@@ -388,18 +387,10 @@ router.get('/careers', async (req: Request, res: Response) => {
   try {
     const page = Math.max(1, Number(req.query.page) || 1);
     const limit = Math.min(100, Number(req.query.limit) || 12);
-    const allCareers = [...CAREERS_EXPANDED, ...CAREERS_DATA];
-    const paginated = paginateArray(allCareers, page, limit);
+    const paginated = paginateArray(await catalogCareers(), page, limit);
 
     res.json({
-      data: paginated.data.map((car) => ({
-        ...car,
-        publisher: 'Pakistan Bureau of Statistics & NAVTTC',
-        official_url: 'https://pbs.gov.pk/content/labour-force-survey',
-        verification_status: 'VERIFIED',
-        freshness_status: 'FRESH',
-        last_verified_at: '2026-08-15',
-      })),
+      data: paginated.data,
       total: paginated.total,
       page: paginated.page,
       limit: paginated.limit,
