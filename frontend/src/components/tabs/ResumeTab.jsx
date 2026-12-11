@@ -1393,33 +1393,25 @@ export function ResumeTab({ profile, lang = 'en' }) {
       <motion.div
         initial={{ opacity: 0, y: -6 }}
         animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden rounded-3xl border border-slate-200 dark:border-slate-800 shadow-md ns-hero  "
+        className="relative ns-hero ns-hero-plain"
       >
-        <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none">
-          <div className="absolute -top-32 -right-20 w-[28rem] h-[28rem] rounded-full bg-emerald-500/10 blur-3xl" />
-          <div className="absolute bottom-0 -left-24 w-[22rem] h-[22rem] rounded-full bg-blue-500/5 blur-3xl" />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[32rem] h-[32rem] rounded-full bg-emerald-500/[0.03] blur-3xl" />
-        </div>
-        <div className="relative z-10 p-5 sm:p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+        <div className="relative z-10 py-1 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <div className="w-11 h-11 rounded-2xl bg-emerald-500 text-slate-950 flex items-center justify-center shadow-lg shrink-0">
-              <FileText className="w-5.5 h-5.5" strokeWidth={2.2} />
-            </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-lg font-extrabold text-white tracking-tight">Resume Builder</h1>
+                <h1 className="dash-title">Resume <em>builder</em></h1>
               </div>
               <div className="flex items-center gap-2 mt-1 flex-wrap">
                 <AutoSaveIndicator status={saveStatus} />
-                <p className="text-[11px] text-slate-400 font-medium">
-                  Professional A4 resumes tailored for admissions, internships & jobs
+                <p className="dash-context" style={{ margin: 0 }}>
+                  A4 resumes for admissions, internships and jobs
                 </p>
               </div>
             </div>
           </div>
         </div>
 
-        <div className="relative z-10 px-5 sm:px-6 pb-5 sm:pb-6 border-t border-white/5">
+        <div className="relative z-10 pb-2">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-4">
             <div className="flex items-center gap-1 p-1 rounded-xl bg-white/5 border border-white/10 backdrop-blur">
               <button

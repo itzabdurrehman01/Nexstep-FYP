@@ -129,16 +129,13 @@ export function EntryTestPrepTab({ profile, lang = 'en' }) {
   if (view === 'home') return (
     <div className="w-full space-y-8 pb-12">
       {/* Header */}
-      <div className="text-center space-y-3 pt-4">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
-          <BookOpen className="w-4 h-4 text-emerald-600" />
-          <span className="text-sm font-semibold text-emerald-700 dark:text-emerald-300">{lang === 'ur' ? 'موک ٹیسٹ' : 'Mock Tests'}</span>
-        </div>
-        <h1 className="text-3xl font-black text-slate-900 dark:text-white">{lang === 'ur' ? 'اپنی جماعت کے مطابق ٹیسٹ دیں' : 'Mock tests for your class'}</h1>
-        <p className="text-slate-500 dark:text-slate-400 max-w-xl mx-auto text-sm">
+      <header className="dash-head ns-pagehead"><div>
+        <p className="dash-date">{lang === 'ur' ? 'موک ٹیسٹ' : 'Mock tests'}</p>
+        <h1 className="dash-title">{lang === 'ur' ? 'اپنی جماعت کے مطابق ٹیسٹ دیں' : <>Tests for your <em>class</em></>}</h1>
+        <p className="dash-context">
           {lang === 'ur' ? 'پہلے آغاز کا ٹیسٹ دیں، پھر اپنے گروپ کے داخلہ ٹیسٹ کی مشق کریں۔' : 'Start with your class\'s starting test, then practise the entry tests that fit your group. Results are saved for your class.'}
         </p>
-      </div>
+      </div></header>
 
       {tests === null && <p className="text-center text-sm text-slate-500 inline-flex items-center gap-2 w-full justify-center"><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> Loading your tests…</p>}
 

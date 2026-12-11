@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { PageHead, Ledger, HeadButton } from '../page/Page.jsx';
 import {
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend, CartesianGrid,
@@ -7,45 +8,24 @@ import {
 import { motion } from 'motion/react';
 import { useTheme } from '../../context/ThemeContext.jsx';
 import {
-  BarChart3, TrendingUp, Award, CheckCircle2, Download,
+  TrendingUp, Award, CheckCircle2, Download,
   AlertCircle, Loader2, RefreshCw, Target, Sparkles, BookOpen,
-  Briefcase, User, ArrowUp, ArrowDown,
-  Activity, Clock, FileText, ChevronRight, Zap,
+  Briefcase,
+  Activity, Clock, FileText, ChevronRight,
 } from 'lucide-react';
 import { loadAnalyticsData, buildAnalyticsCsv } from '../../services/analyticsService.js';
 import { useLiveRefresh } from '../../utils/liveData.js';
 
+// The site's palette (green, marigold, clay, deep teal, sage); each reads on paper and on the dark theme.
 const PALETTE = {
-  emerald: '#059669',
-  indigo:  '#2563eb',
-  amber:   '#d97706',
-  violet:  '#64748b',
-  teal:    '#0284c7',
+  emerald: '#179068',
+  indigo:  '#2f7d8c',
+  amber:   '#d9952c',
+  violet:  '#7b8a83',
+  teal:    '#4f9d86',
 };
 
-const PIE_COLORS = [PALETTE.emerald, PALETTE.indigo, PALETTE.amber, PALETTE.violet, PALETTE.teal, '#ef4444'];
-
-function MiniRing({ pct, size = 44, stroke = 4, color = PALETTE.emerald }) {
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  const offset = c - (pct / 100) * c;
-  return (
-    <svg width={size} height={size} className="shrink-0" role="img" aria-label={`${pct} percent`}>
-      <circle cx={size / 2} cy={size / 2} r={r} stroke="currentColor" strokeWidth={stroke} fill="none" className="text-slate-200 dark:text-slate-700" />
-      <circle
-        cx={size / 2} cy={size / 2} r={r}
-        stroke={color} strokeWidth={stroke} fill="none"
-        strokeLinecap="round" strokeDasharray={c} strokeDashoffset={offset}
-        transform={`rotate(-90 ${size / 2} ${size / 2})`}
-        style={{ transition: 'stroke-dashoffset 0.8s ease-out' }}
-      />
-      <text x="50%" y="50%" textAnchor="middle" dominantBaseline="central"
-        className="text-[11px] font-extrabold fill-slate-700 dark:fill-slate-200">
-        {pct}%
-      </text>
-    </svg>
-  );
-}
+const PIE_COLORS = [PALETTE.emerald, PALETTE.amber, PALETTE.indigo, '#b5583f', PALETTE.violet, PALETTE.teal];
 
 function ChartTooltip({ isDark }) {
   return {
@@ -80,13 +60,15 @@ function ChartCard({ title, subtitle, children, delay = 0, ariaLabel }) {
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, delay, ease: [0.22, 1, 0.36, 1] }}
-      className="ns-card ns-card-hover p-6 print:shadow-none print:border-slate-300"
+      className="dash-panel print:shadow-none print:border-slate-300"
       role="region"
       aria-label={ariaLabel || title}
     >
-      <div className="mb-4">
-        <h3 className="text-[15px] font-extrabold text-slate-900 dark:text-white tracking-tight">{title}</h3>
-        {subtitle && <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>}
+      <div className="dash-panel-head" style={{ marginBottom: '.85rem' }}>
+        <div className="min-w-0">
+          <h2>{title}</h2>
+          {subtitle && <p className="ns-panel-note">{subtitle}</p>}
+        </div>
       </div>
       {children}
     </motion.div>
@@ -118,11 +100,11 @@ function GradientDefs() {
       </linearGradient>
       <linearGradient id="gradBarEmerald" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stopColor={PALETTE.emerald} />
-        <stop offset="100%" stopColor="#10b981" />
+        <stop offset="100%" stopColor={PALETTE.emerald} />
       </linearGradient>
       <linearGradient id="gradBarIndigo" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stopColor={PALETTE.indigo} />
-        <stop offset="100%" stopColor="#3b82f6" />
+        <stop offset="100%" stopColor={PALETTE.indigo} />
       </linearGradient>
     </defs>
   );
@@ -328,7 +310,6 @@ export function AnalyticsTab({ profile, lang, onNavigate }) {
   const skillsPct = skillGapSummary?.skillMatchPct ?? 0;
 
   const profilePct = profileCompletion?.pct ?? 0;
-  const interviewTrendRaw = interviewAnalytics?.trend ?? 0;
 
   const containerBase = { height: 260, minHeight: 240 };
   const containerTall = { height: 280, minHeight: 260 };
@@ -400,170 +381,23 @@ export function AnalyticsTab({ profile, lang, onNavigate }) {
 
   return (
     <div className="space-y-6" id="analytics-root">
-      <motion.div
-        initial={{ opacity: 0, y: -8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-        className="relative overflow-hidden rounded-3xl p-6 md:p-7 border ns-hero print:shadow-none print:border-slate-300"
-        role="banner"
-      >
-        <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" aria-hidden="true" />
-        <div className="absolute -bottom-24 -left-16 w-72 h-72 rounded-full bg-blue-500/10 blur-3xl pointer-events-none" aria-hidden="true" />
+      <PageHead
+        eyebrow="Your progress"
+        title="Progress"
+        accent="analytics"
+        lead="Roadmap milestones, interview practice, skills and career matches, from your own activity."
+        actions={<>
+          <HeadButton onClick={() => fetchData()} aria-label="Refresh analytics data" title="Refresh analytics data"><RefreshCw className="w-4 h-4" aria-hidden="true" /> Refresh</HeadButton>
+          <HeadButton primary onClick={handleExport} aria-label="Export all analytics data as CSV" title="Download all analytics data as a CSV file (opens in Excel)"><Download className="w-4 h-4" aria-hidden="true" /> Export data</HeadButton>
+        </>}
+      />
 
-        <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-          <div className="flex items-start gap-4">
-            <div
-              className="w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-emerald-400 text-slate-950 flex items-center justify-center shadow-lg shrink-0"
-              aria-hidden="true"
-            >
-              <BarChart3 className="w-6 h-6 md:w-7 md:h-7" />
-            </div>
-            <div className="space-y-1.5">
-              <h1 className="text-xl md:text-2xl font-extrabold text-white tracking-tight">
-                Progress Analytics
-              </h1>
-              <p className="text-xs md:text-sm text-slate-300 max-w-xl leading-relaxed">
-                Track your roadmap milestones, interview performance, skill mastery, and career match scores — all in real time.
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 print:hidden">
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => fetchData()}
-                className="p-2.5 rounded-2xl bg-slate-800/70 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700/60 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-800"
-                title="Refresh analytics data"
-                aria-label="Refresh analytics data"
-              >
-                <RefreshCw className="w-4 h-4" aria-hidden="true" />
-              </button>
-              <button
-                onClick={handleExport}
-                className="px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-white font-bold text-xs flex items-center gap-2 cursor-pointer transition-all shadow-md hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-800"
-                title="Download all analytics data as a CSV file (opens in Excel)"
-                aria-label="Export all analytics data as CSV"
-              >
-                <Download className="w-4 h-4" aria-hidden="true" />
-                Export data
-              </button>
-            </div>
-          </div>
-        </div>
-      </motion.div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" aria-label="Key performance indicators">
-        {[
-          {
-            label: 'Profile Completion',
-            ringPct: profilePct,
-            sub: `${profileCompletion?.done ?? 0}/${profileCompletion?.total ?? 0} fields complete`,
-            delta: profilePct >= 70 ? +5 : profilePct >= 40 ? +2 : +1,
-            deltaLabel: profilePct >= 70 ? 'Strong' : profilePct >= 40 ? 'On track' : 'Build up',
-            deltaPositive: true,
-            color: PALETTE.violet,
-            icon: User,
-            badgeBg: 'bg-blue-50 dark:bg-blue-950/40',
-            badgeIcon: 'text-blue-600 dark:text-blue-400',
-            delay: 0.02,
-          },
-          {
-            label: 'Skill Match %',
-            ringPct: skillsPct,
-            sub: `${skillsHave} skills matched`,
-            delta: skillsPct >= 70 ? +8 : skillsPct >= 40 ? +4 : +2,
-            deltaLabel: `${skillsPct >= 70 ? 'High' : skillsPct >= 40 ? 'Moderate' : 'Developing'}`,
-            deltaPositive: true,
-            color: PALETTE.amber,
-            icon: Zap,
-            badgeBg: 'bg-amber-50 dark:bg-amber-950/40',
-            badgeIcon: 'text-amber-600 dark:text-amber-400',
-            delay: 0.07,
-          },
-          {
-            label: 'Roadmap Progress',
-            ringPct: roadmapTrend,
-            sub: `${totalRoadmapDone}/${totalRoadmapAll || 0} tasks done`,
-            delta: Math.round((totalRoadmapAll || 1) > 0 ? ((totalRoadmapDone / (totalRoadmapAll || 1)) * 100) / 10 : 0),
-            deltaLabel: totalRoadmapAll > 0 ? `${roadmapTrend}% overall` : 'Start roadmap',
-            deltaPositive: roadmapTrend >= 50,
-            color: PALETTE.emerald,
-            icon: Target,
-            badgeBg: 'bg-emerald-50 dark:bg-emerald-950/40',
-            badgeIcon: 'text-emerald-600 dark:text-emerald-400',
-            delay: 0.12,
-          },
-          {
-            label: 'Interview Avg',
-            ringPct: Math.round(avgInterview),
-            sub: `${totalInterviews} sessions practiced`,
-            delta: interviewTrendRaw,
-            deltaLabel: interviewTrendRaw >= 0 ? `+${interviewTrendRaw} trend` : `${interviewTrendRaw} trend`,
-            deltaPositive: interviewTrendRaw >= 0,
-            color: PALETTE.indigo,
-            icon: Award,
-            badgeBg: 'bg-blue-50 dark:bg-blue-950/40',
-            badgeIcon: 'text-blue-600 dark:text-blue-400',
-            delay: 0.17,
-          },
-        ].filter((card) => hasSkills || card.label !== 'Skill Match %').map((card, i) => (
-          <motion.div
-            key={i}
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: card.delay, ease: [0.22, 1, 0.36, 1] }}
-            className="ns-card ns-card-hover p-5 group print:shadow-none print:border-slate-300"
-          >
-            <div className="flex items-start justify-between mb-3">
-              <div
-                className={`w-10 h-10 rounded-xl flex items-center justify-center ${card.badgeBg} group-hover:scale-105 transition-transform`}
-                aria-hidden="true"
-              >
-                <card.icon className={`w-5 h-5 ${card.badgeIcon}`} />
-              </div>
-              <div className="flex flex-col items-end gap-1.5">
-                <MiniRing pct={card.ringPct} color={card.color} size={42} stroke={3.5} />
-                {card.delta !== undefined && (
-                  <div className="flex items-center gap-0.5" aria-label={`${card.deltaLabel} delta`}>
-                    {card.deltaPositive ? (
-                      <ArrowUp className="w-3 h-3 text-emerald-500" aria-hidden="true" />
-                    ) : (
-                      <ArrowDown className="w-3 h-3 text-red-500" aria-hidden="true" />
-                    )}
-                    <span
-                      className={`text-[11px] font-extrabold leading-none ${
-                        card.deltaPositive
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-red-500'
-                      }`}
-                    >
-                      {card.deltaLabel}
-                    </span>
-                  </div>
-                )}
-              </div>
-            </div>
-            <div className="space-y-1">
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wide">
-                {card.label}
-              </span>
-              <motion.div
-                initial={{ opacity: 0, scale: 0.96 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.6, delay: card.delay + 0.15 }}
-                className="text-[26px] leading-none font-extrabold text-slate-900 dark:text-white tracking-tight mt-1"
-                aria-label={`${card.label}: ${card.ringPct} percent`}
-              >
-                {card.ringPct}
-                <span className="text-base font-bold text-slate-400 dark:text-slate-500 ml-0.5">%</span>
-              </motion.div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1">
-                {card.sub}
-              </p>
-            </div>
-          </motion.div>
-        ))}
-      </div>
+      <Ledger label="Key performance indicators" items={[
+        { label: 'Profile complete', value: profilePct, unit: '%', note: `${profileCompletion?.done ?? 0} of ${profileCompletion?.total ?? 0} details` },
+        hasSkills && { label: 'Skill match', value: skillsPct, unit: '%', note: `${skillsHave} skills matched` },
+        { label: 'Roadmap done', value: roadmapTrend, unit: '%', note: `${totalRoadmapDone} of ${totalRoadmapAll || 0} tasks` },
+        { label: 'Interview average', value: Math.round(avgInterview), unit: '%', note: totalInterviews ? `${totalInterviews} session${totalInterviews === 1 ? '' : 's'} practised` : 'No sessions yet' },
+      ]} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 print:grid-cols-2">
         <ChartCard

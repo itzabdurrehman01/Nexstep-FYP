@@ -262,10 +262,11 @@ export function CalendarNotifTab({ profile }) {
 
   return (
     <div className="space-y-6 w-full">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <header className="dash-head ns-pagehead">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Calendar & alerts</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Create reminders for exams, deadlines, admissions or study time. When they are due, NexStep pops up an alert here and emails your Gmail.</p>
+          <p className="dash-date">Dates that matter</p>
+          <h1 className="dash-title">Calendar & <em>alerts</em></h1>
+          <p className="dash-context">Create reminders for exams, deadlines, admissions or study time. When they are due, NexStep pops up an alert here and emails your Gmail.</p>
         </div>
         {!editing && <button type="button" onClick={() => { setEditing('new'); setTab('alerts'); setNotice(''); }} className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium cursor-pointer"><Plus className="w-4 h-4" /> New alert</button>}
       </header>

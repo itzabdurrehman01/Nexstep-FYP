@@ -329,18 +329,13 @@ export function CommunityTab({ profile, lang = 'en' }) {
         initial={{ opacity: 0, y: 22 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="community-hero relative overflow-hidden rounded-2xl border border-emerald-400/20 ns-hero px-5 py-7 text-white shadow-2xl sm:px-8 sm:py-9"
+        className="community-hero relative ns-hero ns-hero-plain"
       >
-        <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-emerald-400/25 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-32 left-1/4 h-56 w-56 rounded-full bg-blue-500/20 blur-3xl" />
         <div className="relative flex flex-col gap-7 xl:flex-row xl:items-end xl:justify-between">
           <div className="max-w-2xl">
-            <div className="mb-4 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[0.18em] text-emerald-300">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-400/15"><Users className="h-4 w-4" /></span>
-              {copy.eyebrow}
-            </div>
-            <h1 className="text-3xl font-black tracking-[-0.055em] text-white sm:text-5xl">{copy.title}</h1>
-            <p className="mt-4 max-w-xl text-sm leading-6 text-slate-300 sm:text-base">{copy.description}</p>
+            <p className="dash-date">{copy.eyebrow}</p>
+            <h1 className="dash-title">{copy.title}</h1>
+            <p className="dash-context">{copy.description}</p>
           </div>
           <button onClick={() => setShowAskModal(true)} className="group inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-400 px-5 py-3 text-sm font-extrabold text-slate-950 shadow-lg transition hover:-translate-y-0.5 hover:bg-emerald-300">
             <Plus className="h-4 w-4 transition-transform group-hover:rotate-90" />

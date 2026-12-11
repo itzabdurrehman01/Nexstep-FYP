@@ -13,23 +13,15 @@ export function VoiceAssistantTab({ profile, lang = 'en' }) {
 
   return (
     <div className="ns-page-wrapper w-full space-y-5 min-w-0">
-      <div className="relative overflow-hidden ns-card p-6 sm:p-8">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-sky-400/10 rounded-full blur-3xl ns-accent-glow-right" aria-hidden="true" />
-        <div className="absolute -bottom-10 -left-10 w-72 h-72 bg-emerald-400/10 rounded-full blur-3xl" aria-hidden="true" />
+      <div className="ns-pagebanner">
         <div className="relative z-10 flex flex-wrap items-start justify-between gap-4 min-w-0">
           <div className="flex items-start gap-4 min-w-0">
-            <div className="w-14 h-14 rounded-2xl bg-sky-400 text-slate-950 flex items-center justify-center shrink-0 shadow-lg">
-              <Mic className="w-7 h-7" strokeWidth={2.25} />
-            </div>
             <div className="min-w-0 space-y-1.5 max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20 text-[11px] font-bold">
-                <Volume2 className="w-3.5 h-3.5" />
-                NexStep Voice AI • Browser Speech Recognition
-              </div>
-              <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight truncate">
-                Voice Career Counselor
+              <p className="dash-date">NexStep Voice AI • Browser Speech Recognition</p>
+              <h1 className="dash-title">
+                Voice <em>counsellor</em>
               </h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+              <p className="dash-context">
                 Speak naturally in English or Urdu — get live spoken guidance for degree choices, merit cutoffs, scholarships, and job pathways in Pakistan.
               </p>
             </div>

@@ -282,7 +282,7 @@ body.marketing-mode, .lp-page { background: var(--ns-paper); }
 .dash-careers { list-style: none; margin: 0; padding: 0; }
 .dash-careers > li + li { border-top: 1px solid var(--ns-border-soft, var(--ns-border)); }
 .dash-career-row { display: flex; align-items: center; gap: 1rem; padding: .95rem 0; }
-.dash-rank { font-family: var(--ns-font-display); font-style: italic; font-size: 1.9rem; line-height: 1; color: color-mix(in srgb, var(--ns-text) 22%, transparent); width: 2.4rem; flex-shrink: 0; }
+.dash-rank { font-family: var(--ns-font-display); font-style: italic; font-size: 1.9rem; line-height: 1; color: color-mix(in srgb, var(--ns-text) 48%, transparent); width: 2.4rem; flex-shrink: 0; }
 .dash-careers > li:first-child .dash-rank { color: var(--ns-marigold-deep); }
 .dash-career-title { font-weight: 600; font-size: 1.02rem; color: var(--ns-text); margin: 0; }
 .dash-career-meta { font-size: .8125rem; color: var(--ns-text-subtle); margin: .15rem 0 0; }
@@ -525,3 +525,26 @@ body.marketing-mode, .lp-page { background: var(--ns-paper); }
    dark background — e.g. the selected tab on Career Comparison. */
 :root[data-theme-mode='light'] .bg-slate-900.text-white,
 :root[data-theme-mode='light'] .bg-slate-900 > .text-white { color: #fff !important; }
+
+/* ── Page parts shared by every student page (components/page/Page.jsx) ─────────────────────── */
+.ns-pagehead { margin-bottom: .25rem; }
+.ns-pagehead-side { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; }
+.ns-pagehead-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.ns-headbtn { display: inline-flex; align-items: center; gap: .45rem; height: 40px; padding: 0 1rem; border-radius: 999px; border: 1px solid var(--ns-border); background: var(--ns-surface); color: var(--ns-text); font-size: .875rem; font-weight: 600; cursor: pointer; transition: border-color .15s ease, transform .15s ease; }
+.ns-headbtn:hover { border-color: var(--ns-border-strong); }
+.ns-headbtn:focus-visible { outline: 2px solid var(--ns-primary-600); outline-offset: 2px; }
+.ns-headbtn-primary { background: var(--ns-text); color: var(--ns-surface); border-color: transparent; }
+.ns-headbtn-primary:hover { transform: translateY(-1px); }
+.ns-headbtn:disabled { opacity: .55; cursor: not-allowed; }
+.ns-panel-note { font-size: .8125rem; color: var(--ns-text-muted); margin: .2rem 0 0; }
+.dash-panel-head h2 { font-family: var(--ns-font-display) !important; color: var(--ns-text); }
+/* The old icon banner at the top of a page, now a plain header area on the page background. */
+.ns-pagebanner { position: relative; padding: .25rem 0 .5rem; }
+.ns-pagebanner .dash-title { margin-top: .2rem; }
+/* An old dark page banner turned into a plain header on the page background (its controls keep the
+   light-mode colours the .ns-hero rules give them). */
+.ns-hero.ns-hero-plain { background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; padding: .25rem 0 .5rem !important; overflow: visible !important; }
+.ns-hero.ns-hero-plain .dash-title { color: var(--ns-text) !important; }
+.ns-hero.ns-hero-plain .dash-context, .ns-hero.ns-hero-plain .dash-date { color: var(--ns-text-muted) !important; }
+.ns-hero.ns-hero-plain .dash-title em { color: var(--ns-primary-700) !important; }
+.dark .ns-hero.ns-hero-plain .dash-title em { color: var(--ns-primary-300) !important; }

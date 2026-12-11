@@ -403,10 +403,11 @@ export function SettingsSubTab({ profile = {}, onProfileSaved, onNavigate, lang 
 
   return (
     <div className="w-full space-y-6 pb-10">
-      <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+      <header className="dash-head ns-pagehead">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Settings</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="dash-date">Your account</p>
+          <h1 className="dash-title"><em>Settings</em></h1>
+          <p className="dash-context">
             {isMentor ? 'Your mentor profile, account and preferences.' : 'Your profile, account and preferences.'}
           </p>
         </div>

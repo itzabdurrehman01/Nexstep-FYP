@@ -29,11 +29,14 @@ export function PathwayTab({ profile, onEducationSaved, onNavigate, lang = 'en' 
 
   return (
     <div className="space-y-6 w-full">
-      <header>
-        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{lang === 'ur' ? 'میرا راستہ' : 'My Pathway'}</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          {lang === 'ur' ? 'آپ کی جماعت کے مطابق رہنمائی اور ٹولز۔' : 'Guidance and tools matched to your class in the Pakistani education system.'}
-        </p>
+      <header className="dash-head ns-pagehead">
+        <div>
+          <p className="dash-date">{lang === 'ur' ? 'آپ کی جماعت' : 'Your class'}</p>
+            <h1 className="dash-title">{lang === 'ur' ? 'میرا راستہ' : <>My <em>pathway</em></>}</h1>
+          <p className="dash-context">
+            {lang === 'ur' ? 'آپ کی جماعت کے مطابق رہنمائی اور ٹولز۔' : 'Guidance and tools matched to your class in the Pakistani education system.'}
+          </p>
+        </div>
       </header>
 
       <section className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5">

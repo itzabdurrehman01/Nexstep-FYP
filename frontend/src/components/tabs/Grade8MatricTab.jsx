@@ -136,6 +136,11 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
 
   return (
     <div className="space-y-6">
+      <header className="dash-head ns-pagehead"><div>
+        <p className="dash-date">Class 8 to Matric</p>
+        <h1 className="dash-title">Grade 8 &amp; <em>Matric</em></h1>
+        <p className="dash-context">Choose your Matric group from your Grade 8 marks, then see where your Matric marks lead.</p>
+      </div></header>
       {/* Sub-Tab Navigation Header */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-center gap-3">
         <button
@@ -165,7 +170,7 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
         /* Grade 8 Group Selector & Interactive Evaluator */
         <div className="space-y-6">
           <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
-            <h1 className="text-xl font-bold text-slate-900">Grade 8 Subject Marks Evaluator</h1>
+            <h2 className="text-xl font-bold text-slate-900">Grade 8 subject marks</h2>
             <p className="text-xs text-slate-500">
               Enter your current Grade 8 school report card marks to evaluate whether Science (Bio), Science (Computer), Commerce, or Arts group is best suited for your Matric enrollment.
               {profile?.topRiasecCluster
@@ -346,7 +351,7 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
           <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <h1 className="text-xl font-bold text-slate-900">{t.grade8Matric.matricMarksTitle}</h1>
+                <h2 className="text-xl font-bold text-slate-900">{t.grade8Matric.matricMarksTitle}</h2>
                 <p className="text-xs text-slate-500">
                   Enter your BISE Matric (9th & 10th) marks to calculate aggregate merit thresholds for FSc streams, DAE, or TEVTA vocational trade options.
                 </p>

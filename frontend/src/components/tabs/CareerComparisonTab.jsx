@@ -10,7 +10,10 @@ export function CareerComparisonTab({ lang = 'en', onNavigate }) {
   if (!isPremium) {
     return (
       <div className="ns-page-wrapper space-y-4">
-        <h1 className="text-2xl font-black text-[var(--ns-text)]">{lang === 'ur' ? 'کیریئرز کا موازنہ' : 'Compare Careers'}</h1>
+        <header className="dash-head ns-pagehead"><div>
+          <p className="dash-date">Side by side</p>
+          <h1 className="dash-title">{lang === 'ur' ? 'کیریئرز کا موازنہ' : <>Compare <em>careers</em></>}</h1>
+        </div></header>
         <UpgradeCard title="Comparing careers is a Premium feature"
           text="Upgrade to Premium to put two careers side by side: starting pay in PKR, growth, remote work, the skills each needs and an AI verdict."
           onUpgrade={() => onNavigate?.('pricing')} />

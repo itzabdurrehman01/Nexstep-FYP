@@ -256,16 +256,11 @@ function CareerComparisonToolInner({ lang = 'en', CAREER_COMPARISON_DATA }) {
   return (
     <div className="space-y-6 max-w-6xl mx-auto pb-10">
       {/* Header Banner */}
-      <div className="ns-hero text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-800 relative overflow-hidden">
-        <div className="absolute -top-10 -right-10 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-1/3 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="ns-hero ns-hero-plain relative">
 
         <div className="relative z-10 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[11px] font-extrabold flex items-center gap-1.5">
-              <ArrowRightLeft className="w-3.5 h-3.5" />
-              Interactive Career Match Engine
-            </span>
+            <p className="dash-date" style={{ margin: 0 }}>Side by side</p>
 
             {/* Currency Switcher Toggle */}
             <div className="flex items-center gap-2 bg-[var(--ns-surface-2)] p-1.5 rounded-xl border border-[var(--ns-border)]" role="group" aria-label="Display salary in">
@@ -292,17 +287,15 @@ function CareerComparisonToolInner({ lang = 'en', CAREER_COMPARISON_DATA }) {
           </div>
 
           <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-              Career Comparison & Growth Visualizer
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed">
-              Compare salary trajectories, technical skill requirements, market growth projections, and remote work potential side-by-side to make data-backed academic decisions.
+            <h1 className="dash-title">Compare <em>careers</em></h1>
+            <p className="dash-context">
+              Starting pay, growth, remote work and the skills each career needs, side by side.
             </p>
           </div>
 
           {/* Quick Presets Pills */}
           <div className="pt-2 flex flex-wrap items-center gap-2">
-            <span className="text-xs text-slate-400 font-bold mr-1">Popular Comparisons:</span>
+            <span className="text-xs text-[var(--ns-text-muted)] font-bold mr-1">Popular comparisons:</span>
             {presets.map((p, i) => (
               <button
                 key={i}

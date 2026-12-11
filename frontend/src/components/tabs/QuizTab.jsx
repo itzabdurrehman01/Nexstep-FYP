@@ -282,9 +282,12 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
 
   return (
     <div className="space-y-6 w-full">
-      <header>
-        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white inline-flex items-center gap-2"><ListChecks className="w-6 h-6 text-emerald-600" />{ur ? 'دلچسپی کوئز' : 'Interest quiz'}</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{ur ? '30 سوالات — آپ کی جماعت اور دلچسپی کے مطابق (Gemini)۔ نتیجہ نمبروں کے ساتھ ملا کر کیریئر تجویز کرتا ہے۔' : '30 questions tailored to your class and interests (Gemini when available), then combined with your marks.'}</p>
+      <header className="dash-head ns-pagehead">
+        <div>
+          <p className="dash-date">{ur ? 'آپ کی دلچسپیاں' : 'What you enjoy'}</p>
+            <h1 className="dash-title">{ur ? 'دلچسپی کوئز' : <>Interest <em>quiz</em></>}</h1>
+          <p className="dash-context">{ur ? '30 سوالات — آپ کی جماعت اور دلچسپی کے مطابق (Gemini)۔ نتیجہ نمبروں کے ساتھ ملا کر کیریئر تجویز کرتا ہے۔' : '30 questions tailored to your class and interests (Gemini when available), then combined with your marks.'}</p>
+        </div>
       </header>
 
       {error && <p role="alert" className="flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />{error}</p>}

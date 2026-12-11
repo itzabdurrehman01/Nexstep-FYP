@@ -491,22 +491,15 @@ export function DegreeCareerTab({ profile, lang, onNavigate }) {
     <Cat.Provider value={catalog}>
     <div className="ns-page-wrapper space-y-6 min-w-0">
       <SampleDataNotice lang={lang} />
-      <div className="relative overflow-hidden ns-card p-6 sm:p-8">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-emerald-400/10 rounded-full blur-3xl ns-accent-glow-right" aria-hidden="true" />
+      <div className="ns-pagebanner">
         <div className="relative z-10 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
           <div className="flex items-start gap-4 min-w-0">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-500 text-slate-950 flex items-center justify-center shrink-0 shadow-lg">
-              <GraduationCap className="w-7 h-7" strokeWidth={2.25} />
-            </div>
             <div className="min-w-0 space-y-1.5 max-w-2xl">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-bold">
-                <BookOpen className="w-3.5 h-3.5" />
-                <span>{DEGREES.length} degrees • {DEGREE_FIELDS.length} fields</span>
-              </div>
-              <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                {lang === 'ur' ? 'ڈگری سے کیریئر' : 'Degree to Career'}
+              <p className="dash-date"><span>{DEGREES.length} degrees • {DEGREE_FIELDS.length} fields</span></p>
+              <h1 className="dash-title">
+                {lang === 'ur' ? 'ڈگری سے کیریئر' : <>Degree to <em>career</em></>}
               </h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+              <p className="dash-context">
                 {lang === 'ur'
                   ? 'ڈگریوں کا موازنہ کریں، پھر ہر ڈگری کے شعبے میں ملازمتیں دیکھیں۔'
                   : 'Compare degrees side by side, then see the jobs each degree’s field leads to.'}

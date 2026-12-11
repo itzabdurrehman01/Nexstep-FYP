@@ -198,9 +198,12 @@ export function PricingTab({ onNavigate }) {
 
   return (
     <div className="space-y-6 w-full">
-      <header>
-        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white inline-flex items-center gap-2"><Crown className="w-6 h-6 text-amber-500" aria-hidden="true" />Plans</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Start free. Upgrade to Premium for every career match, full skill plans, mentor-reviewed mock interviews and more AI each day.</p>
+      <header className="dash-head ns-pagehead">
+        <div>
+          <p className="dash-date">Free and Premium</p>
+            <h1 className="dash-title"><em>Plans</em></h1>
+          <p className="dash-context">Start free. Upgrade to Premium for every career match, full skill plans, mentor-reviewed mock interviews and more AI each day.</p>
+        </div>
       </header>
 
       {notice && <p role="status" className="flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"><CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />{notice}</p>}
