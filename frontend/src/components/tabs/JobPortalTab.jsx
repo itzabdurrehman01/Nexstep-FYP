@@ -19,6 +19,7 @@ import {
 import { JOBS_INTERNSHIPS_DATA } from '../../data/mockFullAppData.js';
 import { SearchableSelect, SampleDataNotice } from '../common/SearchableSelect.jsx';
 import { JobListingSkeleton } from '../common/Skeletons.jsx';
+import { SourceStamp, formatDay } from '../common/SourceStamp.jsx';
 
 const toJobListing = (job, index) => {
   const rawSkills = Array.isArray(job?.required_skills)
@@ -318,7 +319,9 @@ export function JobPortalTab({ profile, lang = 'en' }) {
                             <CheckCircle2 className="w-3 h-3 shrink-0" />
                             <span className="truncate">{[job.sourceName, job.verificationStatus].filter(Boolean).join(' • ') || 'Source not listed'}</span>
                           </span>
+                          {job.expiresAt && <span className="text-xs font-semibold text-red-700 dark:text-red-400">Apply by {formatDay(job.expiresAt)}</span>}
                         </div>
+                        <SourceStamp sourceUrl={job.sourcePageUrl} retrievedAt={job.retrievedAt} className="mt-1" />
                       </div>
 
                       <button
