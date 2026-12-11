@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { IndusLink } from '../common/IndusLink.jsx';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Briefcase, 
@@ -180,6 +181,7 @@ export function JobPortalTab({ profile, lang = 'en' }) {
               <p className="dash-context">
                 Top Tech, Finance &amp; Engineering roles tailored for fresh graduates
               </p>
+              <IndusLink section="jobs" />
             </div>
           </div>
 

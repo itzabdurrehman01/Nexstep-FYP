@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { IndusLink } from '../common/IndusLink.jsx';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   GraduationCap, 
@@ -167,6 +168,7 @@ export function ScholarshipsTab({ profile = {}, lang }) {
                 <p className="dash-context">
                   {t.scholarships?.subtitle || 'Matched to your household income, academic marks, and province — for Pakistani students'}
                 </p>
+              <IndusLink section="scholarships" />
               </div>
             </div>
           </div>
