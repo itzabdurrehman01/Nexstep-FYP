@@ -8,10 +8,6 @@ import { clerkMiddleware } from '@clerk/express';
 import rateLimit from 'express-rate-limit';
 import { GoogleGenAI } from '@google/genai';
 
-import { UNIVERSITIES_DATA }                   from './src/data/universitiesData.js';
-import { SCHOLARSHIPS_DATA }                   from './src/data/scholarshipsData.js';
-import { CAREERS_DATA }                        from './src/data/careersData.js';
-import { CAREER_EMPLOYABILITY } from './src/data/careerEmployability.js';
 
 /** Postgraduate routes open after most bachelor degrees (scope: MS, MBA, LLM). */
 const GENERAL_POSTGRAD_OPTIONS = [
@@ -26,19 +22,12 @@ const FREE_CERTIFICATIONS = [
   { provider: 'Google Career Certificates', title: 'Data Analytics, IT Support, UX, Project Management', url: 'https://grow.google/certificates/' },
   { provider: 'Coursera', title: 'Audit a course in your field for free', url: 'https://www.coursera.org' },
 ];
-import { ENTRY_TESTS_DATA }                    from './src/data/entryTestsData.js';
-import { TEVTA_COURSES, FREE_IT_COURSES }      from './src/data/tevtaAndItData.js';
-import { TRANSNATIONAL_PATHWAYS }              from './src/data/transnationalData.js';
-import { COURSES_DATA, JOBS_INTERNSHIPS_DATA } from './src/data/mockFullAppData.js';
-import { CAREERS_EXPANDED } from './src/data/realData/careers.js';
 import { createRiasecRouter } from './src/routes/riasec.routes.js';
 import { ensureClassScopeSchema } from './src/services/classScope.js';
 import { ensurePlacementQuestions } from './src/data/mockTests.js';
 import { ensureEntryTestBank } from './src/data/entryTestBank.js';
 import { officialCourseUrl, officialJobUrl, officialScholarshipUrl, officialUniversityUrl } from './src/data/officialLinks.js';
 import { CAREER_KNOWLEDGE_BASE } from './src/data/careerKnowledgeBase.js';
-import { COURSES_REAL } from './src/data/realData/courses.js';
-import { SCHOLARSHIPS_ADDITIONAL } from './src/data/realData/scholarships.js';
 
 import { authRouter }          from './src/routes/auth.routes.js';
 import { userRouter, ensureProfileExtras, requireSetup } from './src/routes/user.routes.js';
@@ -74,7 +63,7 @@ import { aiQuota, requirePremium } from './src/services/plan.service.js';
 import { pool, query, queryOne } from './src/routes/db.js';
 import { startBackgroundScheduler } from './src/services/scheduler.js';
 import { careerRoute } from './src/services/streamRoutes.js';
-import { catalogCourses, catalogPathways } from './src/services/catalog.service.js';
+import { catalogCareers, catalogCourses, catalogDegrees, catalogPathways } from './src/services/catalog.service.js';
 import { liveDataAdminRouter, liveDataCron, liveDataPublicRouter } from './src/routes/liveData.routes.js';
 import { ensureLiveDataSchema, listEntryTests } from './src/services/liveData.service.js';
 import { generateCounselingResponse } from './src/services/aiCounselorEngine.js';
@@ -488,20 +477,6 @@ function asStringList(value: unknown): string[] {
   return value.split(',').map((item) => item.trim()).filter(Boolean);
 }
 
-function mergeUnique<T>(records: T[], fallback: T[], label: (record: T) => unknown): T[] {
-  const seen = new Set<string>();
-  return [...records, ...fallback].filter((record) => {
-    const key = String(label(record) ?? '').trim().toLowerCase();
-    if (!key || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
-const CURATED_CAREERS = mergeUnique<any>(CAREERS_EXPANDED, CAREERS_DATA, (item) => item.title);
-const CURATED_COURSES = mergeUnique<any>(COURSES_REAL, COURSES_DATA, (item) => item.title);
-const CURATED_SCHOLARSHIPS = mergeUnique<any>(SCHOLARSHIPS_ADDITIONAL, SCHOLARSHIPS_DATA, (item) => item.name || item.title);
-
 function profileWords(value: unknown): string[] {
   if (Array.isArray(value)) return value.flatMap(profileWords);
   return typeof value === 'string' ? value.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 2) : [];
@@ -711,9 +686,7 @@ async function loadGuidanceCatalog() {
       SELECT university_name, program_name, merit_pct, academic_year, entry_test
       FROM merit_cutoffs ORDER BY academic_year DESC, merit_pct DESC LIMIT 500`);
     cutoffs = cutRes.rows;
-  } catch { /* fall back to in-memory lists */ }
-  if (!universities.length) universities = UNIVERSITIES_DATA;
-  if (!scholarships.length) scholarships = CURATED_SCHOLARSHIPS;
+  } catch (err: any) { console.error('[guidance] catalogue', err?.message); }
   return { universities, scholarships, cutoffs };
 }
 
@@ -727,7 +700,8 @@ async function personalizedCareerMatches(input: any) {
   const city = String(input.city || '').toLowerCase();
   const { universities, scholarships, cutoffs } = await loadGuidanceCatalog();
 
-  const matches = CURATED_CAREERS.map((career: any, index: number) => {
+  const careers = await catalogCareers();
+  const matches = careers.map((career: any, index: number) => {
     const haystack = `${career.title ?? ''} ${career.category ?? ''} ${career.description ?? ''} ${career.required_skills ?? career.requiredSkills ?? ''}`.toLowerCase();
     // The student's group is a route, not a gate (src/services/streamRoutes.ts).
     const route = careerRoute({ level: input.level || null, stream: input.stream ? normalizeGroup(String(input.stream)) : null }, { title: career.title, streams: careerGroups(career) });
@@ -764,123 +738,6 @@ async function personalizedCareerMatches(input: any) {
     catalog: { universities: universities.length, scholarships: scholarships.length, cutoffs: cutoffs.length },
     matches: matches.sort((a, b) => b.matchScore - a.matchScore).slice(0, 12),
   };
-}
-
-// ── Server-side knowledge-base fallback ─────────────────────────────────────
-// Called when Gemini is disabled or its key is invalid.
-// Returns a real, data-backed answer from the NexStep knowledge base.
-// ─────────────────────────────────────────────────────────────────────────────
-function kbAnswer(message: string, language: string, profile: any): string {
-  const q = message.toLowerCase();
-  const ur = language === 'ur';
-
-  // ── MDCAT / Medical ───────────────────────────────────────────────────────
-  if (/mdcat|mbbs|bds|pharm-d|doctor|medical college|kemu|kmu|nums|amu|uhs|duhs/.test(q)) {
-    const unis = UNIVERSITIES_DATA.filter((u: any) =>
-      /medical|medicine|health/.test(`${u.name} ${(u.programs || []).join(' ')}`.toLowerCase())
-    ).slice(0, 5).map((u: any) => `  • ${u.name} (${u.city}) — Fee: PKR ${Number(u.annualFeePkr || 0).toLocaleString()}/yr`).join('\n');
-    return ur
-      ? `MDCAT / میڈیکل داخلہ\n\nاہلیت: FSc پری میڈیکل میں کم از کم 65%\nامتحان: 200 MCQs (بیالوجی 68، کیمسٹری 54، فزکس 54، انگریزی 18)\nسرکاری میرٹ کٹ آف: 91.5%–93.8%\nفارمولا: FSc 50% + MDCAT 50%\n\nمیڈیکل یونیورسٹیاں:\n${unis || '  • KEMU لاہور  • UHS  • KMU پشاور  • DUHS کراچی'}\n\nنمبر 65% سے کم ہوں تو Pharm-D، DPT یا BS Biotech بہترین متبادل ہیں۔`
-      : `MDCAT / Medical Admissions\n\nEligibility: Min 65% in FSc Pre-Medical\nTest: 200 MCQs — Biology 68, Chemistry 54, Physics 54, English 18, Reasoning 6\nPublic medical merit cutoff: 91.5%–93.8%\nMerit formula: FSc 50% + MDCAT 50%\n\nTop medical universities in NexStep database:\n${unis || '  • KEMU Lahore  • UHS  • KMU Peshawar  • DUHS Karachi'}\n\nIf your marks are below 65%, Pharm-D, DPT (Physiotherapy) or BS Biotech are strong alternatives.`;
-  }
-
-  // ── Engineering / ECAT / NUST ─────────────────────────────────────────────
-  if (/ecat|engineer|nust|uet|giki|civil eng|electrical eng|mechanical eng|chemical eng|aerospace/.test(q)) {
-    const unis = UNIVERSITIES_DATA.filter((u: any) =>
-      /engineering|technology/.test(`${u.name} ${(u.programs || []).join(' ')}`.toLowerCase())
-    ).slice(0, 5).map((u: any) => `  • ${u.name} (${u.city}) — Fee: PKR ${Number(u.annualFeePkr || 0).toLocaleString()}/yr`).join('\n');
-    return ur
-      ? `انجینئرنگ داخلہ\n\nECAT (UET لاہور): 100 MCQs — فزکس 30، ریاضی 30، کیمسٹری 30، انگریزی 10 (منفی مارکنگ)\nNUST NET: 200 MCQs — ریاضی 80، فزکس 60، CS/کیم 30، انگریزی 20 (سال میں 4 بار)\nفارمولا: FSc 50% + Entry Test 50%\nمیرٹ کٹ آف: 72%–82%\n\nانجینئرنگ یونیورسٹیاں:\n${unis || '  • UET لاہور  • NUST اسلام آباد  • GIKI ٹوپی  • NED کراچی  • COMSATS'}`
-      : `Engineering Admissions\n\nECAT (UET Lahore): 100 MCQs — Physics 30, Math 30, Chemistry 30, English 10. Negative marking.\nNUST NET: 200 MCQs — Math 80, Physics 60, CS/Chem 30, English 20. Held 4×/year.\nMerit formula: FSc 50% + Entry Test 50%\nPublic university cutoff: 72%–82%\n\nEngineering universities in database:\n${unis || '  • UET Lahore  • NUST Islamabad  • GIKI Topi  • NED Karachi  • COMSATS'}`;
-  }
-
-  // ── Computer Science / ICS / Software ────────────────────────────────────
-  if (/computer science|software eng|bs cs|bs se|bs ai|data science|cyber|ics|programming|coding|it career|artificial intel/.test(q)) {
-    const careers = CURATED_CAREERS.filter((c: any) =>
-      /software|data|cyber|computer|developer|engineer|ai|tech/.test(`${c.title} ${c.category || ''}`.toLowerCase())
-    ).slice(0, 4).map((c: any) =>
-      `  • ${c.title} — PKR ${Number(c.avgSalaryPkrMonth || c.starting_salary_pkr || 0).toLocaleString()}/mo`
-    ).join('\n');
-    return ur
-      ? `ICS / کمپیوٹر سائنس راستے\n\nICS کے بعد: BS CS، BS SE، BS AI، BS Data Science، BS Cyber Security\n\nبہترین یونیورسٹیاں: FAST-NUCES، NUST، COMSATS، Air University، LUMS\nداخلہ ٹیسٹ: NAT-ICS (NTS)، NUST NET، FAST Admission Test\nمیرٹ: 70%–85%\n\nکیریئر اور تنخواہیں:\n${careers || '  • Software Engineer — 80,000–400,000 روپے/ماہ'}`
-      : `ICS / Computer Science Pathways\n\nAfter ICS: BS CS, BS SE, BS AI, BS Data Science, BS Cyber Security\n\nTop universities: FAST-NUCES (4 campuses), NUST, COMSATS, Air University, LUMS\nEntry tests: NAT-ICS, NUST NET (4 series/year), FAST Admission Test\nMerit cutoff: 70%–85%\n\nCareer paths from database:\n${careers || '  • Software Engineer — PKR 80k–400k/month'}`;
-  }
-
-  // ── Scholarships ──────────────────────────────────────────────────────────
-  if (/scholarship|ehsaas|peef|hec need|stipend|wظیفہ|اسکالرشپ|mora|zakat|beef|free education|need.based/.test(q)) {
-    const schols = CURATED_SCHOLARSHIPS.slice(0, 6).map((s: any) =>
-      `  • ${s.name || s.title} — ${s.provider || ''} | ${s.coverage || s.awardAmountPkr || 'See portal'}`
-    ).join('\n');
-    return ur
-      ? `پاکستان میں اسکالرشپس\n\nڈیٹابیس سے:\n${schols}\n\nاہم اسکالرشپس:\n• احساس انڈرگریجویٹ: 100% فیس + 4,000 روپے/ماہ (50% خواتین کوٹہ)\n• HEC ضرورت پر مبنی: مکمل فیس + 6,000 روپے/ماہ (آمدن < 45,000)\n• PEEF پنجاب: فیس معافی + ہوسٹل الاؤنس\n• صوبائی: KPK StEP | Sindh Endowment | BEEF | MORA Zakat\n\nدرخواست: عام طور پر ستمبر – نومبر`
-      : `Scholarships in Pakistan\n\nFrom NexStep database:\n${schols}\n\nKey national scholarships:\n• Ehsaas Undergraduate: Full tuition + PKR 4,000/month (50% female quota)\n• HEC Need-Based: Full tuition + PKR 6,000/month (family income < PKR 45k)\n• PEEF Punjab: Fee waiver + hostel allowance\n• Provincial: KPK StEP | Sindh Endowment | BEEF Balochistan | MORA Zakat\n\nApplication window: September – November each year`;
-  }
-
-  // ── TEVTA / Vocational ────────────────────────────────────────────────────
-  if (/tevta|vocational|trade |dae|navttc|digiskills|solar|electrician|hvac|automation|short course/.test(q)) {
-    const courses = TEVTA_COURSES.slice(0, 5).map((c: any) =>
-      `  • ${c.title || c.name} — ${c.duration || ''}`
-    ).join('\n');
-    return ur
-      ? `TEVTA / پیشہ ورانہ تعلیم\n\nمشہور کورسز:\n${courses}\n\nمفت آن لائن:\n• DigiSkills.pk — فری لانسنگ، SEO، QuickBooks، گرافک ڈیزائن\n• NAVTTC — AI، Cloud، Coding بوٹ کیمپ\n• Google Career Certificates (Ignite کے ذریعے)\n\nDAE (3 سال): براہ راست سب-انجینئر نوکری یا BS میں 2nd year داخلہ`
-      : `TEVTA / Vocational Education\n\nPopular courses (NexStep database):\n${courses}\n\nFree online learning:\n• DigiSkills.pk — Freelancing, SEO, Graphic Design, QuickBooks\n• NAVTTC — AI, Cloud, Coding bootcamps\n• Google Career Certificates via Ignite/Tech4Life\n\nDAE (3-year Diploma): Direct Sub-Engineer employment or 2nd-year BE entry`;
-  }
-
-  // ── Universities ──────────────────────────────────────────────────────────
-  if (/university|universities|admission|hec|lums|comsats|fast|air univ|bahria|ucp|szabist|iba/.test(q)) {
-    const profileCity = (profile?.city || '').toLowerCase();
-    const unis = UNIVERSITIES_DATA
-      .filter((u: any) => !profileCity || u.city.toLowerCase() === profileCity || profileCity === '')
-      .slice(0, 8)
-      .map((u: any) =>
-        `  • ${u.name} (${u.city}) — ${u.type} | Fee: PKR ${Number(u.annualFeePkr || 0).toLocaleString()}/yr`
-      ).join('\n');
-    return ur
-      ? `یونیورسٹیاں${profileCity ? ` (${profile.city} کے قریب)` : ''}\n\n${unis || '  • NUST  • COMSATS  • UET  • FAST-NUCES  • LUMS'}\n\nمزید کے لیے NexStep کا Universities ٹیب کھولیں — فیس، میرٹ اور پروگرام فلٹر کریں۔`
-      : `Universities${profileCity ? ` near ${profile.city}` : ' in Pakistan'}\n\n${unis || '  • NUST  • COMSATS  • UET  • FAST-NUCES  • LUMS'}\n\nOpen the Universities tab on NexStep to filter by fee, merit, programme, and city.`;
-  }
-
-  // ── Career / Job / Salary ─────────────────────────────────────────────────
-  if (/career|job|salary|scope|future|internship|rozee|freelanc|employment|earning/.test(q)) {
-    const top = CURATED_CAREERS.slice(0, 8).map((c: any) =>
-      `  • ${c.title} — PKR ${Number(c.avgSalaryPkrMonth || c.starting_salary_pkr || 0).toLocaleString()}/mo`
-    ).join('\n');
-    return ur
-      ? `کیریئر رہنمائی\n\nNexStep ڈیٹابیس سے اہم کیریئرز:\n${top}\n\nنوکری پورٹلز: Rozee.pk | LinkedIn | Mustakbil.com\nمفت مہارتیں: DigiSkills.pk | Google Career Certificates\n\nNexStep پر RIASEC کوئز دیں تاکہ اپنی شخصیت کے مطابق بہترین کیریئر معلوم ہو۔`
-      : `Career Guidance\n\nTop careers from NexStep database:\n${top}\n\nJob portals: Rozee.pk | LinkedIn | Mustakbil.com\nFree skills: DigiSkills.pk | Google Career Certificates\n\nTake the RIASEC Quiz on NexStep to discover which career best fits your personality and marks.`;
-  }
-
-  // ── FSc / Matric / Stream ─────────────────────────────────────────────────
-  if (/matric|fsc|f\.sc|stream|pre.med|pre.eng|inter |icom|arts |o.level|a.level|grade|hssc/.test(q)) {
-    const profileStream = profile?.preferredStream || '';
-    const streamNote = profileStream ? `\nآپ کی موجودہ سٹریم: ${profileStream}` : '';
-    return ur
-      ? `تعلیمی سٹریم گائیڈ${streamNote}\n\nFSc پری میڈیکل → MBBS، BDS، Pharm-D، DPT\nFSc پری انجینئرنگ → BE (مختلف شعبے)، BS Math/Physics\nICS → BS CS، BS SE، BS AI، Data Science\nICOM / Commerce → BBA، CA، ACCA، BS Finance\nFA / آرٹس → قانون، ماس کمیونیکیشن، نفسیات\nDAE (3 سال) → براہ راست سب-انجینئر نوکری\n\nنمبر 60% سے کم ہوں تو ICS، ICOM یا DAE/TEVTA بہترین راستہ ہیں۔`
-      : `Academic Stream Guide${profileStream ? `\nYour current stream: ${profileStream}` : ''}\n\nFSc Pre-Medical → MBBS, BDS, Pharm-D, DPT, BS Biotech\nFSc Pre-Engineering → BE (Civil/Mech/Elec/Chemical), BS Math/Physics\nICS → BS CS, BS SE, BS AI, BS Data Science, BS Cyber Security\nICOM / Commerce → BBA, CA Foundation, ACCA, BS Accounting\nFA / Arts → BA-LL.B Law, Mass Communication, Psychology\nDAE (3-year) → Direct Sub-Engineer job or 2nd-year BE entry\n\nIf Matric % < 60%, ICS, ICOM or DAE/TEVTA offer faster practical paths.`;
-  }
-
-  // ── Entry Tests ───────────────────────────────────────────────────────────
-  if (/entry test|admission test|nat |gat |sat |lat |test prep|test date|when is/.test(q)) {
-    const tests = ENTRY_TESTS_DATA.slice(0, 6).map((t: any) =>
-      `  • ${t.name || t.title} — ${t.eligibility || t.stream || ''}`
-    ).join('\n');
-    return ur
-      ? `انٹری ٹیسٹ گائیڈ\n\nڈیٹابیس سے:\n${tests}\n\nاہم ٹیسٹ:\n• MDCAT — پری میڈیکل (PMDC/UHS)\n• ECAT — انجینئرنگ (UET)\n• NUST NET — NUST (سال میں 4 بار)\n• NAT-ICS — NTS (COMSATS، Air Uni)\n• GAT — MS/MPhil/PhD\n• LAT — قانون\n\nNexStep کا Entry Test Prep ٹیب آزمائیں۔`
-      : `Entry Tests Guide\n\nFrom NexStep database:\n${tests}\n\nKey tests:\n• MDCAT — Pre-Medical (PMDC/UHS)\n• ECAT — Engineering (UET Lahore)\n• NUST NET — NUST (4 series/year)\n• NAT-ICS / NAT-IE — NTS (COMSATS, Air Uni, Bahria)\n• GAT General/Subject — MS/MPhil/PhD & HEC scholarships\n• LAT — Law Admission Test\n\nUse NexStep's Entry Test Prep tab for practice questions.`;
-  }
-
-  // ── About NexStep ─────────────────────────────────────────────────────────
-  if (/nexstep|this app|this site|this portal|riasec|career ai|skill gap|roadmap|mock interview|resume builder/.test(q)) {
-    return ur
-      ? `NexStep پلیٹ فارم\n\nNexStep پاکستانی طلباء (Grade 8 سے University) کا AI کیریئر گائیڈنس پورٹل ہے — Air University اسلام آباد میں تیار کیا گیا۔\n\nاہم فیچرز:\nCareer AI — نمبروں کے مطابق کیریئر سفارشات\nRIASEC کوئز — شخصیت کے مطابق کیریئر\nSkill Gap — کن مہارتوں کی ضرورت ہے\nCareer Roadmap — مرحلہ وار رہنمائی\nResume ATS — پیشہ ورانہ CV\nMock Interview — AI انٹرویو پریکٹس\nUniversities — 100+ اداروں کا موازنہ\nScholarships — صوبے کے مطابق فلٹر`
-      : `About NexStep\n\nNexStep is an AI-powered career guidance portal for Pakistani students (Grade 8 → University), developed at Air University Islamabad.\n\nKey features:\nCareer AI — ranked career recommendations based on your marks & profile\nRIASEC Quiz — personality-based career discovery\nSkill Gap — identify skills you need to develop\nCareer Roadmap — personalised step-by-step milestone planner\nResume ATS — professional CV builder with ATS scoring\nMock Interview — AI interview practice with instant feedback\nUniversities — compare 100+ HEC-recognised institutions\nScholarships — filter by province and income level`;
-  }
-
-  // ── Generic: always give something useful ─────────────────────────────────
-  const sampleCareers = CURATED_CAREERS.slice(0, 4).map((c: any) => `  • ${c.title}`).join('\n');
-  return ur
-    ? `NexStep AI کونسلر\n\nآپ کا سوال سمجھ آ گیا۔ میں ان موضوعات پر رہنمائی دے سکتا ہوں:\n\nMDCAT • ECAT • FSc سٹریم • ICS • DAE\nNUST • FAST • UET • COMSATS • LUMS\nاحساس • PEEF • HEC اسکالرشپ\nکیریئرز:\n${sampleCareers}\n\nاپنا سوال مزید واضح الفاظ میں لکھیں تاکہ بہتر جواب مل سکے۔`
-    : `NexStep AI Counselor\n\nI can help with:\n\nMDCAT, ECAT, FSc streams, ICS, DAE, O/A-Levels\nNUST, FAST, UET, COMSATS, LUMS, Air University\nEhsaas, PEEF, HEC Need-Based scholarships\nTop careers from database:\n${sampleCareers}\n\nPlease rephrase your question with specific keywords (e.g. "MDCAT merit", "NUST NET", "Ehsaas scholarship") for a more detailed answer.`;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -1117,10 +974,11 @@ app.get('/api/universities', optionalAuth(), async (req, res) => {
       websiteUrl: university.admissionsUrl || officialUniversityUrl(university),
       annualFeePkr: Number(university.annualFeePkr) || 0,
       lastMeritCutoffPct: Number(university.lastMeritCutoffPct) || 0,
-    })) : UNIVERSITIES_DATA;
+    })) : [];
     res.json({ count: data.length, data });
-  } catch {
-    res.json({ count: UNIVERSITIES_DATA.length, data: UNIVERSITIES_DATA });
+  } catch (err: any) {
+    console.error('[universities]', err?.message);
+    res.status(503).json({ error: 'Universities are not available right now. Please try again shortly.' });
   }
 });
 
@@ -1157,10 +1015,10 @@ app.get('/api/scholarships', optionalAuth(), async (req, res) => {
       minAcademicPct: Number(scholarship.minAcademicPct) || 0,
       applicationUrl: officialScholarshipUrl({ ...scholarship, name: scholarship.title }),
     }));
-    const data = mergeUnique(databaseRecords, CURATED_SCHOLARSHIPS, (item) => item.name || item.title);
-    res.json({ count: data.length, data });
-  } catch {
-    res.json({ count: SCHOLARSHIPS_DATA.length, data: SCHOLARSHIPS_DATA });
+    res.json({ count: databaseRecords.length, data: databaseRecords });
+  } catch (err: any) {
+    console.error('[scholarships]', err?.message);
+    res.status(503).json({ error: 'Scholarships are not available right now. Please try again shortly.' });
   }
 });
 
@@ -1179,32 +1037,40 @@ app.get('/api/careers', optionalAuth(), async (req, res) => {
 });
 
 // Entry tests: NexStep's description of each test + registration/test dates scraped from the official
-// sites (after admin review). If the database is down, the descriptions are served without dates.
+// sites (after admin review).
 app.get('/api/entry-tests', async (_req, res) => {
   try {
     const data = await listEntryTests();
     res.json({ count: data.length, data });
   } catch (err: any) {
     console.error('[entry-tests]', err?.message);
-    const data = ENTRY_TESTS_DATA.map((t: any) => ({ ...t, verificationStatus: 'EDITORIAL', freshnessStatus: 'UNVERIFIED', sourceUrl: t.officialUrl, offline: true }));
-    res.json({ count: data.length, data });
+    res.status(503).json({ error: 'Entry tests are not available right now. Please try again shortly.' });
   }
 });
 
 // University Student module: degree → jobs, salary bands, hiring sectors and postgraduate routes.
 // Same data the website's Degree to Career page uses, so the mobile app can show it too.
-app.get('/api/degree-outcomes', (_req, res) => {
-  const data = CAREERS_DATA.filter((c: any) => CAREER_EMPLOYABILITY[c.id]).map((c: any) => ({
-    id: c.id, title: c.title, titleUr: c.titleUr, category: c.category, streamRequired: c.streamRequired,
-    jobTitles: c.jobTitles || [], demandLevel: c.demandLevel, avgSalaryPkr: c.avgSalaryPkr,
-    ...CAREER_EMPLOYABILITY[c.id],
-  }));
-  res.json({
-    count: data.length,
-    data,
-    postgraduateOptions: GENERAL_POSTGRAD_OPTIONS,
-    certifications: FREE_CERTIFICATIONS,
-  });
+app.get('/api/degree-outcomes', async (_req, res) => {
+  try {
+    const data = (await catalogCareers()).filter((c: any) => c.employability).map((c: any) => ({
+      id: c.id, title: c.title, titleUr: c.titleUr, category: c.category, streamRequired: c.streamRequired,
+      jobTitles: c.jobTitles || [], demandLevel: c.demandLevel, avgSalaryPkr: c.avgSalaryPkr,
+      ...c.employability,
+    }));
+    res.json({ count: data.length, data, postgraduateOptions: GENERAL_POSTGRAD_OPTIONS, certifications: FREE_CERTIFICATIONS });
+  } catch (err: any) {
+    console.error('[degree-outcomes]', err?.message);
+    res.status(503).json({ error: 'Degree outcomes are not available right now.' });
+  }
+});
+// Career profiles and degrees, from the database (admins edit them there).
+app.get('/api/catalog/careers', async (_req, res) => {
+  try { const data = await catalogCareers(); res.json({ count: data.length, data }); }
+  catch (err: any) { console.error('[catalog/careers]', err?.message); res.status(503).json({ error: 'Careers are not available right now.' }); }
+});
+app.get('/api/degrees', async (_req, res) => {
+  try { const data = await catalogDegrees(); res.json({ count: data.length, data }); }
+  catch (err: any) { console.error('[degrees]', err?.message); res.status(503).json({ error: 'Degrees are not available right now.' }); }
 });
 app.use('/api/riasec', createRiasecRouter({
   generate: (prompt) => generateGeminiContent(prompt, { fast: true }),
@@ -1284,11 +1150,12 @@ app.get('/api/jobs', optionalAuth(), async (req, res) => {
       requirements: typeof j.skills === 'string'
         ? j.skills.split(',').map((s: string) => s.trim()).filter(Boolean)
         : Array.isArray(j.skills) ? j.skills : [],
-    })) : JOBS_INTERNSHIPS_DATA;
+    })) : [];
 
     res.json({ count: data.length, total: rows.length, page: p, limit: l, data });
-  } catch {
-    res.json({ count: JOBS_INTERNSHIPS_DATA.length, data: JOBS_INTERNSHIPS_DATA });
+  } catch (err: any) {
+    console.error('[jobs]', err?.message);
+    res.status(503).json({ error: 'Jobs are not available right now. Please try again shortly.' });
   }
 });
 
@@ -1314,10 +1181,10 @@ app.get('/api/courses', optionalAuth(), async (req, res) => {
       price: course.pricePkr ? `PKR ${Number(course.pricePkr).toLocaleString()}` : 'FREE',
       officialUrl: officialCourseUrl(course),
     }));
-    const data = mergeUnique(databaseRecords, CURATED_COURSES, (item) => item.title);
-    res.json({ count: data.length, data });
-  } catch {
-    res.json({ count: CURATED_COURSES.length, data: CURATED_COURSES });
+    res.json({ count: databaseRecords.length, data: databaseRecords });
+  } catch (err: any) {
+    console.error('[courses]', err?.message);
+    res.status(503).json({ error: 'Courses are not available right now. Please try again shortly.' });
   }
 });
 
@@ -1647,7 +1514,7 @@ app.post('/api/recommendations', async (req, res) => {
 
 app.post('/api/scholarships/match', async (req, res) => {
   const profile = req.body || {};
-  let pool_: any[] = CURATED_SCHOLARSHIPS;
+  let pool_: any[] = [];
   try {
     await ensureSampleSchema();
     const { rows } = await pool.query(`SELECT id, name AS title, provider, description, province, category, coverage AS "awardAmountPkr",
@@ -1655,7 +1522,10 @@ app.post('/api/scholarships/match', async (req, res) => {
         application_url AS "applicationUrl", education_levels, is_sample AS "isSample",
         fields_of_study AS "fieldsOfStudy", eligibility, verified_year AS "verifiedYear", verification_status AS "verificationStatus" FROM scholarships ORDER BY name`);
     if (rows.length) pool_ = rows.map((r: any) => ({ ...r, degree_levels: r.education_levels || [] }));
-  } catch { /* fall back to the built-in list */ }
+  } catch (err: any) {
+    console.error('[scholarships/match]', err?.message);
+    return res.status(503).json({ error: 'Scholarships are not available right now. Please try again shortly.' });
+  }
   const income = Math.max(0, Number(profile.familyMonthlyIncomePkr) || 0);
   const academicPct = Math.max(0, Number(profile.academicPct ?? profile.fscPct ?? profile.matricPct) || 0);
   const province = String(profile.province || profile.city || '').toLowerCase();
@@ -1988,7 +1858,7 @@ app.get('/api/analytics', requireAdmin, async (_req, res) => {
     activeUniversitiesCount: await count('SELECT COUNT(*) FROM universities'),
     activeScholarshipsCount: await count('SELECT COUNT(*) FROM scholarships'),
     tevtaCoursesCount: await count('SELECT COUNT(*) FROM courses'),
-    entryTestsCount: ENTRY_TESTS_DATA.length,
+    entryTestsCount: await count('SELECT COUNT(*) FROM entry_tests'),
   });
 });
 

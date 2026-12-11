@@ -14,6 +14,7 @@ import { requireAuth } from './auth.middleware.js';
 import { query } from './db.js';
 import { levelClause, requestLevel } from './education.routes.js';
 import { officialCourseUrl, officialJobUrl } from '../data/officialLinks.js';
+import { catalogDegrees } from '../services/catalog.service.js';
 
 export const MAX_CV_BYTES = 1_400_000; // base64 of this fits in the 2 MB JSON limit
 
@@ -175,7 +176,7 @@ export function jobMinYears(level: string | null | undefined): number {
 
 /** The ADBMS project's rank_candidate formula: Skill 50% + Experience 30% + Education 20%. */
 /** Soft skills: shown, but not enough on their own to call a career a match. */
-export const SOFT = new Set(['communication', 'teamwork', 'leadership', 'discipline', 'physical fitness', 'english', 'problem solving', 'time management', 'critical thinking', 'creativity', 'empathy', 'patience', 'hard work']);
+export const SOFT = new Set(['communication', 'teamwork', 'leadership', 'discipline', 'physical fitness', 'english', 'urdu', 'problem solving', 'time management', 'critical thinking', 'creativity', 'empathy', 'patience', 'hard work']);
 
 /** The CV covers a skill when it has it, or has every part of a combined one ("HTML & CSS", "C/C++"). */
 export function covers(have: Set<string>, skill: string): boolean {
@@ -204,6 +205,57 @@ export function rank(required: string[], cvSkills: string[], minYears: number, c
   };
 }
 
+// ── Role and field keywords ──────────────────────────────────────────────────
+/** Words too general to tie a CV to a job title on their own ("Senior Officer" ≠ "Senior Engineer"). */
+const GENERIC = new Set(['senior', 'junior', 'lead', 'head', 'officer', 'assistant', 'associate', 'executive', 'staff', 'intern', 'internship',
+  'trainee', 'manager', 'specialist', 'coordinator', 'member', 'team', 'part', 'time', 'full', 'remote', 'the', 'and', 'for', 'with', 'of',
+  'job', 'post', 'posts', 'grade', 'bps', 'contract', 'basis', 'required', 'level', 'entry', 'fresh', 'graduate', 'general']);
+const words = (s: string) => norm(s).split(/[^a-z+#]+/).filter((w) => w.length >= 3 && !GENERIC.has(w));
+/** The job title part of a role line: "Junior Web Developer · Systems Ltd · 2023" → "Junior Web Developer". */
+export const roleTitle = (line: string) => String(line || '').split(/\s+(?:·|\||@|at|-|–|—)\s+|,|\(|\b(?:19|20)\d\d\b/i)[0].trim();
+/** Plural to singular only ("developers" → "developer"); "development" stays apart from "developer". */
+const stem = (w: string) => (w.length > 4 && /[^s]s$/.test(w) ? w.slice(0, -1) : w);
+
+/** Meaningful words a job title shares with the CV's roles and wished-for title ("Web Developer" ↔ "Junior Web Developer"). */
+export function titleHits(jobTitle: string, roleWords: Set<string>): string[] {
+  const out = new Set<string>();
+  for (const w of words(jobTitle)) if (roleWords.has(stem(w))) out.add(w);
+  return [...out];
+}
+export const roleWordSet = (lines: string[]) => new Set(lines.map(roleTitle).flatMap(words).map(stem));
+
+/** Words in subject names that say nothing about the subject itself. */
+const SUBJECT_STOP = new Set(['principles', 'introduction', 'fundamentals', 'management', 'studies', 'theory', 'systems', 'analysis',
+  'design', 'engineering', 'science', 'sciences', 'applied', 'advanced', 'general', 'basic', 'modern', 'human', 'operations',
+  'technology', 'technologies', 'development', 'methods', 'project', 'practice', 'professional', 'communication', 'english']);
+
+type DegreeRow = { id: string; name: string; field: string; coreSubjects?: string[]; jobs?: string[]; fit?: { keywords?: string[]; riasec?: string } };
+const degreeCore = (name: string) => norm(name).replace(/\(.*?\)/g, '').split(/[^a-z]+/).filter((w) => w.length > 2 && !['bs', 'be', 'bsc', 'hons', 'bachelor', 'of', 'and', 'the'].includes(w));
+
+/**
+ * Degrees that build on the CV: the interest words of each degree (from the database) found in the CV,
+ * subjects it lists, and job titles the student has held. Degrees the CV already shows are left out.
+ */
+export function recommendDegreesFromCv(text: string, skills: string[], roles: string[], degrees: DegreeRow[], limit = 4) {
+  const lower = text.toLowerCase();
+  const have = new Set(skills.map(norm));
+  const roleWords = roleWordSet(roles);
+  const studied = new Set(degrees.filter((d) => { const w = degreeCore(d.name); return w.length > 0 && w.every((x) => hasKeyword(lower, x)); }).map((d) => d.id));
+  return degrees.filter((d) => !studied.has(d.id)).map((d) => {
+    const reasons: string[] = [];
+    const kw = (d.fit?.keywords || []).filter((k) => k.length >= 3 && hasKeyword(lower, k));
+    if (kw.length) reasons.push(`Your CV mentions ${kw.slice(0, 3).join(', ')}`);
+    // Subject words the CV shows ("accounting" covers "Financial Accounting" and "Cost Accounting" once).
+    const subjects = [...new Set((d.coreSubjects || []).flatMap((x) => norm(x).split(/[^a-z+#]+/)))]
+      .filter((w) => w.length >= 4 && !SUBJECT_STOP.has(w) && (have.has(w) || hasKeyword(lower, w)));
+    if (subjects.length) reasons.push(`Your CV covers ${subjects.slice(0, 3).join(', ')}`);
+    const jobs = (d.jobs || []).filter((j) => titleHits(j, roleWords).length > 0);
+    if (jobs.length) reasons.push(`Leads to roles like ${jobs.slice(0, 2).join(', ')}`);
+    const score = kw.length * 4 + subjects.length * 3 + jobs.length * 2;
+    return { id: d.id, name: d.name, field: d.field, score, reasons };
+  }).filter((d) => d.score >= 6).sort((a, b) => b.score - a.score || a.name.localeCompare(b.name)).slice(0, limit);
+}
+
 // ── Keyword list from NexStep's own data (cached) ───────────────────────────
 let vocabCache: { at: number; list: string[] } | null = null;
 async function vocabulary(): Promise<string[]> {
@@ -226,7 +278,7 @@ export function createCvRouter(deps: { limiter?: (req: Request, res: Response, n
 
   router.post('/analyze', requireAuth(), limit, async (req, res) => {
     try {
-      const { fileName = '', data = '', text: pasted = '' } = req.body || {};
+      const { fileName = '', data = '', text: pasted = '', targetTitle = '' } = req.body || {};
       let text = String(pasted || '');
       if (!text && data) {
         const buf = Buffer.from(String(data), 'base64');
@@ -239,66 +291,7 @@ export function createCvRouter(deps: { limiter?: (req: Request, res: Response, n
         return res.status(400).json({ error: 'Could not read text from this CV. If it is a scanned image, upload a PDF or Word file with real text, or paste the text.' });
       }
 
-      const vocab = await vocabulary();
-      const skills = extractSkills(text, vocab);
-      const education = extractEducation(text);
-      const experience = extractExperience(text);
-
-      const params: any[] = [];
-      const level = await requestLevel(req);
-      const jobLevel = levelClause('j', params, level);
-      const jobRows = await query<any>(`
-        SELECT j.id, j.title, j.company, j.city, j.location, j.employment_type AS type, j.experience_level AS experience,
-               j.required_skills AS skills, j.application_url AS "applyUrl", j.is_sample AS "isSample"
-        FROM jobs j WHERE 1=1 ${jobLevel} ORDER BY j.created_at DESC LIMIT 400`, params);
-
-      const jobs = jobRows.map((j) => {
-        const required = toList(j.skills);
-        const score = rank(required, skills, jobMinYears(j.experience), experience.years, education.length);
-        return { id: j.id, title: j.title, company: j.company, city: j.city || j.location, type: j.type, experience: j.experience, isSample: !!j.isSample, applyUrl: officialJobUrl(j), score };
-      }).filter((j) => j.score.matched.length > 0)
-        .sort((a, b) => b.score.overall - a.score.overall || b.score.matched.length - a.score.matched.length)
-        .slice(0, 10);
-
-      const careerRows = await query<any>(`SELECT id, title, description, required_skills AS skills, avg_salary_pkr AS "avgSalary", demand_level AS demand FROM careers LIMIT 500`);
-      const have = new Set(skills.map(norm));
-      const careers = careerRows.map((c) => {
-        const required = uniq(toList(c.skills));
-        const matched = required.filter((s) => covers(have, s));
-        return {
-          id: c.id, title: c.title, demand: c.demand, avgSalary: c.avgSalary, matched: matched.map(pretty),
-          missing: required.filter((s) => !covers(have, s)).map(pretty), total: required.length,
-          fit: required.length ? Math.round((matched.length / required.length) * 100) : 0,
-          hard: matched.filter((s) => !SOFT.has(norm(s))).length,
-        };
-      }).filter((c) => c.hard > 0) // soft skills alone (communication, teamwork) are not a career match
-        .sort((a, b) => b.fit - a.fit || b.matched.length - a.matched.length).slice(0, 6)
-        .map(({ hard: _hard, ...c }) => c);
-
-      // Skills the best-matching jobs and careers ask for that the CV does not show.
-      const gapCount = new Map<string, number>();
-      for (const j of jobs.slice(0, 5)) for (const s of j.score.missing.map(norm)) gapCount.set(s, (gapCount.get(s) || 0) + 1);
-      for (const c of careers.slice(0, 3)) for (const s of c.missing.map(norm)) gapCount.set(s, (gapCount.get(s) || 0) + 1);
-      const missingSkills = [...gapCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([s]) => pretty(s));
-
-      const cParams: any[] = [];
-      const courseLevel = levelClause('c', cParams, level);
-      const courseRows = await query<any>(`
-        SELECT c.id, c.title, c.provider, c.skills_covered AS skills, c.price_pkr AS "pricePkr", c.enrollment_url AS "enrollUrl", c.is_sample AS "isSample"
-        FROM courses c WHERE 1=1 ${courseLevel} LIMIT 500`, cParams);
-      const gaps = new Set(missingSkills.map(norm));
-      const courses = courseRows.map((c) => {
-        const teaches = toList(c.skills).filter((s) => gaps.has(norm(s)));
-        return { id: c.id, title: c.title, provider: c.provider, teaches: teaches.map(pretty), price: c.pricePkr ? `PKR ${Number(c.pricePkr).toLocaleString()}` : 'Free', isSample: !!c.isSample, url: officialCourseUrl(c) };
-      }).filter((c) => c.teaches.length > 0).sort((a, b) => b.teaches.length - a.teaches.length).slice(0, 6);
-
-      res.json({
-        data: {
-          skills, education, experience, missingSkills, jobs, careers, courses,
-          words: text.split(/\s+/).filter(Boolean).length,
-          method: 'Keyword and pattern matching (ADBMS AI Resume Screening logic). Score = Skill 50% + Experience 30% + Education 20%.',
-        },
-      });
+      res.json({ data: await analyzeCvText(text, { level: await requestLevel(req), targetTitle: String(targetTitle || '') }) });
     } catch (err: any) {
       if (err?.status === 400) return res.status(400).json({ error: err.message });
       console.error('[cv] analyze', err?.message);
@@ -307,4 +300,75 @@ export function createCvRouter(deps: { limiter?: (req: Request, res: Response, n
   });
 
   return router;
+}
+
+/** Reads a CV's keywords and matches them to NexStep's jobs, careers, degrees and courses. */
+export async function analyzeCvText(text: string, { level = null as any, targetTitle = '' } = {}) {
+  const vocab = await vocabulary();
+  const skills = extractSkills(text, vocab);
+  const education = extractEducation(text);
+  const experience = extractExperience(text);
+  // The roles held plus the title the student wants (the Resume Builder sends it as targetTitle).
+  const roleLines = [...experience.roles, targetTitle.slice(0, 120)].filter(Boolean);
+  const roleWords = roleWordSet(roleLines);
+
+  const params: any[] = [];
+  const jobLevel = levelClause('j', params, level);
+  const jobRows = await query<any>(`
+    SELECT j.id, j.title, j.company, j.city, j.location, j.employment_type AS type, j.experience_level AS experience,
+           j.required_skills AS skills, j.application_url AS "applyUrl", j.is_sample AS "isSample"
+    FROM jobs j WHERE 1=1 ${jobLevel} ORDER BY j.created_at DESC LIMIT 400`, params);
+
+  const jobs = jobRows.map((j) => {
+    const required = toList(j.skills);
+    const score = rank(required, skills, jobMinYears(j.experience), experience.years, education.length);
+    const title = titleHits(j.title || '', roleWords);
+    return { id: j.id, title: j.title, company: j.company, city: j.city || j.location, type: j.type, experience: j.experience, isSample: !!j.isSample, applyUrl: officialJobUrl(j), score, titleMatch: title };
+  }).filter((j) => j.titleMatch.length > 0 || j.score.matched.some((m) => !SOFT.has(norm(m)))) // soft skills alone are not a job match
+    // A job whose title matches the CV's roles ranks above one that only shares a skill or two.
+    .sort((a, b) => (b.score.overall + b.titleMatch.length * 8) - (a.score.overall + a.titleMatch.length * 8) || b.score.matched.length - a.score.matched.length)
+    .slice(0, 10);
+
+  const careerRows = await query<any>(`SELECT id, title, description, required_skills AS skills, avg_salary_pkr AS "avgSalary", demand_level AS demand FROM careers LIMIT 500`);
+  const have = new Set(skills.map(norm));
+  const careers = careerRows.map((c) => {
+    const required = uniq(toList(c.skills));
+    const matched = required.filter((s) => covers(have, s));
+    return {
+      id: c.id, title: c.title, demand: c.demand, avgSalary: c.avgSalary, matched: matched.map(pretty),
+      missing: required.filter((s) => !covers(have, s)).map(pretty), total: required.length,
+      fit: required.length ? Math.round((matched.length / required.length) * 100) : 0,
+      hard: matched.filter((s) => !SOFT.has(norm(s))).length,
+      titleMatch: titleHits(c.title || '', roleWords),
+    };
+  }).filter((c) => c.hard > 0 || c.titleMatch.length > 0) // soft skills alone (communication, teamwork) are not a career match
+    .sort((a, b) => (b.fit + b.titleMatch.length * 15) - (a.fit + a.titleMatch.length * 15) || b.matched.length - a.matched.length).slice(0, 6)
+    .map(({ hard: _hard, ...c }) => c);
+
+  let degrees: ReturnType<typeof recommendDegreesFromCv> = [];
+  try { degrees = recommendDegreesFromCv(text, skills, roleLines, await catalogDegrees()); } catch (e: any) { console.error('[cv] degrees', e?.message); }
+
+  // Skills the best-matching jobs and careers ask for that the CV does not show.
+  const gapCount = new Map<string, number>();
+  for (const j of jobs.slice(0, 5)) for (const s of j.score.missing.map(norm)) if (!SOFT.has(s)) gapCount.set(s, (gapCount.get(s) || 0) + 1);
+  for (const c of careers.slice(0, 3)) for (const s of c.missing.map(norm)) if (!SOFT.has(s)) gapCount.set(s, (gapCount.get(s) || 0) + 1);
+  const missingSkills = [...gapCount.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([s]) => pretty(s));
+
+  const cParams: any[] = [];
+  const courseLevel = levelClause('c', cParams, level);
+  const courseRows = await query<any>(`
+    SELECT c.id, c.title, c.provider, c.skills_covered AS skills, c.price_pkr AS "pricePkr", c.enrollment_url AS "enrollUrl", c.is_sample AS "isSample"
+    FROM courses c WHERE 1=1 ${courseLevel} LIMIT 500`, cParams);
+  const gaps = new Set(missingSkills.map(norm));
+  const courses = courseRows.map((c) => {
+    const teaches = toList(c.skills).filter((s) => gaps.has(norm(s)));
+    return { id: c.id, title: c.title, provider: c.provider, teaches: teaches.map(pretty), price: c.pricePkr ? `PKR ${Number(c.pricePkr).toLocaleString()}` : 'Free', isSample: !!c.isSample, url: officialCourseUrl(c) };
+  }).filter((c) => c.teaches.length > 0).sort((a, b) => b.teaches.length - a.teaches.length).slice(0, 6);
+
+  return {
+      skills, education, experience, missingSkills, jobs, careers, courses, degrees,
+      roleKeywords: [...new Set(roleLines.map(roleTitle).flatMap(words))].slice(0, 12),
+      words: text.split(/\s+/).filter(Boolean).length,
+      method: 'Keyword and pattern matching (ADBMS AI Resume Screening logic). Score = Skill 50% + Experience 30% + Education 20%.',
+  };
 }
