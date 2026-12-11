@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Globe, ShieldAlert, ShieldCheck, ExternalLink, RefreshCw } from 'lucide-react';
+import { Globe, ShieldAlert, ShieldCheck, ExternalLink, RefreshCw, Bot, Flag } from 'lucide-react';
 import { adminFetch, formatDateTime } from './adminApi.js';
 import { Badge, Button, Card, ConfirmButton, Empty, Loading, Notice, PageHeader, inputClass } from './AdminUi.jsx';
 
@@ -16,6 +16,8 @@ const TYPES = [
 const RISK_TONE = { low: 'green', medium: 'amber', high: 'red' };
 
 const TYPE_LABEL = { scholarships: 'scholarships', jobs: 'jobs', courses: 'courses', universities: 'universities', entry_tests: 'entry test dates', merit_cutoffs: 'merit cut-offs' };
+const ACTION = { create: ['emerald', 'New'], update: ['amber', 'Change'], restore: ['blue', 'Listed again'], remove: ['red', 'Removed from source'] };
+const VERDICT = { fake: ['red', 'Looks fake — blocked'], suspicious: ['amber', 'Suspicious'], clean: ['green', 'Passed fake-data check'] };
 
 function recordTitle(r) {
   if (r.programName) return `${r.institutionName} — ${r.programName}${r.academicYear ? ` (${r.academicYear})` : ''}`;
@@ -30,11 +32,14 @@ const show = (v) => {
 
 const STATUS = {
   PENDING: ['blue', 'Waiting for review'], REJECTED: ['slate', 'Rejected'], SUPERSEDED: ['slate', 'Replaced by a newer scan'], REVIEWED: ['green', 'Reviewed'],
+  AUTO_APPLIED: ['green', 'Published automatically'],
 };
 
 function ImportCard({ imp, onDone }) {
   const pending = imp.status === 'PENDING';
-  const [picked, setPicked] = useState(() => new Set(imp.risk === 'high' ? [] : imp.records.map((_, i) => i)));
+  // Flagged records start unticked; a "fake" one can only be ticked after the admin confirms it is genuine.
+  const [picked, setPicked] = useState(() => new Set(imp.risk === 'high' && imp.origin !== 'scheduled' ? [] : imp.records.map((r, i) => (r.assessment && r.assessment.verdict !== 'clean' ? -1 : i)).filter((i) => i >= 0)));
+  const [overrides, setOverrides] = useState(() => new Set());
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -43,7 +48,7 @@ function ImportCard({ imp, onDone }) {
   const approve = async () => {
     setBusy(true); setErr(''); setMsg('');
     try {
-      const d = await adminFetch(`/admin/web-import/${imp.id}/approve`, { method: 'POST', body: { indexes: [...picked] } });
+      const d = await adminFetch(`/admin/web-import/${imp.id}/approve`, { method: 'POST', body: { indexes: [...picked], overrides: [...overrides] } });
       const failed = d.data.results.filter((r) => !r.ok);
       setMsg(`${d.data.saved} saved to the live site.${failed.length ? ` ${failed.length} not saved: ${failed.map((f) => `#${f.index + 1} ${f.error}`).join('; ')}` : ''}`);
       onDone();
@@ -81,13 +86,26 @@ function ImportCard({ imp, onDone }) {
         <ul className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
           {imp.records.map((rec, i) => (
             <li key={i} className="py-2.5 flex gap-3">
-              {pending && <input type="checkbox" className="mt-1 w-4 h-4 accent-emerald-600" checked={picked.has(i)} onChange={() => toggle(i)} aria-label={`Select ${recordTitle(rec.data)}`} />}
+              {pending && <input type="checkbox" className="mt-1 w-4 h-4 accent-emerald-600 disabled:opacity-40" checked={picked.has(i)} onChange={() => toggle(i)}
+                disabled={rec.assessment?.verdict === 'fake' && !overrides.has(i)} aria-label={`Select ${recordTitle(rec.data)}`} />}
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-slate-900 dark:text-white">
                   {i + 1}. {recordTitle(rec.data)}
-                  {rec.action && <span className={`ml-2 text-[11px] font-semibold ${rec.action === 'update' ? 'text-amber-700' : 'text-emerald-700'}`}>{rec.action === 'update' ? 'Change' : 'New'}</span>}
+                  {rec.action && ACTION[rec.action] && <span className="ml-2"><Badge tone={ACTION[rec.action][0] === 'emerald' ? 'green' : ACTION[rec.action][0]}>{ACTION[rec.action][1]}</Badge></span>}
+                  {rec.assessment && <span className="ml-1"><Badge tone={VERDICT[rec.assessment.verdict]?.[0] || 'slate'}>{VERDICT[rec.assessment.verdict]?.[1] || rec.assessment.verdict}</Badge></span>}
                 </p>
-                {rec.action === 'update' && rec.changes ? (
+                {rec.reason && <p className="text-xs text-slate-600 dark:text-slate-300">{rec.reason}</p>}
+                {rec.assessment?.reasons?.length > 0 && (
+                  <ul className="mt-1 text-xs text-red-700 dark:text-red-300 list-disc pl-5">{rec.assessment.reasons.map((x) => <li key={x}>{x}</li>)}</ul>
+                )}
+                {pending && rec.assessment?.verdict === 'fake' && (
+                  <label className="mt-1 inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
+                    <input type="checkbox" className="w-3.5 h-3.5 accent-red-600" checked={overrides.has(i)}
+                      onChange={() => setOverrides((s) => { const n = new Set(s); if (n.has(i)) { n.delete(i); setPicked((p) => { const q = new Set(p); q.delete(i); return q; }); } else n.add(i); return n; })} />
+                    I checked with the organisation that this is genuine
+                  </label>
+                )}
+                {(rec.action === 'update' || rec.action === 'restore') && rec.changes && Object.keys(rec.changes).length ? (
                   <p className="text-xs text-slate-600 dark:text-slate-300 break-words">
                     {Object.entries(rec.changes).map(([k, c]) => `${k}: ${show(c.from)} → ${show(c.to)}`).join(' · ')}
                   </p>
@@ -116,8 +134,8 @@ function ImportCard({ imp, onDone }) {
   );
 }
 
-const RUN_TONE = { QUEUED: 'blue', NO_CHANGE: 'green', ALREADY_QUEUED: 'blue', FAILED: 'red', BUSY: 'amber' };
-const RUN_LABEL = { QUEUED: 'Changes queued', NO_CHANGE: 'No changes', ALREADY_QUEUED: 'Already queued', FAILED: 'Failed', BUSY: 'Running' };
+const RUN_TONE = { QUEUED: 'blue', NO_CHANGE: 'green', ALREADY_QUEUED: 'blue', FAILED: 'red', BUSY: 'amber', AUTO_APPLIED: 'green' };
+const RUN_LABEL = { QUEUED: 'Changes queued', NO_CHANGE: 'No changes', ALREADY_QUEUED: 'Already queued', FAILED: 'Failed', BUSY: 'Running', AUTO_APPLIED: 'Updated automatically' };
 
 /** The official sites NexStep reads on a schedule; their changes appear in the list below. */
 function LiveSources({ onRan }) {
@@ -134,13 +152,13 @@ function LiveSources({ onRan }) {
     try {
       const d = await adminFetch(`/admin/live-sources/${slug}/run`, { method: 'POST' });
       const r = d.data;
-      setMsg(r.status === 'FAILED' ? '' : `${r.recordsFound} read, ${r.unchanged} unchanged, ${r.queued} queued for review.`);
+      setMsg(r.status === 'FAILED' ? '' : `${r.recordsFound} read, ${r.unchanged} unchanged${r.autoApplied ? `, ${r.autoApplied} published automatically` : ''}, ${r.queued} queued for review.`);
       if (r.status === 'FAILED') setErr(`The check failed: ${r.error}. Published data was not changed.`);
       load(); onRan();
     } catch (e) { setErr(e.message); } finally { setBusy(''); }
   };
   return (
-    <Card title="Automatic sources" description="NexStep reads these official pages on a schedule (robots.txt respected, a few requests a week). Changes wait below for your approval; a failed check never changes published data.">
+    <Card title="Automatic sources" description="NexStep reads these official pages on a schedule (robots.txt respected, one request every few seconds). New, changed and removed items are found each run. Government jobs (NJP) and DigiSkills courses update automatically when they pass the fake-data check; everything else waits below for your approval. A failed check never changes published data.">
       {data === null ? <Loading label="Loading sources…" /> : (
         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
           {data.sources.map((s) => (
@@ -164,6 +182,87 @@ function LiveSources({ onRan }) {
         </ul>
       )}
       {busy && <p className="text-xs text-slate-500 mt-2">Reading the official pages slowly, one request every few seconds — this can take up to a minute.</p>}
+      <div className="mt-2"><Notice kind="success">{msg}</Notice><Notice>{err}</Notice></div>
+    </Card>
+  );
+}
+
+/** The trained fake-job detector: its test results, and the admin switch that lets it block jobs (ML guardrail). */
+function FraudModelCard() {
+  const [m, setM] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  useEffect(() => { adminFetch('/admin/live-sources/fraud-model').then((d) => setM(d.data)).catch((e) => setErr(e.message)); }, []);
+  const decide = async (approve) => {
+    setBusy(true); setErr('');
+    try { setM((await adminFetch('/admin/live-sources/fraud-model/approve', { method: 'POST', body: { approve } })).data); }
+    catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const approved = m?.approvalStatus === 'APPROVED';
+  const pct = (x) => (x == null ? '—' : `${Math.round(x * 1000) / 10}%`);
+  return (
+    <Card title={<span className="inline-flex items-center gap-2"><Bot className="w-4 h-4" />AI fake-job detector</span>}
+      description="Trained on 17,879 labelled job ads (EMSCAD) plus real Pakistani government ads from the National Jobs Portal. Scam rules for Pakistan (fees by JazzCash/Easypaisa, CNIC requests, ‘no test’ government jobs) always apply on top."
+      actions={m && <Badge tone={approved ? 'green' : 'amber'}>{approved ? 'Approved — blocks fake jobs' : 'Pending — advisory only'}</Badge>}>
+      {!m ? (err ? <Notice>{err}</Notice> : <Loading label="Loading model…" />) : (
+        <>
+          <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+            {[['Precision', pct(m.metrics.precision)], ['Recall', pct(m.metrics.recall)], ['F1 score', pct(m.metrics.f1)],
+              ['Avg. precision', `${pct(m.metrics.averagePrecision)} vs ${pct(m.baselineComparison?.baselineMetricValue)} rules`],
+              ['ROC AUC', pct(m.metrics.rocAuc)], ['False alarms on PK govt ads', `${m.metrics.pkGovFalseAlarmRate === 0 ? '0' : pct(m.metrics.pkGovFalseAlarmRate)} of ${m.metrics.pkGovHeldOut ?? '—'}`],
+              ['Features', m.features?.toLocaleString()], ['Version', m.version]].map(([k, v]) => (
+              <div key={k} className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-3"><dt className="text-xs text-slate-500">{k}</dt><dd className="font-semibold text-slate-900 dark:text-white mt-0.5 break-words">{v}</dd></div>
+            ))}
+          </dl>
+          <p className="text-xs text-slate-500 mt-3">Measured on {m.metrics.testSize?.toLocaleString()} held-out ads ({m.metrics.testFraudulent} fake) that the model never saw. Until approved, a high score only marks a job “suspicious”. Jobs from official government portals are never blocked by the model alone.</p>
+          <div className="mt-3 flex gap-2">
+            {approved
+              ? <Button variant="secondary" onClick={() => decide(false)} loading={busy}>Put back on hold</Button>
+              : <Button onClick={() => decide(true)} loading={busy}>Approve the model to block fake jobs</Button>}
+          </div>
+          <Notice>{err}</Notice>
+        </>
+      )}
+    </Card>
+  );
+}
+
+/** Published items the fake-data check flagged: hidden from students when "fake"; clear or take down. */
+function FlaggedContent() {
+  const [rows, setRows] = useState(null);
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+  const load = useCallback(() => { adminFetch('/admin/live-sources/flagged').then((d) => setRows(d.data)).catch((e) => { setRows([]); setErr(e.message); }); }, []);
+  useEffect(() => { load(); }, [load]);
+  const act = async (key, path, done) => {
+    setBusy(key); setErr(''); setMsg('');
+    try { const d = await adminFetch(path, { method: 'POST' }); setMsg(done(d.data)); load(); } catch (e) { setErr(e.message); } finally { setBusy(''); }
+  };
+  const rescan = () => act('rescan', '/admin/live-sources/flagged/rescan', (d) => {
+    const t = Object.values(d).reduce((a, v) => ({ checked: a.checked + v.checked, fake: a.fake + v.fake, suspicious: a.suspicious + v.suspicious }), { checked: 0, fake: 0, suspicious: 0 });
+    return `Checked ${t.checked} published items: ${t.fake} fake, ${t.suspicious} suspicious.`;
+  });
+  return (
+    <Card title={<span className="inline-flex items-center gap-2"><Flag className="w-4 h-4" />Flagged content</span>}
+      description="Published items the fake-data check doubts. Fake ones are already hidden from students; suspicious ones stay visible until you decide."
+      actions={<Button variant="secondary" onClick={rescan} loading={busy === 'rescan'}><RefreshCw className="w-4 h-4" />Check everything again</Button>}>
+      {rows === null ? <Loading label="Loading…" /> : rows.length === 0 ? <p className="text-sm text-slate-500">Nothing flagged — every published item passed the check.</p> : (
+        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          {rows.map((r) => (
+            <li key={`${r.type}-${r.id}`} className="py-2.5">
+              <p className="text-sm font-medium text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
+                {r.label}<Badge tone="slate">{r.type}</Badge><Badge tone={VERDICT[r.verdict]?.[0]}>{VERDICT[r.verdict]?.[1]}</Badge>{!r.isActive && <Badge tone="slate">Taken down</Badge>}
+              </p>
+              <ul className="mt-1 text-xs text-slate-600 dark:text-slate-300 list-disc pl-5">{(r.reasons || []).map((x) => <li key={x}>{x}</li>)}</ul>
+              <div className="mt-1.5 flex gap-2">
+                <Button variant="secondary" loading={busy === `c${r.id}`} onClick={() => act(`c${r.id}`, `/admin/live-sources/flagged/${r.type}/${r.id}/clear`, () => `"${r.label}" cleared — students can see it.`)}>It is genuine</Button>
+                {r.isActive && <Button variant="ghost" loading={busy === `h${r.id}`} onClick={() => act(`h${r.id}`, `/admin/live-sources/flagged/${r.type}/${r.id}/hide`, () => `"${r.label}" taken down.`)}>Take it down</Button>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="mt-2"><Notice kind="success">{msg}</Notice><Notice>{err}</Notice></div>
     </Card>
   );
@@ -263,6 +362,8 @@ export function AdminWebImport() {
       </Card>
 
       <div className="mt-6"><LiveSources onRan={load} /></div>
+      <div className="mt-6"><FraudModelCard /></div>
+      <div className="mt-6"><FlaggedContent /></div>
       <div className="mt-6"><EntryTestDates /></div>
 
       <div className="mt-6 space-y-4">

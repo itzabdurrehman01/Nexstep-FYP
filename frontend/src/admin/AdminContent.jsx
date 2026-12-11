@@ -198,6 +198,8 @@ export function AdminContent() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  // The fake-data check blocked the last save: keep the form so the admin can confirm and save anyway.
+  const [blocked, setBlocked] = useState(null);
 
   const load = useCallback(async () => {
     if (type === 'cutoffs') return;
@@ -213,17 +215,20 @@ export function AdminContent() {
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
   useEffect(() => { setEditing(null); setError(''); setNotice(''); }, [type]);
 
-  const save = async (form) => {
-    setBusy(true); setError(''); setNotice('');
+  const save = async (form, overrideFraudCheck = false) => {
+    setBusy(true); setError(''); setNotice(''); setBlocked(null);
     try {
-      const body = { ...form };
+      const body = { ...form, ...(overrideFraudCheck ? { overrideFraudCheck: true } : {}) };
       for (const [key, , kind] of def.fields) if (kind === 'list') body[key] = String(form[key] || '').split('\n').map((x) => x.trim()).filter(Boolean);
       if (editing === 'new') await adminFetch(`/admin/content/${type}`, { method: 'POST', body });
       else await adminFetch(`/admin/content/${type}/${editing.id}`, { method: 'PUT', body });
       setNotice(`Saved "${form[def.titleKey]}".`);
       setEditing(null);
       await load();
-    } catch (err) { setError(err.message); } finally { setBusy(false); }
+    } catch (err) {
+      if (err.code === 'FRAUD_BLOCKED') setBlocked({ form, message: err.message });
+      else setError(err.message);
+    } finally { setBusy(false); }
   };
 
   const remove = async (row) => {
@@ -265,6 +270,16 @@ export function AdminContent() {
       <div className="space-y-3 mb-4">
         <Notice>{error}</Notice>
         <Notice kind="success">{notice}</Notice>
+        {blocked && (
+          <div role="alert" className="rounded-xl border border-red-200 dark:border-red-900 bg-red-50 dark:bg-red-950/40 p-3 text-sm text-red-800 dark:text-red-200">
+            <p className="font-medium">The fake-data check blocked this {def.singular}.</p>
+            <p className="mt-1">{blocked.message}</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => save(blocked.form, true)} loading={busy}>I checked this is genuine — save anyway</Button>
+              <Button variant="ghost" onClick={() => setBlocked(null)}>Keep editing</Button>
+            </div>
+          </div>
+        )}
       </div>
 
       {editing ? (
