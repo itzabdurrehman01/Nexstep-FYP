@@ -61,7 +61,7 @@ entryTestsRouter.get('/entry-test/questions', async (req: Request, res: Response
     const diff     = (req.query.difficulty || '').toString();
     const limit    = Math.min(50, Number(req.query.limit) || 20);
     const params: any[] = [];
-    let where = 'WHERE 1=1';
+    let where = "WHERE (test_type LIKE 'PLACEMENT\\_%' OR source = 'gemini')"; // entry tests: AI-written questions only
     if (testType) { params.push(testType); where += ` AND test_type = $${params.length}`; }
     if (subject)  { params.push(subject);  where += ` AND LOWER(subject) = LOWER($${params.length})`; }
     if (diff)     { params.push(diff);     where += ` AND LOWER(difficulty) = LOWER($${params.length})`; }
@@ -250,8 +250,8 @@ entryTestsRouter.post('/mock-test/start', requireAuth(), async (req: Request, re
     let whereSubj = '';
     if (subject) { params.push(subject); whereSubj = `AND LOWER(subject) = LOWER($${params.length})`; }
     const questions = await query<any>(
-      // Gemini-written, checked questions first; the hand-written set only fills a gap while the AI bank grows.
-      `SELECT * FROM entry_test_questions WHERE test_type=$1 ${whereSubj} ORDER BY (COALESCE(source, 'curated') = 'gemini') DESC, RANDOM() LIMIT $2`,
+      // Entry tests: only Gemini-written, answer-checked questions (starting tests keep their own set).
+      `SELECT * FROM entry_test_questions WHERE test_type=$1 AND (test_type LIKE 'PLACEMENT\\_%' OR source = 'gemini') ${whereSubj} ORDER BY RANDOM() LIMIT $2`,
       params
     );
     if (!questions.length) {
@@ -425,7 +425,7 @@ entryTestsRouter.get('/mock-test/options', requireAuth(), async (req: Request, r
     const options = [...(level ? [placementOption(level)] : []), ...entryTestsFor(level, stream)];
 
     const counts = await query<any>(
-      `SELECT test_type, COUNT(*)::int AS n FROM entry_test_questions WHERE test_type = ANY($1) GROUP BY test_type`,
+      `SELECT test_type, COUNT(*)::int AS n FROM entry_test_questions WHERE test_type = ANY($1) AND (test_type LIKE 'PLACEMENT\\_%' OR source = 'gemini') GROUP BY test_type`,
       [options.map((o) => o.id)]
     );
     const countOf = new Map(counts.map((r: any) => [r.test_type, r.n]));

@@ -129,7 +129,8 @@ export async function insertSampleData(): Promise<Record<string, number>> {
         added.merit_cutoffs++;
       }
     }
-    for (const q of data.questions) {
+    // Mock-test questions are written by Gemini (services/aiQuestionBank.ts); sample data adds none.
+    for (const q of [] as typeof data.questions) {
       if (await exists('entry_test_questions', 'question', q.question)) continue;
       await client.query(
         `INSERT INTO entry_test_questions (test_type, subject, difficulty, question, option_a, option_b, option_c, option_d, correct, explanation, is_sample)

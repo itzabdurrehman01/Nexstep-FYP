@@ -14,7 +14,6 @@
     "seed": "node node_modules/tsx/dist/cli.mjs db/seed.ts",
     "migrate:scope-gaps": "node node_modules/tsx/dist/cli.mjs db/migrate_scope_gaps.ts",
     "data:ingest:jobs-csv": "node node_modules/tsx/dist/cli.mjs scripts/ingest_jobs_csv.ts",
-    "data:seed:questions": "node node_modules/tsx/dist/cli.mjs scripts/seed_entry_test_questions.ts",
     "data:seed:merit": "node node_modules/tsx/dist/cli.mjs scripts/seed_merit_cutoffs.ts",
     "data:ingest:dry": "node node_modules/tsx/dist/cli.mjs scripts/ingest.ts --dry-run --all",
     "data:seed-authentic": "node node_modules/tsx/dist/cli.mjs scripts/seed_authentic_data.ts",
