@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, Users, UserCog, ShieldCheck, UserRound, LogOut, Menu, X, Sun, Moon, Loader2, Library, Link2, CreditCard, CalendarClock, Globe } from 'lucide-react';
+import { LayoutDashboard, Users, UserCog, ShieldCheck, UserRound, LogOut, Menu, X, Sun, Moon, Loader2, Library, Link2, CreditCard, CalendarClock, Globe, BriefcaseBusiness } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { adminFetch } from './adminApi.js';
 import { AdminSignIn } from './AdminSignIn.jsx';
@@ -17,6 +17,7 @@ const AdminAssignments = lazy(() => import('./AdminAssignments.jsx'));
 const AdminPayments = lazy(() => import('./AdminPayments.jsx'));
 const AdminRefresh = lazy(() => import('./AdminRefresh.jsx'));
 const AdminWebImport = lazy(() => import('./AdminWebImport.jsx'));
+const AdminPostJob = lazy(() => import('./AdminPostJob.jsx'));
 
 const NAV = [
   { path: '/admin', label: 'Overview', icon: LayoutDashboard },
@@ -27,6 +28,7 @@ const NAV = [
   { path: '/admin/content', label: 'Content', icon: Library },
   { path: '/admin/refresh', label: 'Annual refresh', icon: CalendarClock },
   { path: '/admin/web-import', label: 'Web import', icon: Globe },
+  { path: '/admin/post-job', label: 'Post a job', icon: BriefcaseBusiness },
   { path: '/admin/admins', label: 'Admins', icon: ShieldCheck },
   { path: '/admin/account', label: 'Account', icon: UserRound },
 ];
@@ -97,6 +99,7 @@ export function AdminPortal() {
     case '/admin/content': page = <AdminContent />; break;
     case '/admin/refresh': page = <AdminRefresh />; break;
     case '/admin/web-import': page = <AdminWebImport />; break;
+    case '/admin/post-job': page = <AdminPostJob />; break;
     case '/admin/assignments': page = <AdminAssignments />; break;
     case '/admin/payments': page = <AdminPayments />; break;
     case '/admin/admins': page = <AdminAdmins me={admin} />; break;
