@@ -250,7 +250,8 @@ entryTestsRouter.post('/mock-test/start', requireAuth(), async (req: Request, re
     let whereSubj = '';
     if (subject) { params.push(subject); whereSubj = `AND LOWER(subject) = LOWER($${params.length})`; }
     const questions = await query<any>(
-      `SELECT * FROM entry_test_questions WHERE test_type=$1 ${whereSubj} ORDER BY RANDOM() LIMIT $2`,
+      // Gemini-written, checked questions first; the hand-written set only fills a gap while the AI bank grows.
+      `SELECT * FROM entry_test_questions WHERE test_type=$1 ${whereSubj} ORDER BY (COALESCE(source, 'curated') = 'gemini') DESC, RANDOM() LIMIT $2`,
       params
     );
     if (!questions.length) {
@@ -275,6 +276,7 @@ entryTestsRouter.post('/mock-test/start', requireAuth(), async (req: Request, re
         question: q.question,
         options:  { A: q.option_a, B: q.option_b, C: q.option_c, D: q.option_d },
         chapter:  q.chapter,
+        source:   q.source === 'gemini' ? 'ai' : 'nexstep', // shown as "AI-generated · past-paper style"
         marks:    q.marks,
         negativeMark: q.negative_marks,
       })),
