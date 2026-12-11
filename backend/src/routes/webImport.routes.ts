@@ -23,6 +23,7 @@ import { query, queryOne } from './db.js';
 import { CONTENT_TYPES, contentFields, createContent } from './education.routes.js';
 import { applyLiveRecord } from '../services/liveData.service.js';
 import { assessRecord } from '../ml/fraudCheck.js';
+import { getWithCompletedChain, isChainError, type SimpleResponse } from '../scrapers/tlsChain.js';
 
 // ── Allow-list ───────────────────────────────────────────────────────────────
 /** Whole public suffixes that are official in Pakistan, plus named official sites. */
@@ -93,12 +94,29 @@ export async function readCapped(res: globalThis.Response): Promise<string> {
   return Buffer.concat(chunks.map((c) => Buffer.from(c))).toString('utf8');
 }
 
+/**
+ * One GET without following redirects. If the site's HTTPS server leaves out its intermediate certificate
+ * (common on Pakistani government sites), the chain is completed the way browsers do it (src/scrapers/tlsChain.ts).
+ */
+async function getOnce(u: URL, headers: Record<string, string>, maxBytes: number, timeoutMs = 20_000): Promise<SimpleResponse> {
+  try {
+    const res = await fetch(u, { headers, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
+    return { status: res.status, location: res.headers.get('location'), contentType: res.headers.get('content-type') || '', read: () => readCapped(res) };
+  } catch (e: any) {
+    if (!isChainError(e)) throw e;
+    return getWithCompletedChain(u, headers, maxBytes, timeoutMs);
+  }
+}
+
 /** robots.txt: refuses paths disallowed for all bots or for NexStepBot. A missing file allows all. */
 export async function robotsAllows(u: URL): Promise<boolean> {
   try {
-    const r = await fetch(`${u.origin}/robots.txt`, { headers: { 'User-Agent': UA }, redirect: 'follow', signal: AbortSignal.timeout(6000) });
-    if (!r.ok) return true;
-    const txt = (await r.text()).slice(0, 100_000);
+    // Sites with an incomplete certificate chain are read too (see getOnce).
+    let r = await getOnce(new URL('/robots.txt', u.origin), { 'User-Agent': UA }, 100_000, 6000);
+    // Follow one redirect (e.g. to www.), re-checked like any other link.
+    if (r.status >= 300 && r.status < 400 && r.location) r = await getOnce(await checkUrl(new URL(r.location, u.origin).toString()), { 'User-Agent': UA }, 100_000, 6000);
+    if (r.status < 200 || r.status >= 300) return true;
+    const txt = (await r.read()).slice(0, 100_000);
     let applies = false; const rules: string[] = [];
     for (const line of txt.split(/\r?\n/)) {
       const [k, ...rest] = line.split(':'); const v = rest.join(':').trim();
@@ -114,22 +132,22 @@ export async function safeFetch(raw: string): Promise<{ url: URL; html: string; 
   let u = await checkUrl(raw);
   if (!(await robotsAllows(u))) throw new ImportError(`${u.hostname} asks robots not to read this page (robots.txt), so it was not imported.`);
   for (let hop = 0; hop <= 3; hop += 1) {
-    const res = await fetch(u, { headers: { 'User-Agent': UA, Accept: 'text/html,text/plain' }, redirect: 'manual', signal: AbortSignal.timeout(20_000) })
+    const res = await getOnce(u, { 'User-Agent': UA, Accept: 'text/html,text/plain' }, MAX_BYTES)
       .catch((e) => {
         // Keep the low-level code (ECONNRESET, ETIMEDOUT, certificate errors…) so admins can tell a blocked site from an outage.
-        const code = e?.cause?.code || e?.cause?.name || '';
+        const code = e?.cause?.code || e?.code || e?.cause?.name || '';
         throw new ImportError(`Could not reach ${u.hostname} (${e?.name === 'TimeoutError' ? 'timed out' : `network error${code ? `: ${String(code).slice(0, 60)}` : ''}`}).`);
       });
     if (res.status >= 300 && res.status < 400) {
-      const loc = res.headers.get('location');
+      const loc = res.location;
       if (!loc) throw new ImportError('The site sent a redirect without a target.');
       u = await checkUrl(new URL(loc, u).toString()); // every hop is checked again
       continue;
     }
-    if (!res.ok) throw new ImportError(`${u.hostname} answered ${res.status}.`);
-    const contentType = res.headers.get('content-type') || '';
+    if (res.status < 200 || res.status >= 300) throw new ImportError(`${u.hostname} answered ${res.status}.`);
+    const contentType = res.contentType;
     if (!/text\/html|text\/plain|application\/xhtml/i.test(contentType)) throw new ImportError(`Only web pages can be imported (this link is ${contentType || 'an unknown type'}).`);
-    const html = await readCapped(res).catch((e) => {
+    const html = await res.read().catch((e) => {
       if (e instanceof ImportError) throw e;
       throw new ImportError(`${u.hostname} was too slow to send the page. Please try again.`);
     });
