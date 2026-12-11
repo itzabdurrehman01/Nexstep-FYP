@@ -46,14 +46,12 @@ export function HelpCenterTab({ lang = 'en', onNavigate }) {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="ns-hero text-white rounded-3xl p-6 shadow-md flex items-center justify-between">
+      <header className="ns-hero ns-hero-plain dash-head ns-pagehead">
         <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-500 text-slate-950 flex items-center justify-center font-bold">
-            <HelpCircle className="w-6 h-6" />
-          </div>
           <div>
-            <h1 className="text-xl font-bold text-white">Help Center & Support Desk</h1>
-            <p className="text-xs text-slate-400">NexStep AI platform assistance and technical support</p>
+            <p className="dash-date">Questions and support</p>
+            <h1 className="dash-title">Help <em>centre</em></h1>
+            <p className="dash-context">Answers to common questions, and a way to reach the NexStep team.</p>
           </div>
         </div>
 
@@ -75,7 +73,7 @@ export function HelpCenterTab({ lang = 'en', onNavigate }) {
             Report Bug
           </button>
         </div>
-      </div>
+      </header>
 
       {activeSubTab === 'faq' ? (
         <FaqAccordion lang={lang} onNavigate={onNavigate} />

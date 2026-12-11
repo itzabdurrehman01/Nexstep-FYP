@@ -205,27 +205,19 @@ export function UniversitiesTab({ profile, lang }) {
 
   return (
     <div className="ns-page-wrapper space-y-6 min-w-0">
-      <div className="relative overflow-hidden ns-card p-6 sm:p-8">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-emerald-400/10 rounded-full blur-3xl ns-accent-glow-right" aria-hidden="true" />
-        <div className="absolute -bottom-10 -left-10 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl" aria-hidden="true" />
+      <div className="ns-pagebanner">
         <div className="relative z-10 space-y-5 min-w-0">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-4 min-w-0">
-              <div className="w-14 h-14 rounded-2xl bg-emerald-400 text-slate-950 flex items-center justify-center shrink-0 shadow-lg">
-                <GraduationCap className="w-7 h-7" strokeWidth={2.25} />
-              </div>
               <div className="min-w-0 space-y-1.5">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-bold">
-                  <Check className="w-3.5 h-3.5" />
-                  <span>HEC Recognized • {unis.length} Institutes</span>
-                </div>
-                <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight truncate">
+                <p className="dash-date"><span>HEC Recognized • {unis.length} Institutes</span></p>
+                <h1 className="dash-title">
                   {t.universities.title}
                 </h1>
                 {studentStream && (
                   <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">{studentStream} matches first — every university is still listed</p>
                 )}
-                <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed max-w-2xl">
+                <p className="dash-context">
                   Filter Pakistani universities by HEC rank tier, annual fee budget, city, and offered programs
                 </p>
               </div>

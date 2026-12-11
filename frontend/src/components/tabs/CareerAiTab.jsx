@@ -213,10 +213,11 @@ export function CareerAiTab({ onNavigate }) {
 
   return (
     <div className="space-y-6 w-full">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <header className="dash-head ns-pagehead">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white inline-flex items-center gap-2"><Sparkles className="w-6 h-6 text-emerald-600" aria-hidden="true" />Career AI</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          <p className="dash-date">Matched to you</p>
+          <h1 className="dash-title">Career <em>AI</em></h1>
+          <p className="dash-context">
             {sortBy === 'interest'
               ? 'A different set of careers chosen from your interest quiz — not the marks list.'
               : sortBy === 'marks'
@@ -270,7 +271,7 @@ export function CareerAiTab({ onNavigate }) {
                 <div className="flex flex-wrap gap-1.5">
                   {categories.map((c) => (
                     <button key={c} type="button" onClick={() => setCategory(c)} aria-pressed={category === c}
-                      className={`h-8 px-3 rounded-lg text-xs font-medium cursor-pointer ${category === c ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'}`}>
+                      className={`h-8 px-3 rounded-lg text-xs font-medium cursor-pointer ${category === c ? 'bg-[var(--ns-text)] text-[var(--ns-surface)]' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'}`}>
                       {c === 'all' ? 'All' : c}
                     </button>
                   ))}

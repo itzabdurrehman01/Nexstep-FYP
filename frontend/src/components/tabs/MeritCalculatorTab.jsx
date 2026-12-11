@@ -142,16 +142,11 @@ export function MeritCalculatorTab({ profile, lang = 'en' }) {
   return (
     <div className="w-full space-y-8 pb-12">
       {/* Header */}
-      <div className="text-center space-y-2 pt-4">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800">
-          <Calculator className="w-4 h-4 text-blue-600" />
-          <span className="text-sm font-semibold text-blue-700 dark:text-blue-300">Merit Cutoff Calculator</span>
-        </div>
-        <h1 className="text-3xl font-black text-slate-900 dark:text-white">Will I Get In?</h1>
-        <p className="text-slate-500 dark:text-slate-400 text-sm max-w-lg mx-auto">
-          Compare your aggregate with the merit each university, college or school published for your programme.
-        </p>
-      </div>
+      <header className="dash-head ns-pagehead"><div>
+        <p className="dash-date">Merit calculator</p>
+        <h1 className="dash-title">Will I get <em>in?</em></h1>
+        <p className="dash-context">Compare your aggregate with the merit each university, college or school published for your programme.</p>
+      </div></header>
 
       {/* Calculator form */}
       <div className="p-6 bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-5">

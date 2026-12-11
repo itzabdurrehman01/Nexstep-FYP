@@ -687,32 +687,20 @@ export function CareerRoadmapTab({ profile, onNavigate, lang }) {
         initial={{ opacity: 0, y: -6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
-        className="relative overflow-hidden rounded-3xl ns-hero text-white shadow-2xl border border-slate-800"
+        className="relative ns-hero ns-hero-plain"
         aria-label="Roadmap header"
       >
-        <div className="absolute top-0 right-0 w-[32rem] h-[32rem] bg-emerald-500/10 rounded-full blur-3xl pointer-events-none -translate-y-1/2 translate-x-1/3" />
-        <div className="absolute top-20 left-10 w-52 h-52 bg-emerald-500/8 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 right-40 w-40 h-40 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute top-1/2 left-1/2 w-64 h-64 bg-blue-500/5 rounded-full blur-3xl pointer-events-none -translate-y-1/2 -translate-x-1/2" />
 
-        <div className="relative z-10 p-6 md:p-7 lg:p-8">
+        <div className="relative z-10 py-1">
           <div className="flex flex-col xl:flex-row xl:items-center gap-6 lg:gap-8 justify-between">
             <div className="flex items-start gap-4 md:gap-5 min-w-0 flex-1">
-              <motion.div
-                whileHover={{ scale: 1.04, rotate: -2 }}
-                transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-                className="w-14 h-14 md:w-16 md:h-16 rounded-2xl bg-emerald-500 text-slate-950 flex items-center justify-center shadow-xl shrink-0 ring-4 ring-white/10"
-              >
-                <Map className="w-7 h-7 md:w-8 md:h-8" />
-              </motion.div>
               <div className="min-w-0 space-y-2 flex-1">
                 <div>
-                  <h1 className="text-xl md:text-2xl lg:text-3xl font-extrabold tracking-tight text-white leading-tight">
-                    Career Roadmap
-                  </h1>
-                  <p className="text-sm text-slate-400 leading-relaxed mt-1">
+                  <p className="dash-date">Your plan</p>
+                  <h1 className="dash-title">Career <em>roadmap</em></h1>
+                  <p className="dash-context">
                     {profile?.targetCareer ? (
-                      <>Your guided path to becoming a <span className="text-emerald-400 font-semibold">{profile?.targetCareer}</span></>
+                      <>Your guided path to becoming a <b>{profile?.targetCareer}</b></>
                     ) : (
                       <>Track your journey from foundation to career launch</>
                     )}

@@ -93,16 +93,17 @@ export function ProgressTrackerTab({ profile, lang = 'en', onNavigate }) {
   return (
     <div className="w-full space-y-8 pb-12">
       {/* Header */}
-      <div className="flex items-center justify-between pt-4">
+      <header className="dash-head ns-pagehead">
         <div>
-          <h1 className="text-2xl font-black text-slate-900 dark:text-white">Your Progress</h1>
-          <p className="text-slate-500 dark:text-slate-400 text-sm">A unified view of your career readiness journey</p>
+          <p className="dash-date">Class to university</p>
+          <h1 className="dash-title">Your <em>progress</em></h1>
+          <p className="dash-context">Every step from your class to a career, with what is done and what comes next.</p>
         </div>
         <button onClick={() => load(true)} disabled={refreshing}
           className="flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50">
           <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} /> Refresh
         </button>
-      </div>
+      </header>
 
       <JourneyPanel profile={profile} onNavigate={onNavigate} />
 

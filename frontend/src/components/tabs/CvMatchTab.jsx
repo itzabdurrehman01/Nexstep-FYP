@@ -58,14 +58,14 @@ export function CvMatchTab() {
 
   return (
     <div className="w-full space-y-5 pb-12">
-      <Card className="bg-gradient-to-br from-emerald-50 to-white dark:from-emerald-950/30 dark:to-slate-900">
-        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wide">CV reader</p>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white mt-1">CV Match</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300 mt-1 max-w-3xl">
+      <header className="dash-head ns-pagehead"><div>
+        <p className="dash-date">CV reader</p>
+        <h1 className="dash-title">CV <em>match</em></h1>
+        <p className="dash-context">
           Upload your CV. NexStep finds your skills, education and experience from its keywords, then shows jobs, careers, degrees and courses related to them.
           Your file is read once and not saved.
         </p>
-      </Card>
+      </div></header>
 
       {!result && (
         <Card>

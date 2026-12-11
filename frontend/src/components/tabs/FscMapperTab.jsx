@@ -83,12 +83,17 @@ export function FscMapperTab({ profile, onNavigate, lang }) {
 
   return (
     <div className="space-y-6">
+      <header className="dash-head ns-pagehead"><div>
+        <p className="dash-date">{lang === 'ur' ? 'انٹر کا گروپ' : 'Your Inter group'}</p>
+        <h1 className="dash-title">{lang === 'ur' ? t.fscMapper.title : <>Stream <em>mapper</em></>}</h1>
+        <p className="dash-context">{lang === 'ur' ? t.fscMapper.inputMarks : 'Enter your marks to see which groups, degrees and careers they open, and the bridge to any you are not in yet.'}</p>
+      </div></header>
       <SampleDataNotice lang={lang} />
       {/* Merit Calculator Card */}
       <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xs space-y-4">
         <div className="flex items-center gap-2">
           <Award className="w-5 h-5 text-emerald-600" />
-          <h1 className="text-xl font-bold text-slate-900 dark:text-white">{t.fscMapper.title}</h1>
+          <h2 className="text-xl font-bold text-slate-900 dark:text-white">{lang === 'ur' ? 'میرٹ' : 'Your marks'}</h2>
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-400">{t.fscMapper.inputMarks}</p>
 

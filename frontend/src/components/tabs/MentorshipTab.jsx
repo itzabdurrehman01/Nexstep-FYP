@@ -126,9 +126,12 @@ export function MentorshipTab() {
 
   return (
     <div className="space-y-6 w-full">
-      <header>
-        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Mentorship</h1>
-        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Request a career session, interview prep, or a mock interview with a mentor.</p>
+      <header className="dash-head ns-pagehead">
+        <div>
+          <p className="dash-date">People who have been there</p>
+          <h1 className="dash-title"><em>Mentorship</em></h1>
+          <p className="dash-context">Request a career session, interview prep, or a mock interview with a mentor.</p>
+        </div>
       </header>
 
       {error && <p role="alert" className="flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />{error}</p>}

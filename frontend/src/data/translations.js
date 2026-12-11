@@ -58,7 +58,7 @@ export const translations = {
       retake: "Retake Assessment",
     },
     grade8Matric: {
-      title: "Grade 8 Stream Chooser & Matric Performance Analyzer",
+      title: "Grade 8 & Matric",
       grade8Tab: "Grade 8 Group Chooser",
       matricTab: "Matric BISE Marks Analyzer",
       grade8Desc: "Select Science (Biology/Computer Science), Commerce, or Humanities based on your career vision.",
@@ -69,7 +69,7 @@ export const translations = {
       warningNotice: "BISE Merit Alert",
     },
     fscMapper: {
-      title: "FSc Stream & Entry Test Career Path Mapper",
+      title: "Stream mapper",
       inputMarks: "Enter FSc Percentage & Entry Test Scores",
       calculateMatches: "Match Eligible Careers & Merit Cutoffs",
       eligibleTracks: "Matched Career Pathways",
@@ -79,7 +79,7 @@ export const translations = {
       entryTestGuide: "Pakistan Entry Tests Guide (MDCAT, ECAT, NTS-NAT, NUMS, GAT)",
     },
     universities: {
-      title: "Pakistani Universities Directory",
+      title: "Pakistani universities",
       filterCity: "Filter City",
       filterFee: "Max Annual Fee (PKR)",
       filterTier: "HEC Rank Tier",
@@ -92,7 +92,7 @@ export const translations = {
       hostelAvailable: "Hostel Facility",
     },
     scholarships: {
-      title: "Pakistan Scholarship Finder & Financial Aid",
+      title: "Scholarships & aid",
       subtitle: "Federal, Provincial (PEEF, Ehsaas, HEC), and Skill-based awards matching your family income and academic merit.",
       filterIncome: "Max Household Income (PKR)",
       filterCategory: "Category",
@@ -102,7 +102,7 @@ export const translations = {
       applyLink: "Apply Online",
     },
     tevtaIt: {
-      title: "TEVTA Trade Diplomas & Free IT Certifications",
+      title: "TEVTA & free IT courses",
       subtitle: "A-Z technical trade skills and certified online skill programs (DigiSkills, Google, NAVTTC) for rapid employment.",
       tevtaTab: "TEVTA Vocational Trade Diplomas",
       itCertTab: "Free IT & Digital Skills",
@@ -111,7 +111,7 @@ export const translations = {
       targetJobs: "Career Opportunities",
     },
     transnational: {
-      title: "Transnational Pathways (O/A-Levels & Foreign Degrees)",
+      title: "Foreign degrees & O/A-Levels",
       subtitle: "HEC IBCC Equivalency Formula, Cambridge/Edexcel conversion, and foreign/dual-qualification degree paths.",
       equivalencyCalc: "IBCC Equivalency Formula Calculator",
       calculateEq: "Convert Letter Grades to Percentage",

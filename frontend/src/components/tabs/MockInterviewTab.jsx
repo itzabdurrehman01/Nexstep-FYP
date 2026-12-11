@@ -392,10 +392,11 @@ export function MockInterviewTab({ profile, lang, onNavigate }) {
 
   return (
     <div className="space-y-6 w-full">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <header className="dash-head ns-pagehead">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Mock interview</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Answer out loud — your words are written down as you speak — then send the answers to your mentor for a score and feedback.</p>
+          <p className="dash-date">Practise out loud</p>
+          <h1 className="dash-title">Mock <em>interview</em></h1>
+          <p className="dash-context">Answer out loud — your words are written down as you speak — then send the answers to your mentor for a score and feedback.</p>
         </div>
         <div className="flex items-center gap-2">
         <PlanBadge plan={plan} />

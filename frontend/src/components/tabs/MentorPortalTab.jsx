@@ -195,10 +195,11 @@ export function MentorPortalTab() {
 
   return (
     <div className="space-y-6 w-full">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <header className="dash-head ns-pagehead">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">Mentor workspace</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Answer session requests and score mock interviews from the students assigned to you.</p>
+          <p className="dash-date">For mentors</p>
+          <h1 className="dash-title">Mentor <em>workspace</em></h1>
+          <p className="dash-context">Answer session requests and score mock interviews from the students assigned to you.</p>
         </div>
         <button type="button" onClick={load} disabled={refreshing} className="inline-flex items-center gap-2 h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60 cursor-pointer">
           <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} /> Refresh

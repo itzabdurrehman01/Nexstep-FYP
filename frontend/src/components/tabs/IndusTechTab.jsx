@@ -38,13 +38,12 @@ const ext = { target: '_blank', rel: 'noopener noreferrer' };
 export function IndusTechTab() {
   return (
     <div className="w-full space-y-5 pb-12">
-      <Card className="bg-gradient-to-br from-emerald-50 to-white dark:from-emerald-950/30 dark:to-slate-900">
-        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wide flex items-center gap-1.5">
-          <Landmark className="w-4 h-4" aria-hidden="true" />An initiative of PSEB · Ministry of IT &amp; Telecom
+      <header className="dash-head ns-pagehead"><div>
+        <p className="dash-date">An initiative of PSEB · Ministry of IT &amp; Telecom
         </p>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white mt-1">INDUS Tech Connect</h1>
+        <h1 className="dash-title">INDUS Tech <em>Connect</em></h1>
         <p className="text-sm font-medium text-slate-700 dark:text-slate-300">Integrated Network For Digital Upskilling &amp; Success</p>
-        <p className="text-sm text-slate-600 dark:text-slate-300 mt-2 max-w-3xl">
+        <p className="dash-context">
           Pakistan&apos;s national IT talent platform. It brings jobs, trainings, projects, scholarships, mentorships and verified
           credentials together in one place, and connects students with universities, professionals and employers.
           It is free for students.
@@ -60,7 +59,7 @@ export function IndusTechTab() {
             Explore as guest <ExternalLink className="w-4 h-4" aria-hidden="true" />
           </a>
         </div>
-      </Card>
+      </div></header>
 
       <Card>
         <h2 className="text-lg font-bold text-slate-900 dark:text-white">What you can find there</h2>

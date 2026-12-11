@@ -241,10 +241,10 @@ export function NsctTab({ profile }) {
   // ── Main page ────────────────────────────────────────────────────────────
   return (
     <div className="w-full space-y-5 pb-12">
-      <Card className="bg-gradient-to-br from-emerald-50 to-white dark:from-emerald-950/30 dark:to-slate-900">
-        <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wide">HEC · for BS computing students</p>
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white mt-1">National Skill Competency Test (NSCT)</h1>
-        <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">When and where the test is held, what it covers, and AI mock tests for your own degree.</p>
+      <header className="dash-head ns-pagehead"><div>
+        <p className="dash-date">HEC · for BS computing students</p>
+        <h1 className="dash-title">National skill <em>test</em> (NSCT)</h1>
+        <p className="dash-context">When and where the test is held, what it covers, and AI mock tests for your own degree.</p>
         {nextSitting && (
           <p className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-100/70 dark:bg-emerald-900/40 px-3 py-1.5 rounded-lg">
             <CalendarDays className="w-4 h-4" aria-hidden="true" />
@@ -252,7 +252,7 @@ export function NsctTab({ profile }) {
             {daysUntil(nextSitting.startDate) > 0 ? ` · ${daysUntil(nextSitting.startDate)} days left` : ' · happening now'}
           </p>
         )}
-      </Card>
+      </div></header>
 
       <div role="tablist" aria-label="NSCT sections" className="flex gap-1 p-1 rounded-xl bg-slate-100 dark:bg-slate-800/70 overflow-x-auto">
         {TABS.map(([id, label, Icon]) => (

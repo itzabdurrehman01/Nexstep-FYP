@@ -169,23 +169,15 @@ export function JobPortalTab({ profile, lang = 'en' }) {
 
   return (
     <div className="ns-page-wrapper space-y-6 min-w-0">
-      <div className="relative overflow-hidden ns-card p-6 sm:p-8">
-        <div className="absolute top-0 right-0 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl ns-accent-glow-right" aria-hidden="true" />
-        <div className="absolute bottom-0 left-0 w-64 h-64 bg-emerald-400/10 rounded-full blur-3xl" aria-hidden="true" />
+      <div className="ns-pagebanner">
         <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
           <div className="flex items-start gap-4 min-w-0">
-            <div className="w-14 h-14 rounded-2xl bg-emerald-500 text-slate-950 flex items-center justify-center shrink-0 shadow-lg">
-              <BriefcaseBusiness className="w-7 h-7" strokeWidth={2.25} />
-            </div>
             <div className="min-w-0 space-y-1.5">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-[11px] font-bold">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>{jobs.length} Opportunities</span>
-              </div>
-              <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight truncate">
-                Graduate Job &amp; Internship Opportunities
+              <p className="dash-date"><span>{jobs.length} Opportunities</span></p>
+              <h1 className="dash-title">
+                Jobs &amp; <em>internships</em>
               </h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+              <p className="dash-context">
                 Top Tech, Finance &amp; Engineering roles tailored for fresh graduates
               </p>
             </div>

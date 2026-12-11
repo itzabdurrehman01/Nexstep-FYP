@@ -86,10 +86,11 @@ export function SkillGapTab({ onNavigate }) {
 
   return (
     <div className="space-y-6 w-full">
-      <header className="flex flex-wrap items-end justify-between gap-3">
+      <header className="dash-head ns-pagehead">
         <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900 dark:text-white inline-flex items-center gap-2"><Target className="w-6 h-6 text-emerald-600" aria-hidden="true" />Skill Gap</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">See which skills a career needs, mark what you already know and plan the rest.</p>
+          <p className="dash-date">What to learn next</p>
+          <h1 className="dash-title">Skill <em>gap</em></h1>
+          <p className="dash-context">See which skills a career needs, mark what you already know and plan the rest.</p>
         </div>
         <PlanBadge plan={plan} />
       </header>
