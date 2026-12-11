@@ -86,6 +86,7 @@ export function ensureLiveDataSchema(): Promise<void> {
         ALTER TABLE data_sources ADD COLUMN IF NOT EXISTS last_status VARCHAR(30);
         ALTER TABLE data_sources ADD COLUMN IF NOT EXISTS last_error TEXT;
         ALTER TABLE data_sources ADD COLUMN IF NOT EXISTS seen_links JSONB NOT NULL DEFAULT '[]';
+        ALTER TABLE data_sources ADD COLUMN IF NOT EXISTS running_since TIMESTAMPTZ;
         ALTER TABLE universities ADD COLUMN IF NOT EXISTS source_url VARCHAR(500);
         ALTER TABLE universities ADD COLUMN IF NOT EXISTS source_slug VARCHAR(100);
         ALTER TABLE universities ADD COLUMN IF NOT EXISTS retrieved_at TIMESTAMPTZ;
@@ -245,10 +246,11 @@ export async function runLiveSource(slug: string, trigger: 'schedule' | 'admin' 
   if (!source) throw Object.assign(new Error('Unknown source.'), { status: 404 });
   await ensureLiveDataSchema();
 
-  // One run per source at a time, across server instances.
-  const lock = await pool.connect();
-  const locked = (await lock.query(`SELECT pg_try_advisory_lock(hashtext($1)) AS ok`, [`live-source:${slug}`])).rows[0]?.ok;
-  if (!locked) { lock.release(); return { slug, status: 'BUSY', recordsFound: 0, unchanged: 0, queued: 0, notes: ['A run of this source is already in progress.'] }; }
+  // One run per source at a time, across server instances. A row claim (not a session advisory lock)
+  // works behind a connection pooler (PgBouncer/Neon), and expires after 10 minutes if a run is killed.
+  const claimed = await queryOne<any>(
+    `UPDATE data_sources SET running_since = NOW() WHERE slug = $1 AND (running_since IS NULL OR running_since < NOW() - INTERVAL '10 minutes') RETURNING slug`, [slug]);
+  if (!claimed) return { slug, status: 'BUSY', recordsFound: 0, unchanged: 0, queued: 0, notes: ['A run of this source is already in progress — try again in a few minutes.'] };
 
   const run = await queryOne<{ id: number }>(`INSERT INTO scrape_runs (source_slug, trigger) VALUES ($1, $2) RETURNING id`, [slug, trigger]);
   const fetcher = createRunFetcher();
@@ -405,8 +407,7 @@ export async function runLiveSource(slug: string, trigger: 'schedule' | 'admin' 
     await query(`UPDATE scrape_runs SET finished_at = NOW(), status = 'FAILED', pages_fetched = $2, error = $3 WHERE id = $1`, [run!.id, fetcher.pagesFetched(), message]).catch(() => {});
     return { slug, status: 'FAILED', recordsFound: 0, unchanged: 0, queued: 0, error: message, notes: [] };
   } finally {
-    await lock.query(`SELECT pg_advisory_unlock(hashtext($1))`, [`live-source:${slug}`]).catch(() => {});
-    lock.release();
+    await query(`UPDATE data_sources SET running_since = NULL WHERE slug = $1`, [slug]).catch(() => {});
   }
 }
 
