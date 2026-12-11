@@ -105,7 +105,7 @@ export async function topUpTest(testId: string, generate: Generate, opts: { max?
   await ensureQuestionSourceColumns();
   const have = await queryOne<any>(`SELECT COUNT(*)::int AS n FROM entry_test_questions WHERE test_type = $1 AND source = 'gemini'`, [testId]);
   let need = Math.min(opts.max ?? BATCH * 2, Math.max(0, TARGET_PER_TEST - (have?.n ?? 0)));
-  let added = 0; let rejected = 0; let failed = 0;
+  let added = 0; let rejected = 0; let failed = 0; let lastError = '';
   while (need > 0 && (!opts.deadline || Date.now() < opts.deadline) && failed < 3) {
     // The section with the fewest AI questions so far.
     const per = await query<any>(`SELECT subject, COUNT(*)::int AS n FROM entry_test_questions WHERE test_type = $1 AND source = 'gemini' GROUP BY subject`, [testId]);
@@ -121,8 +121,8 @@ export async function topUpTest(testId: string, generate: Generate, opts: { max?
       for (const q of kept) {
         const r = await pool.query(
           `INSERT INTO entry_test_questions (test_type, subject, difficulty, question, option_a, option_b, option_c, option_d, correct, explanation, chapter, marks, negative_marks, is_sample, source, generated_at)
-           SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'Past-paper style',1,0,FALSE,'gemini',NOW()
-            WHERE NOT EXISTS (SELECT 1 FROM entry_test_questions WHERE test_type = $1 AND LOWER(question) = LOWER($4))`,
+           SELECT $1::varchar,$2::varchar,$3::varchar,$4::text,$5::text,$6::text,$7::text,$8::text,$9::char,$10::text,'Past-paper style',1,0,FALSE,'gemini',NOW()
+            WHERE NOT EXISTS (SELECT 1 FROM entry_test_questions WHERE test_type = $1::varchar AND LOWER(question) = LOWER($4::text))`,
           [testId, q.subject, q.difficulty, q.question, ...q.options, 'ABCD'[q.answer], q.explanation]);
         added += r.rowCount ?? 0;
       }
@@ -130,10 +130,12 @@ export async function topUpTest(testId: string, generate: Generate, opts: { max?
       need -= kept.length;
     } catch (e: any) {
       failed += 1;
+      lastError = String(e?.message ?? e).slice(0, 200);
+      console.error('[question-bank]', testId, lastError);
       if (e?.code === 'AI_UNAVAILABLE') throw Object.assign(new Error('Gemini is not available right now.'), { status: 503 });
     }
   }
-  return { testId, added, rejected };
+  return { testId, added, rejected, ...(added === 0 && lastError ? { error: lastError } : {}) };
 }
 
 /** Daily: fills the emptiest tests first, within the time budget. */
