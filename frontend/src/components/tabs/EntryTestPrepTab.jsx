@@ -288,7 +288,9 @@ export function EntryTestPrepTab({ profile, lang = 'en' }) {
               <div className="flex-1">
                 <div className="flex items-center gap-2 mb-3 flex-wrap">
                   <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">{q.subject}</span>
-                  {q.chapter && <span className="text-xs text-slate-400">{q.chapter}</span>}
+                  {q.source === 'ai'
+                    ? <span className="text-xs px-2 py-0.5 rounded-full bg-[var(--ns-surface-2)] text-[var(--ns-text-muted)]" title="Written by Gemini on the topics this test's past papers cover, and answer-checked. Not a real past-paper question.">AI-generated · past-paper style</span>
+                    : q.chapter && <span className="text-xs text-[var(--ns-text-muted)]">{q.chapter}</span>}
                   <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${diffBadge}`}>{q.difficulty}</span>
                 </div>
                 <p className="text-slate-800 dark:text-white font-medium leading-relaxed">{q.question}</p>
