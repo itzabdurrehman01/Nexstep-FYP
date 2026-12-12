@@ -137,6 +137,7 @@ export function MeritCalculatorTab({ profile, lang = 'en' }) {
   };
 
   const shown = (results?.results || []).filter((r) => institution === 'All' || r.universityName === institution);
+  const forecasts = useMeritForecasts();
   const plural = pluralOf(type);
 
   return (
@@ -265,6 +266,7 @@ export function MeritCalculatorTab({ profile, lang = 'en' }) {
                       </div>
                     </div>
                   )}
+                  <ForecastLine f={forecasts.get(forecastKey(r.universityName, r.programName))} aggregate={r.yourAggregate} />
                   {r.sourceUrl && (
                     <a href={r.sourceUrl} target="_blank" rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 mt-2 text-xs text-blue-600 hover:underline">
@@ -285,6 +287,42 @@ export function MeritCalculatorTab({ profile, lang = 'en' }) {
 
       <MeritListBrowser type={type} lang={lang} />
     </div>
+  );
+}
+
+const forecastKey = (u, p) => `${String(u).trim().toLowerCase()}|${String(p).trim().toLowerCase()}`;
+
+/** Next year's merit forecasts from NexStep's trained merit model — only once an admin has approved it. */
+function useMeritForecasts() {
+  const [map, setMap] = useState(() => new Map());
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/ml/merit-forecast').then((r) => (r.ok ? r.json() : null)).then((d) => {
+      if (alive && d?.data?.length) setMap(new Map(d.data.map((f) => [forecastKey(f.university, f.program), f])));
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  return map;
+}
+
+// Standard normal CDF — the same approximation the server's merit model uses (Abramowitz–Stegun 26.2.17).
+function phi(z) {
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const d = 0.3989423 * Math.exp(-z * z / 2);
+  const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  return z > 0 ? 1 - p : p;
+}
+
+function ForecastLine({ f, aggregate }) {
+  if (!f) return null;
+  const agg = Number(aggregate);
+  const chance = Number.isFinite(agg) && aggregate !== null && aggregate !== undefined ? Math.round(phi((agg - f.predicted) / f.sigma) * 100) : null;
+  return (
+    <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+      <span className="font-semibold">Forecast for {f.nextYear}:</span> about {f.predicted}% (likely {f.low80}–{f.high80}%)
+      {chance !== null && <> · your chance about <strong>{chance}%</strong></>}
+      <span className="text-slate-400"> · trained model, {f.years} years of verified merit lists</span>
+    </p>
   );
 }
 
