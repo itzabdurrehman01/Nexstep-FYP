@@ -74,3 +74,39 @@ test('semantic match: TypeScript matches Python, and related titles are closer t
   assert.equal(similarity('zzqx', 'Nurse'), 0);
   assert.ok(info.metrics.relatedOccupationsAuc > 0.7);
 });
+
+test('career fit: DAE trades are read from the stream text', async () => {
+  const { tradeOf } = await import('../src/ml/careerFitModel.js');
+  assert.equal(tradeOf('Electronics'), 'Electronics');
+  assert.equal(tradeOf('DAE Electrical Technology'), 'Electrical');
+  assert.equal(tradeOf('Computer / IT'), 'Computer / IT');
+  assert.equal(tradeOf('Civil'), 'Civil');
+  assert.equal(tradeOf('FA / Humanities'), null);
+});
+
+test('career fit: a DAE Electronics student is routed to electrical careers before web development', async () => {
+  const { careerRoute, studentTrade } = await import('../src/services/streamRoutes.js');
+  const student = { level: 'dae', stream: 'Electronics' };
+  assert.equal(studentTrade(student), 'Electronics');
+  assert.equal(studentTrade({ level: 'class12', stream: 'ICS' }), null);
+  const allGroups = ['FSc Pre-Medical', 'FSc Pre-Engineering', 'ICS', 'ICom', 'FA / Humanities', 'A-Levels', 'DAE'];
+  const ee = careerRoute(student, { title: 'Electrical Engineer', streams: ['FSc Pre-Engineering', 'A-Levels', 'DAE'] });
+  const web = careerRoute(student, { title: 'Web Developer', streams: allGroups });
+  const chef = careerRoute(student, { title: 'Chef / Culinary Professional', streams: allGroups });
+  assert.equal(ee.kind, 'direct');
+  assert.ok(ee.points > web.points + 15, `electrical ${ee.points} vs web ${web.points}`);
+  assert.ok(chef.points < 5 && chef.kind === 'switch', `chef ${chef.kind} ${chef.points}`);
+  // An FSc student's routes are unchanged by the trade model.
+  assert.equal(careerRoute({ level: 'class12', stream: 'ICS' }, { title: 'Web Developer', streams: allGroups }).kind, 'open');
+});
+
+test('career fit: degrees for DAE Electronics and DAE Civil', async () => {
+  const { rankDegreesForTrade } = await import('../src/ml/careerFitModel.js');
+  const { default: degrees } = await import('../src/data/degreesSeed.json', { with: { type: 'json' } });
+  const top = (t: string) => rankDegreesForTrade(t, degrees as any[], 3).map((r) => r.degree.id);
+  assert.ok(top('Electronics').includes('be-ee'), top('Electronics').join(','));
+  assert.ok(!top('Electronics').some((id) => /^bs-(cs|it|se)$|mbbs|bba/.test(id)));
+  assert.equal(top('Civil')[0], 'be-civil');
+  const civil = rankDegreesForTrade('Civil', degrees as any[], 1)[0];
+  assert.equal(civil.daeRoute, true); // eligibility says "DAE Civil"
+});

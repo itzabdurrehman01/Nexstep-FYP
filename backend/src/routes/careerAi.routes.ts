@@ -18,7 +18,9 @@
  *   DELETE /api/career-ai/skills/:name      remove a skill
  */
 import { Router, Request, Response, NextFunction } from 'express';
-import { careerRoute, ROUTE_MAX } from '../services/streamRoutes.js';
+import { careerRoute, ROUTE_MAX, studentTrade } from '../services/streamRoutes.js';
+import { careerFitModelInfo, rankDegreesForTrade } from '../ml/careerFitModel.js';
+import { catalogDegrees } from '../services/catalog.service.js';
 import { pool, query, queryOne } from './db.js';
 import { requireAuth } from './auth.middleware.js';
 import { ensureEducationSchema, isLevel } from './education.routes.js';
@@ -213,15 +215,21 @@ function fitLabel(total: number) {
  * in the list with the bridge that gets them there (e.g. Arts → Computer Science via additional Mathematics).
  */
 export function matchCareer(student: StudentSignals, career: ReturnType<typeof careerToApi>) {
-  const interest = interestFit(student, career.riasecCode);
   const routeInfo = careerRoute(student, career);
+  // DAE students: the trade (route, up to TRADE_ROUTE_MAX) weighs more and interests a little less.
+  const routeMax = routeInfo.max ?? ROUTE_MAX;
+  const interestMax = INTEREST_MAX - (routeMax - ROUTE_MAX);
+  const rawInterest = interestFit(student, career.riasecCode);
+  const interest = { ...rawInterest, score: Math.round(rawInterest.score * interestMax / INTEREST_MAX) };
   const stream = { score: routeInfo.points, note: routeInfo.summary };
   const have = career.requiredSkills.filter((s) => hasSkill(student.skills, s));
   const missing = career.requiredSkills.filter((s) => !have.includes(s));
   const skillPct = career.requiredSkills.length ? have.length / career.requiredSkills.length : 0;
   const skillsScore = student.skills.length === 0 ? 5 : Math.round(skillPct * SKILLS_MAX);
   const cutoff = typicalCutoffPct(career);
-  const marks = marksFit(student.bestMarks, cutoff);
+  const rawMarks = marksFit(student.bestMarks, cutoff);
+  // DAE students reach degrees through DAE quotas, so FSc-style cut-offs count only half for them.
+  const marks = routeInfo.trade ? { ...rawMarks, score: Math.round(MARKS_FIT.missing + (rawMarks.score - MARKS_FIT.missing) / 2) } : rawMarks;
   const total = Math.min(100, interest.score + stream.score + skillsScore + marks.score);
   const strengths: string[] = [];
   const gaps: string[] = [];
@@ -242,8 +250,8 @@ export function matchCareer(student: StudentSignals, career: ReturnType<typeof c
     marksRealistic: marks.realistic,
     route: routeInfo,
     factors: [
-      { key: 'interests', label: 'Interests', score: interest.score, max: INTEREST_MAX, note: interest.note },
-      { key: 'stream', label: 'Route from your group', score: stream.score, max: ROUTE_MAX, note: stream.note },
+      { key: 'interests', label: 'Interests', score: interest.score, max: interestMax, note: interest.note },
+      { key: 'stream', label: routeInfo.trade ? `Fit with DAE ${routeInfo.trade}` : 'Route from your group', score: stream.score, max: routeMax, note: stream.note },
       { key: 'skills', label: 'Skills', score: skillsScore, max: SKILLS_MAX, note: career.requiredSkills.length ? `${have.length} of ${career.requiredSkills.length} key skills.` : 'No skills listed for this career yet.' },
       { key: 'marks', label: 'Marks', score: marks.score, max: 15, note: marks.note },
     ],
@@ -254,6 +262,11 @@ export function matchCareer(student: StudentSignals, career: ReturnType<typeof c
 function factorScore(match: ReturnType<typeof matchCareer>, key: string) {
   return match.factors.find((f) => f.key === key)?.score ?? 0;
 }
+/** A factor as a share of its maximum (0 … 1). */
+function factorShare(match: ReturnType<typeof matchCareer>, key: string) {
+  const f = match.factors.find((x) => x.key === key);
+  return f && f.max ? f.score / f.max : 0;
+}
 
 export type CareerSort = 'balanced' | 'interest' | 'marks';
 
@@ -263,17 +276,17 @@ function parseSort(value: unknown): CareerSort {
 }
 
 function applyLens(match: ReturnType<typeof matchCareer>, sort: CareerSort) {
-  const interest = factorScore(match, 'interests');
-  const marks = factorScore(match, 'marks');
-  const stream = factorScore(match, 'stream');
-  const skills = factorScore(match, 'skills');
+  const interest = factorShare(match, 'interests');
+  const marks = factorShare(match, 'marks');
+  const stream = factorShare(match, 'stream');
+  const skills = factorShare(match, 'skills');
   if (sort === 'interest') {
     // Interest lens: what the student enjoys, almost regardless of group (the route is shown, not scored down).
-    const score = Math.min(100, Math.round((interest / INTEREST_MAX) * 80 + (stream / ROUTE_MAX) * 10 + (skills / SKILLS_MAX) * 10));
+    const score = Math.min(100, Math.round(interest * 80 + stream * 10 + skills * 10));
     return { ...match, score, fit: fitLabel(score), lens: 'interest' as const };
   }
   if (sort === 'marks') {
-    const score = Math.min(100, Math.round((marks / 15) * 58 + (stream / ROUTE_MAX) * 32 + (interest / INTEREST_MAX) * 10));
+    const score = Math.min(100, Math.round(marks * 58 + stream * 32 + interest * 10));
     return { ...match, score, fit: fitLabel(score), lens: 'marks' as const };
   }
   return { ...match, lens: 'balanced' as const };
@@ -282,7 +295,7 @@ function applyLens(match: ReturnType<typeof matchCareer>, sort: CareerSort) {
 function pickForLens(all: ReturnType<typeof matchCareer>[], sort: CareerSort, student: StudentSignals) {
   if (sort === 'interest') {
     const matched = student.riasec
-      ? all.filter((m) => m.interestMatched > 0 || factorScore(m, 'interests') >= 18)
+      ? all.filter((m) => m.interestMatched > 0 || factorShare(m, 'interests') >= 0.4)
       : all;
     const pool = matched.length >= 4 ? matched : all;
     return pool
@@ -317,6 +330,33 @@ async function rankedFor(userId: string, sort: CareerSort = 'balanced') {
 export const careerAiRouter = Router();
 careerAiRouter.use(requireAuth(), (_req: Request, res: Response, next: NextFunction) => {
   ensureCareerAiSchema().then(() => next()).catch((err) => { console.error('[career-ai] schema', err?.message); res.status(503).json({ error: 'Database not ready.' }); });
+});
+
+/**
+ * Degrees that fit a DAE / TEVTA student's trade, from the career-fit model (O*NET 31.0 knowledge profiles),
+ * with a bonus where the degree's published eligibility names the trade. Other students: empty list.
+ */
+careerAiRouter.get('/degrees', async (req, res) => {
+  try {
+    const student = await loadStudentSignals(req.user!.id);
+    const trade = studentTrade(student);
+    if (!trade) return res.json({ trade: null, data: [], model: null });
+    const ranked = rankDegreesForTrade(trade, await catalogDegrees(), 5);
+    res.json({
+      trade,
+      model: { version: careerFitModelInfo.version, metrics: careerFitModelInfo.metrics },
+      data: ranked.map((r) => ({
+        id: r.degree.id, name: r.degree.name, field: r.degree.field ?? null,
+        fitPct: Math.round(r.score * 100), daeRoute: r.daeRoute,
+        reason: r.daeRoute
+          ? `Admits DAE ${trade} holders, and what you study in DAE ${trade} matches this degree closely.`
+          : `What you study in DAE ${trade} overlaps strongly with this degree's subjects.`,
+      })),
+    });
+  } catch (err: any) {
+    console.error('[career-ai] degrees', err?.message);
+    res.status(500).json({ error: 'Could not work out your degree fit.' });
+  }
 });
 
 careerAiRouter.get('/matches', async (req, res) => {
