@@ -1,7 +1,7 @@
 /** CV keyword matching: role words → job titles, and CV words → degrees to study next. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { extractExperience, extractSkills, recommendDegreesFromCv, roleTitle, roleWordSet, titleHits } from '../src/routes/cv.routes.js';
+import { extractExperience, fittingTitleHits, extractSkills, recommendDegreesFromCv, roleTitle, roleWordSet, titleHits } from '../src/routes/cv.routes.js';
 import DEGREES from '../src/data/degreesSeed.json';
 
 test('a web developer CV matches web developer job titles', () => {
@@ -62,4 +62,21 @@ test('one ambiguous word is not enough for a degree ("CSS" the web skill is not 
   const recs = recommendDegreesFromCv(cv, skills, extractExperience(cv).roles, DEGREES as any);
   assert.ok(!recs.some((d) => d.id === 'bs-ir'), recs.map((d) => d.id).join(', '));
   assert.ok(recs.every((d) => /Computing|Data|Electrical/.test(d.field)), recs.map((d) => d.field).join(', '));
+});
+
+test('sharing only the word "engineer" or "technician" is not a match when the fields differ', () => {
+  const frontend = roleWordSet(['Frontend Engineer']);
+  const cv = 'Frontend Engineer JavaScript React HTML CSS Git SQL';
+  const fit = (job: string, skills = '') => fittingTitleHits(titleHits(job, frontend), `${job} ${skills}`, cv);
+  assert.deepEqual(fit('Assistant Engineer / Sdo Civil'), []);
+  assert.deepEqual(fit('Sub-Engineer Electrical/ Mechanical/ HVAC/ Civil'), []);
+  assert.deepEqual(fit('Junior Full-Stack Software Engineer', 'BS CS / Software Engineering Proficiency in JavaScript / React / Node'), ['engineer']);
+  const tech = roleWordSet(['Electrical Technician']);
+  const techCv = 'Electrical Technician Wiring PLC Electrical Maintenance Safety';
+  assert.deepEqual(fittingTitleHits(titleHits('Junior Technician OT', tech), 'Junior Technician OT', techCv), []);
+  assert.deepEqual(fittingTitleHits(titleHits('Power Technician', tech), 'Power Technician', techCv), ['technician']);
+  // Same field: the civil CV keeps the civil post.
+  const civil = roleWordSet(['Site Engineer (Civil)']);
+  const civilCv = 'Site Engineer AutoCAD Surveying Construction Project Management';
+  assert.deepEqual(fittingTitleHits(titleHits('Assistant Engineer / Sdo Civil', civil), 'Assistant Engineer / Sdo Civil', civilCv), ['engineer']);
 });

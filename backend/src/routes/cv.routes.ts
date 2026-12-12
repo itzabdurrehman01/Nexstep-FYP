@@ -310,6 +310,25 @@ export function createCvRouter(deps: { limiter?: (req: Request, res: Response, n
  */
 export const SEMANTIC_MIN = 0.9;
 
+/**
+ * A title match on the occupation word alone ("Frontend Engineer" ↔ "Assistant Engineer Civil") says nothing about the field.
+ * It counts only when the rest of the job (title and skills without the shared words) means something like the rest of the CV.
+ * Measured on the live jobs with seven kinds of CV: below 0.5, 17 of 27 cross-field
+ * title-only matches fell away and 2 of 19 right ones.
+ */
+export const TITLE_REST_MIN = 0.5;
+const withoutWords = (text: string, shared: Set<string>) =>
+  (String(text || '').match(/[A-Za-z+#]+/g) ?? []).filter((w) => !shared.has(stem(norm(w)))).join(' ');
+/** The title words that still count once the rest of the job is compared with the rest of the CV. */
+export function fittingTitleHits(hits: string[], jobText: string, cvText: string): string[] {
+  if (!hits.length) return hits;
+  const shared = new Set(hits.map((w) => stem(norm(w))));
+  const cvRest = embed(withoutWords(cvText, shared));
+  const jobRest = embed(withoutWords(jobText, shared));
+  if (!cvRest || !jobRest) return hits; // nothing else to compare (or no vectors): keep the keyword match
+  return cosine(cvRest, jobRest) >= TITLE_REST_MIN ? hits : [];
+}
+
 /** Reads a CV's keywords and matches them to NexStep's jobs, careers, degrees and courses. */
 export async function analyzeCvText(text: string, { level = null as any, targetTitle = '' } = {}) {
   const vocab = await vocabulary();
@@ -320,7 +339,8 @@ export async function analyzeCvText(text: string, { level = null as any, targetT
   const roleLines = [...experience.roles, targetTitle.slice(0, 120)].filter(Boolean);
   const roleWords = roleWordSet(roleLines);
   // Semantic matching: the CV's roles and skills as one meaning vector (GloVe 2024).
-  const cvVec = embed([...roleLines.map(roleTitle), ...skills].join(' '));
+  const cvText = [...roleLines.map(roleTitle), ...skills].join(' ');
+  const cvVec = embed(cvText);
   const roleVec = roleLines.length ? embed(roleLines.map(roleTitle).join(' ')) : null;
   const sem = (t: string) => (cvVec ? Math.round(cosine(cvVec, embed(t)) * 100) / 100 : 0);
 
@@ -334,7 +354,7 @@ export async function analyzeCvText(text: string, { level = null as any, targetT
   const jobs = jobRows.map((j) => {
     const required = toList(j.skills);
     const score = rank(required, skills, jobMinYears(j.experience), experience.years, education.length);
-    const title = titleHits(j.title || '', roleWords);
+    const title = fittingTitleHits(titleHits(j.title || '', roleWords), `${j.title} ${required.join(' ')}`, cvText);
     const semantic = sem(`${j.title} ${required.join(' ')}`);
     const roleSim = roleVec ? cosine(roleVec, embed(j.title || '')) : 0;
     return { id: j.id, title: j.title, company: j.company, city: j.city || j.location, type: j.type, experience: j.experience, isSample: !!j.isSample, applyUrl: officialJobUrl(j), score, titleMatch: title, semantic, roleSim };
@@ -354,7 +374,7 @@ export async function analyzeCvText(text: string, { level = null as any, targetT
       missing: required.filter((s) => !covers(have, s)).map(pretty), total: required.length,
       fit: required.length ? Math.round((matched.length / required.length) * 100) : 0,
       hard: matched.filter((s) => !SOFT.has(norm(s))).length,
-      titleMatch: titleHits(c.title || '', roleWords),
+      titleMatch: fittingTitleHits(titleHits(c.title || '', roleWords), `${c.title} ${required.join(' ')}`, cvText),
       semantic: sem(`${c.title} ${required.join(' ')}`),
       roleSim: roleVec ? cosine(roleVec, embed(c.title || '')) : 0,
     };
