@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { ShieldAlert, Sparkles } from 'lucide-react';
 import { adminFetch } from './adminApi.js';
-import { Badge, Button, Card, Loading, Notice, PageHeader } from './AdminUi.jsx';
+import { Badge, Button, Card, ConfirmButton, Loading, Notice, PageHeader } from './AdminUi.jsx';
 
 /**
  * Mock-test question bank: Gemini writes questions for each entry test in the pattern of its past papers,
@@ -106,7 +106,56 @@ export function AdminQuestionBank() {
           </ul>
         )}
       </Card>
+      <AnswerKeyCheck />
     </div>
+  );
+}
+
+/**
+ * Questions whose real student answers suggest a wrong key (few pick the key, most pick the same other
+ * option). Retiring one takes it out of every test; students' past answers are kept.
+ */
+function AnswerKeyCheck() {
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState('');
+  const load = useCallback(async () => {
+    try { setRows((await adminFetch('/admin/question-bank/suspects')).data); } catch (e) { setError(e.message); }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const retire = async (id) => {
+    setBusy(id); setError('');
+    try { await adminFetch(`/admin/question-bank/questions/${encodeURIComponent(id)}/retire`, { method: 'POST' }); await load(); }
+    catch (e) { setError(e.message); } finally { setBusy(''); }
+  };
+  return (
+    <Card title={<span className="inline-flex items-center gap-2"><ShieldAlert className="w-4 h-4" aria-hidden="true" />Check answer keys</span>}
+      description="From students' real answers: a question answered at least 10 times where almost nobody picks the key, often because most pick the same other option, probably has a wrong key.">
+      {error && <Notice>{error}</Notice>}
+      {!rows ? <Loading /> : !rows.length ? <p className="text-sm text-slate-500">No questions flagged. Keys are checked again as more students answer.</p> : (
+        <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+          {rows.map((q) => (
+            <li key={q.id} className="py-3 space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge tone="amber">{q.testType} · {q.subject}</Badge>
+                <span className="text-xs text-slate-500">{q.answers} answers</span>
+                <span className="flex-1" />
+                <ConfirmButton onConfirm={() => retire(q.id)} disabled={!!busy} confirmLabel="Click again to retire">Retire question</ConfirmButton>
+              </div>
+              <p className="text-sm font-medium text-slate-900 dark:text-white">{q.question}</p>
+              <ul className="grid sm:grid-cols-2 gap-1 text-sm">
+                {['A', 'B', 'C', 'D'].map((o) => (
+                  <li key={o} className={o === String(q.correct).toUpperCase() ? 'font-semibold text-emerald-700 dark:text-emerald-400' : 'text-slate-700 dark:text-slate-300'}>
+                    {o}. {q.options[o]} <span className="text-xs text-slate-500">— chosen {q.chosen[o]}×{o === String(q.correct).toUpperCase() ? ' (key)' : ''}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-amber-700 dark:text-amber-400">{q.reason}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 
