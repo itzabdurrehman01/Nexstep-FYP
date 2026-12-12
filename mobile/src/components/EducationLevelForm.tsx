@@ -6,6 +6,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../utils/theme';
 import { percentProblem } from '../auth/accountRules';
+import { passProblem } from '../utils/passMarks';
 import { InstitutionField } from './InstitutionField';
 
 const NEXT: Record<string, EducationLevel | null> = {
@@ -69,7 +70,9 @@ export function EducationLevelForm({ initialLevel, initialStream, initialInstitu
   const fscRequired = ['class12', 'university'].includes(level);
   // University students have already sat their entry test, so the score is required there.
   const entryRequired = level === 'university';
-  const canSave = Boolean(level && (!streams.length || stream) && institution.trim() && (!needsMatric || Number(matricPct) > 0)
+  // Pass criteria (40% pass mark; 45% Intermediate for university): a failed result cannot select the class.
+  const failNote = level ? passProblem(level, { matricPct, fscPct }) : null;
+  const canSave = !failNote && Boolean(level && (!streams.length || stream) && institution.trim() && (!needsMatric || Number(matricPct) > 0)
     && (!fscRequired || Number(fscPct) > 0) && (!entryRequired || entryTestScore.trim() !== ''));
 
   const pickLevel = (id: string) => {
@@ -83,7 +86,8 @@ export function EducationLevelForm({ initialLevel, initialStream, initialInstitu
   const save = async () => {
     if (!canSave) return;
     const marksProblem = percentProblem(matricPct, isUr ? 'میٹرک فیصد' : 'Matric %') || percentProblem(fscPct, isUr ? 'ایف ایس سی فیصد' : 'FSc %')
-      || percentProblem(entryTestScore, isUr ? 'اینٹری ٹیسٹ' : 'Entry test score');
+      || percentProblem(entryTestScore, isUr ? 'اینٹری ٹیسٹ' : 'Entry test score')
+      || passProblem(level, { matricPct, fscPct });
     if (marksProblem) { setError(marksProblem); Alert.alert(isUr ? 'نمبر چیک کریں' : 'Check your marks', marksProblem); return; }
     setBusy(true);
     setError('');
@@ -217,6 +221,7 @@ export function EducationLevelForm({ initialLevel, initialStream, initialInstitu
         </Text>
       ) : null}
 
+      {failNote ? <Text style={styles.error} accessibilityRole="alert">{failNote}</Text> : null}
       {error ? <Text style={styles.error}>{error}</Text> : null}
 
       <TouchableOpacity
