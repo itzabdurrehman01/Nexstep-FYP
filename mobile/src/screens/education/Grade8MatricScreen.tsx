@@ -8,6 +8,7 @@ import { Card } from '../../components/Card';
 import { Button } from '../../components/Button';
 import { apiClient } from '../../api/client';
 import { fetchProfile } from '../../api/careers';
+import { scoresProblem } from '../../auth/accountRules';
 
 const GREEN = '#0f7a58';
 
@@ -77,6 +78,8 @@ export function Grade8MatricScreen({ onNavigate }: Props) {
   }, []);
 
   const handleEvaluateGrade8 = async () => {
+    const problem = scoresProblem([[g8Math, 'Mathematics'], [g8Science, 'General Science'], [g8English, 'English'], [g8Computer, 'Computer / Arts']], 'grade8');
+    if (problem) { setError(problem); return; }
     setG8Loading(true);
     try {
       setError('');
@@ -98,6 +101,9 @@ export function Grade8MatricScreen({ onNavigate }: Props) {
   };
 
   const handleAnalyzeMatric = async () => {
+    const problem = scoresProblem([[totalPct, 'Total Matric percentage']], 'matric')
+      || scoresProblem(MATRIC_SUBJECTS.map(([key, label]) => [subjectMarks[key], label.replace(/ (Marks )?%$/, '')]), 'subject');
+    if (problem) { setError(problem); return; }
     setMatricLoading(true);
     try {
       setError('');

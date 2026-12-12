@@ -18,7 +18,8 @@ export async function getMe(): Promise<User> {
 }
 
 export async function checkGmail(email: string, purpose: 'signin' | 'signup' | 'forgot') {
-  const parsed = parseGmail(email);
+  // Only new accounts must use an allowed provider; existing accounts on other domains can still sign in.
+  const parsed = parseGmail(email, { anyProvider: purpose !== 'signup' });
   if (!parsed.ok) return parsed;
   try {
     const { data, status } = await apiClient.post('/api/auth/check-gmail', { email: parsed.email, purpose }, { validateStatus: () => true });

@@ -4,6 +4,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { Colors, FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 import { Card } from '../../components/Card';
 import { apiClient } from '../../api/client';
+import { passResult } from '../../auth/accountRules';
 import { useLanguage } from '../../context/LanguageContext';
 
 /** One test option from /api/mock-test/options (same list the website shows). */
@@ -149,6 +150,12 @@ export function EntryTestPrepScreen() {
     return (
       <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={styles.content}>
         <Text style={[styles.title, { color: c.text }]}>{result.scorePct}%</Text>
+        {(() => {
+          const outcome = typeof result.passed === 'boolean'
+            ? { passed: result.passed, passMark: result.passMark, label: result.passed ? 'Pass' : 'Fail' }
+            : passResult(result.scorePct, result.testType || session?.testType);
+          return <Text style={{ color: outcome.passed ? Colors.success : Colors.danger, fontWeight: FontWeight.bold }}>{outcome.label} · pass mark {outcome.passMark}%</Text>;
+        })()}
         <Text style={{ color: c.muted }}>{result.message}</Text>
         <Text style={{ color: c.text }}>Correct {result.correct} · Incorrect {result.incorrect} · Skipped {result.skipped}</Text>
         <TouchableOpacity onPress={() => { setView('home'); setSession(null); setResult(null); }} style={[styles.button, { backgroundColor: Colors.primary }]}>

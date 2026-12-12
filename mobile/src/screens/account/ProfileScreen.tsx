@@ -3,7 +3,7 @@
  * Profile management and settings screen — pure React Native.
  */
 import React, { useEffect, useState, useCallback } from 'react';
-import { percentProblem, phoneProblem, yearProblem } from '../../auth/accountRules';
+import { passingPercentProblem, phoneProblem, yearProblem } from '../../auth/accountRules';
 import { InstitutionField } from '../../components/InstitutionField';
 import {
   View, Text, ScrollView, StyleSheet, TouchableOpacity,
@@ -60,9 +60,9 @@ export function ProfileScreen({ onNavigate }: { onNavigate?: (tab: string) => vo
   const saveProfile = async () => {
     const problem = phoneProblem(form.phone || '')
       || yearProblem(form.graduationYear, 'Expected graduation year')
-      || percentProblem(form.marks?.matricPct, 'Matric %')
-      || percentProblem(form.marks?.fscPct, 'FSc %')
-      || percentProblem(form.marks?.entryTestScore, 'Entry test score');
+      || passingPercentProblem(form.marks?.matricPct, 'Matric %')
+      || passingPercentProblem(form.marks?.fscPct, 'FSc %', 'fsc')
+      || passingPercentProblem(form.marks?.entryTestScore, 'Entry test score', 'entryTest');
     if (problem) { Alert.alert('Check your details', problem); return; }
     setSaving(true);
     try {

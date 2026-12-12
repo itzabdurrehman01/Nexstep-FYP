@@ -215,7 +215,7 @@ export function ContactScreen({ onNavigate }: Nav) {
 
   const problems: Record<Field, string | null> = {
     name: nameProblem(form.name, 'Name'),
-    email: emailProblem(form.email),
+    email: emailProblem(form.email, { anyProvider: true }),
     subject: form.subject.trim().length < 3 ? 'Add a short subject (at least 3 characters).' : null,
     message: form.message.trim().length < 10 ? 'Write your message (at least 10 characters).' : null,
   };

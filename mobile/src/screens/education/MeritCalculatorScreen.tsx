@@ -14,6 +14,7 @@ import { fetchProfile } from '../../api/careers';
 import { SampleDataNotice, SelectField } from '../../components/SelectField';
 import { useTheme } from '../../context/ThemeContext';
 import { profileStream, programmeRouteNote, programmesForStream } from '../../utils/streamMatch';
+import { entryTestKindForProgramme, passingPercentProblem } from '../../auth/accountRules';
 import { FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
 
 type AdmissionType = 'university' | 'college' | 'polytechnic' | 'school';
@@ -159,6 +160,10 @@ export function MeritCalculatorScreen() {
     if (!marks.some((v) => v.trim() !== '')) { setError(isUni ? 'Enter your FSc % and entry test score.' : 'Enter your Matric (or previous class) %.'); return; }
     if (marks.some((v) => v.trim() !== '' && (!Number.isFinite(Number(v)) || Number(v) < 0 || Number(v) > 100))) { setError('Marks must be between 0 and 100.'); return; }
     if (!program) { setError('Choose a programme.'); return; }
+    const failed = passingPercentProblem(matricPct, 'Matric')
+      || (isUni ? passingPercentProblem(fscPct, 'FSc', 'fscUniversity') : null)
+      || passingPercentProblem(testScore, 'Entry test score', entryTestKindForProgramme(program));
+    if (failed) { setError(failed); return; }
     const num = (v: string) => (v.trim() === '' ? null : Number(v));
     setLoading(true); setError('');
     try {
