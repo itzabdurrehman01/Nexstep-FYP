@@ -70,3 +70,11 @@ test('career matching blends in the field model for students who took all three 
   assert.ok(interest(se) >= interest(seWithout), 'the student\'s top field gets full marks on its share, so it does not drop');
   assert.ok(interest(se) > interest(withModel), 'the top field now ranks above a field the model rates low');
 });
+
+test('a career code that repeats a letter ("RCR") counts and names it once', () => {
+  const career = (code: string) => ({ id: 'x', title: 'HVAC Technician', category: '', riasecCode: code, description: '', streams: [], degrees: [], requiredSkills: [], pathway: '', demandLevel: null, startingSalaryPkr: null, avgSalaryPkr: null, educationLevels: [], typicalCutoffPct: null });
+  const student = { level: 'dae', stream: 'Electronics', riasec: 'RIC', skills: [], bestMarks: 70, targetCareer: null };
+  const f = (code: string) => matchCareer(student, career(code) as any).factors.find((x: any) => x.key === 'interests' || x.key === 'riasec');
+  assert.equal((f('RCR').note.match(/Realistic/g) || []).length, 1, f('RCR').note);
+  assert.ok(f('RCR').score <= f('RC').score + 1, 'a repeated letter does not add points');
+});

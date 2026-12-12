@@ -188,7 +188,9 @@ function codeFit(student: StudentSignals, code: string) {
   const weights = [3, 2, 1];
   let got = 0; let max = 0;
   const matched: string[] = [];
-  c.split('').forEach((letter, i) => {
+  // A Holland code has three different letters; some stored codes repeat one ("RCR"), which would count it twice.
+  const letters = [...new Set(c.replace(/[^RIASEC]/g, '').split(''))];
+  letters.forEach((letter, i) => {
     const w = weights[i] ?? 1;
     max += w * 3;
     const pos = student.riasec.indexOf(letter);
@@ -197,7 +199,7 @@ function codeFit(student: StudentSignals, code: string) {
   const score = Math.round((got / Math.max(max, 1)) * INTEREST_MAX);
   const note = matched.length
     ? `Your interests match: ${matched.map((m) => RIASEC_NAMES[m]).join(', ')}.`
-    : `This career suits ${c.split('').map((m) => RIASEC_NAMES[m]).join(', ')} interests, which are not your strongest.`;
+    : `This career suits ${letters.map((m) => RIASEC_NAMES[m]).join(', ')} interests, which are not your strongest.`;
   return { score, matched, note };
 }
 
