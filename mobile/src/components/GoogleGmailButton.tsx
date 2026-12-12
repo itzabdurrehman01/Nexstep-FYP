@@ -19,11 +19,20 @@ export function GoogleGmailButton({ label = 'Continue with Gmail', onError }: { 
   const onPress = async () => {
     setBusy(true);
     try {
-      const { createdSessionId, signIn, signUp } = await startSSOFlow({
+      const { createdSessionId, signIn, signUp, authSessionResult } = await startSSOFlow({
         strategy: 'oauth_google',
         oidcPrompt: 'select_account',
-      });
+      }) as any;
       if (createdSessionId) return;
+      // The Google window closed without coming back to the app (cancelled, or the nexstep:// return address
+      // is not on Clerk's allowed list for mobile sign-in).
+      if (authSessionResult && authSessionResult.type !== 'success') {
+        throw new Error(authSessionResult.type === 'cancel'
+          ? 'Gmail sign-in was cancelled.'
+          : 'The Google window closed before sign-in finished. Please try again; if it keeps happening, sign in with email and password.');
+      }
+      // Already signed in to this account on this device: the hook switched to that session.
+      if (signIn?.existingSession || signUp?.existingSession) return;
       if (signIn?.status === 'complete') {
         const { error } = await signIn.finalize();
         if (error) throw error;
@@ -34,7 +43,9 @@ export function GoogleGmailButton({ label = 'Continue with Gmail', onError }: { 
         if (error) throw error;
         return;
       }
-      throw new Error('Gmail sign-in did not finish. Enable Google in the Clerk dashboard and try again.');
+      const missing: string[] = (signUp?.missingFields ?? []).map((f: string) => f.replace(/_/g, ' '));
+      if (missing.length) throw new Error(`Your Google account was accepted, but NexStep also needs your ${missing.join(', ')}. Please create your account with the form instead.`);
+      throw new Error(`Gmail sign-in did not finish (status: ${signUp?.status || signIn?.status || 'unknown'}). Please try again, or sign in with email and password.`);
     } catch (err: any) {
       onError?.(clerkAuthError(err, 'Could not continue with Gmail. Enable Google in the Clerk dashboard, then try again.'));
     } finally {
