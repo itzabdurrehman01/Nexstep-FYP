@@ -254,6 +254,41 @@ export async function fetchRiasecQuestions(
   }));
 }
 
+/** All three parts of the test: RIASEC statements, psychology statements and technical questions (no answer key). */
+export async function fetchQuizPack(
+  attempt = 0,
+  opts?: { level?: string | null; stream?: string | null; interest?: string | null },
+) {
+  const { data } = await apiClient.get('/api/riasec/questions', {
+    params: {
+      attempt,
+      ...(opts?.level ? { level: opts.level } : {}),
+      ...(opts?.stream ? { stream: opts.stream } : {}),
+      ...(opts?.interest ? { interest: opts.interest } : {}),
+    },
+    timeout: 60_000,
+  });
+  const riasec = list<any>(data?.data).map((question, index) => ({
+    id: question?.id ?? index + 1,
+    category: String(question?.category ?? 'I'),
+    textEn: String(question?.textEn ?? ''),
+    textUr: String(question?.textUr ?? question?.textEn ?? ''),
+  }));
+  return {
+    riasec,
+    psychology: list<any>(data?.psychology),
+    technical: list<any>(data?.technical),
+    traits: (data?.traits ?? {}) as Record<string, { en: string; ur: string }>,
+    areas: (data?.areas ?? {}) as Record<string, { en: string; ur: string }>,
+  };
+}
+
+/** Scores the psychology and technical parts on the server and runs the career-field model (random forest). */
+export async function scoreQuizProfile(body: { riasecPct: Record<string, number>; psych: Record<string, number>; tech: Record<string, number> }) {
+  const { data } = await apiClient.post('/api/riasec/profile', body);
+  return data?.data ?? null;
+}
+
 export async function saveQuizResult(result: { code: string; topTrait: string; streamRecommendation: string; fullScores: any }) {
   const { data } = await apiClient.post('/api/quiz-results', result);
   return data?.data ?? null;
