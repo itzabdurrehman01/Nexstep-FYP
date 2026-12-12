@@ -14,6 +14,7 @@ import { translations } from '../../data/translations.js';
 import { profileStream, normalizeStream } from '../../config/educationLevels.js';
 import { normalizeProvince } from '../../utils/profileFields.js';
 import { saveGuidance } from '../../utils/academicJourney.js';
+import { scoresProblem } from '../../auth/accountRules.js';
 
 function groupFromStream(stream) {
   const s = normalizeStream(stream).toLowerCase();
@@ -63,11 +64,16 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
   const [g8Computer, setG8Computer] = useState(82);
   const [g8Result, setG8Result] = useState(null);
   const [g8Loading, setG8Loading] = useState(false);
+  const [g8Error, setG8Error] = useState('');
+  const [matricError, setMatricError] = useState('');
 
   // BISE Board State
   const [biseBoard, setBiseBoard] = useRestoredValue(boardFromProvince(profile?.province), 'FBISE');
 
   const handleAnalyzeGrade8 = async () => {
+    const problem = scoresProblem([[g8Math, 'Mathematics'], [g8Science, 'General Science'], [g8English, 'English'], [g8Computer, 'Computer / Arts']], 'grade8');
+    setG8Error(problem || '');
+    if (problem) return;
     setG8Loading(true);
     try {
       const res = await fetch('/api/analyze-grade8', {
@@ -93,6 +99,10 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
   };
 
   const handleAnalyzeMatric = async () => {
+    const problem = scoresProblem([[totalPercentage, 'Total Matric percentage']], 'matric')
+      || scoresProblem([[mathMarks, 'Mathematics'], [scienceMarks, 'Science / Biology'], [englishMarks, 'English'], [physicsMarks, 'Physics'], [chemistryMarks, 'Chemistry'], [computerMarks, 'Computer'], [urduMarks, 'Urdu']], 'subject');
+    setMatricError(problem || '');
+    if (problem) return;
     setLoading(true);
     try {
       const response = await fetch('/api/analyze-matric', {
@@ -225,6 +235,7 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
               <TrendingUp className="w-4 h-4" />
               <span>{g8Loading ? 'Evaluating Grade 8 Marks...' : 'Evaluate Grade 8 Stream Fit'}</span>
             </button>
+            {g8Error && <p role="alert" className="text-sm text-red-600 flex items-center gap-1"><AlertTriangle className="w-4 h-4" />{g8Error}</p>}
           </div>
 
           {g8Result && (
@@ -443,6 +454,7 @@ export function Grade8MatricTab({ profile, onNavigate, lang }) {
               <TrendingUp className="w-4 h-4" />
               <span>{loading ? 'Analyzing BISE Thresholds...' : t.grade8Matric.analyzeBtn}</span>
             </button>
+            {matricError && <p role="alert" className="text-sm text-red-600 flex items-center gap-1"><AlertTriangle className="w-4 h-4" />{matricError}</p>}
           </div>
 
           {/* Analysis Results Display */}

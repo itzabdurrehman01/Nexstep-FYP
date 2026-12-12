@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { profileStream } from '../../config/educationLevels.js';
 import { Link } from 'react-router-dom';
 import { INDUS_URL } from './IndusTechTab.jsx';
+import { passResult } from '../../auth/accountRules.js';
 
 /** The student's BS stream → NSCT programme paper code. */
 const STREAM_TO_CODE = {
@@ -186,6 +187,7 @@ export function NsctTab({ profile }) {
   // ── Result and review ────────────────────────────────────────────────────
   if (test && result) {
     const score = pct(result.correct, result.total);
+    const outcome = passResult(score, 'NSCT');
     return (
       <div className="w-full space-y-4 pb-12">
         <Card className="flex flex-wrap items-center gap-5">
@@ -193,6 +195,7 @@ export function NsctTab({ profile }) {
           <div className="flex-1 min-w-0">
             <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 uppercase tracking-wide">{result.auto ? 'Time is up — your result' : 'Your result'}</p>
             <p className="text-3xl font-bold text-slate-900 dark:text-white">{result.correct} / {result.total} <span className="text-lg text-slate-500">({score}%)</span></p>
+            <p className={`inline-block mt-1 px-3 py-0.5 rounded-full text-sm font-bold text-white ${outcome.passed ? 'bg-emerald-600' : 'bg-red-600'}`}>{outcome.label} · pass mark {outcome.passMark}%</p>
             <p className="text-sm text-slate-500">Time used {mmss(result.seconds)} · No negative marking, as in the real NSCT.</p>
           </div>
           <div className="flex gap-2">
@@ -407,7 +410,7 @@ export function NsctTab({ profile }) {
                 {history.map((h) => (
                   <li key={h.id} className="py-2 flex justify-between text-sm">
                     <span className="text-slate-700 dark:text-slate-300">{h.programme} · {h.subject === 'full' ? 'Full mock' : h.subject === 'core' ? 'Section I' : h.subject === 'domain' ? 'Section II' : h.subject}<span className="text-xs text-slate-400"> · {new Date(h.createdAt).toLocaleDateString()}</span></span>
-                    <span className={`font-semibold ${pct(h.correct, h.total) >= 60 ? 'text-emerald-700 dark:text-emerald-400' : 'text-amber-600'}`}>{h.correct}/{h.total} ({pct(h.correct, h.total)}%)</span>
+                    <span className={`font-semibold ${passResult(pct(h.correct, h.total), 'NSCT').passed ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600'}`}>{h.correct}/{h.total} ({pct(h.correct, h.total)}%) · {passResult(pct(h.correct, h.total), 'NSCT').label}</span>
                   </li>
                 ))}
               </ul>

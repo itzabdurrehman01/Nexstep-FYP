@@ -53,9 +53,9 @@ function Field({ id, label, children, error }) {
 }
 
 /** Email input that explains what is wrong once the student leaves the field (and while they fix it). */
-function EmailInput({ id, label = 'Email', value, onChange, autoComplete }) {
+function EmailInput({ id, label = 'Email', value, onChange, autoComplete, anyProvider = false }) {
   const [touched, setTouched] = useState(false);
-  const error = touched && value.trim() ? emailProblem(value) : null;
+  const error = touched && value.trim() ? emailProblem(value, { anyProvider }) : null;
   return (
     <Field id={id} label={label} error={error}>
       <input id={id} type="email" autoComplete={autoComplete} value={value} onChange={(e) => onChange(e.target.value)} onBlur={() => setTouched(true)}
@@ -337,7 +337,7 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
             ))}
           </ul>
           <p className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <ShieldCheck className="w-4 h-4" strokeWidth={1.75} /> Any email provider is accepted. We check whether that address is already registered.
+            <ShieldCheck className="w-4 h-4" strokeWidth={1.75} /> New accounts use a Gmail, Yahoo, Outlook, Hotmail, Live or iCloud address. We check whether that address is already registered.
           </p>
         </section>
 
@@ -352,8 +352,8 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
                 <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-slate-900 dark:text-white">{title}</h1>
                 <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
                   {view === 'signup'
-                    ? 'Use any email provider. If that address is already registered, sign in instead. New accounts get an OTP to prove the inbox is yours.'
-                    : 'Use any email provider. If this address is not registered, you will be asked to create an account.'}
+                    ? 'Use a Gmail, Yahoo, Outlook, Hotmail, Live or iCloud address. If that address is already registered, sign in instead. New accounts get an OTP to prove the inbox is yours.'
+                    : 'Use the email you registered with. If this address is not registered, you will be asked to create an account.'}
                 </p>
               </div>
 
@@ -389,7 +389,7 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
                     or use email and password
                     <span className="flex-1 h-px bg-slate-200 dark:bg-slate-700" />
                   </div>
-                  <EmailInput id="gmail" value={email} onChange={setEmail} autoComplete="username" />
+                  <EmailInput id="gmail" value={email} onChange={setEmail} autoComplete="username" anyProvider />
                   <Field id="password" label="Password">
                     <input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} className={inputClass} required />
                   </Field>
@@ -450,7 +450,7 @@ function ClerkAuthTab({ initialView, lang = 'en' }) {
                   <p className="text-xs text-slate-500 dark:text-slate-400">
                     Password reset works only for accounts created with email and password. If you used Continue with Gmail, go back and use that button instead.
                   </p>
-                  <EmailInput id="gmail-fg" label="Registered email" value={email} onChange={setEmail} />
+                  <EmailInput id="gmail-fg" label="Registered email" value={email} onChange={setEmail} anyProvider />
                   <button type="submit" disabled={busy} className="ns-btn-solid ns-btn-lg w-full">
                     {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Send reset OTP'}
                   </button>

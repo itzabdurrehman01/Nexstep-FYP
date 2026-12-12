@@ -18,6 +18,7 @@ import { RouteNote } from '../career/RouteNote.jsx';
 import { translations } from '../../data/translations.js';
 import { tr } from '../../utils/translator.js';
 import { SampleDataNotice } from '../common/SearchableSelect.jsx';
+import { passingPercentProblem } from '../../auth/accountRules.js';
 
 export function FscMapperTab({ profile, onNavigate, lang }) {
   const t = translations[lang];
@@ -31,6 +32,7 @@ export function FscMapperTab({ profile, onNavigate, lang }) {
   const [interests, setInterests] = useRestoredValue(Array.isArray(profile?.interests) ? profile.interests.join(', ') : (profile?.interests || ''), '');
   const [calcResult, setCalcResult] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [marksError, setMarksError] = useState('');
   const [expandedTest, setExpandedTest] = useState(null);
   // Entry tests come from the API: NexStep's guide plus dates read from the official sites.
   const [entryTests, setEntryTests] = useState(null);
@@ -49,6 +51,9 @@ export function FscMapperTab({ profile, onNavigate, lang }) {
   const ibccMarks = Math.round((ibccPct / 100) * 1100);
 
   const handleCalculateMerit = async () => {
+    const problem = passingPercentProblem(fscPct, 'FSc percentage', 'fscUniversity') || passingPercentProblem(entryTestScore, 'Entry test score', 'entryTest');
+    setMarksError(problem || '');
+    if (problem) return;
     setLoading(true);
     try {
       const response = await fetch('/api/calculate-fsc', {
@@ -159,6 +164,7 @@ export function FscMapperTab({ profile, onNavigate, lang }) {
           <Calculator className="w-4 h-4" />
           <span>{loading ? 'Calculating Merit Score...' : t.fscMapper.calculateMatches}</span>
         </button>
+        {marksError && <p role="alert" className="text-sm text-red-600">{marksError}</p>}
       </div>
 
       {/* IBCC Cambridge A-Level Equivalence Calculator */}

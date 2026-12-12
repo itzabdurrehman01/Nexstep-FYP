@@ -747,7 +747,7 @@ export function ResumeTab({ profile, lang = 'en' }) {
   const [printError, setPrintError] = useState('');
   const handlePrint = useCallback(() => {
     const p = resumeData.personal;
-    const problem = (p.email && parseEmail(p.email).error) || phoneProblem(p.phone);
+    const problem = (p.email && parseEmail(p.email, { anyProvider: true }).error) || phoneProblem(p.phone);
     if (problem) { setPrintError(`Fix your contact details first: ${problem}`); return; }
     setPrintError('');
     try { document.body.classList.add('printing-resume'); } catch {}
@@ -792,7 +792,7 @@ export function ResumeTab({ profile, lang = 'en' }) {
   };
 
   const { personal, objective, education, experience, skills, projects, certifications } = resumeData;
-  const emailError = personal.email ? parseEmail(personal.email).error : null;
+  const emailError = personal.email ? parseEmail(personal.email, { anyProvider: true }).error : null;
   const phoneError = phoneProblem(personal.phone);
 
   const sectionConfigs = [

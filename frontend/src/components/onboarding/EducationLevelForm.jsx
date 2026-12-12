@@ -3,7 +3,7 @@ import { CheckCircle2, Loader2, CalendarClock, AlertCircle } from 'lucide-react'
 import { LEVELS, LEVEL_BY_ID, streamsForLevel, normalizeStream } from '../../config/educationLevels.js';
 import { InstitutionPicker } from '../common/SearchableSelect.jsx';
 import { SaveNotice } from '../common/SaveNotice.jsx';
-import { percentProblem } from '../../auth/accountRules.js';
+import { percentProblem, passingPercentProblem } from '../../auth/accountRules.js';
 import { passProblem } from '../../utils/passMarks.js';
 
 const NEXT = { class8: 'class9', class9: 'class10', class10: 'class11', class11: 'class12', class12: 'university', dae: 'university', university: null };
@@ -129,7 +129,7 @@ export function EducationLevelForm({ initial, lang = 'en', onSaved, submitLabel,
     }
     const marksProblem = percentProblem(matricPct, 'Matric percentage')
       || percentProblem(fscPct, 'FSc percentage')
-      || percentProblem(entryTestScore, 'Entry test score')
+      || passingPercentProblem(entryTestScore, 'Entry test score', 'entryTest')
       || passProblem(level, { matricPct, fscPct });
     if (marksProblem) {
       setNotice({ tone: 'error', title: 'Check your marks', message: marksProblem });
