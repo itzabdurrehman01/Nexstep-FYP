@@ -39,6 +39,8 @@ import { isLevel } from './education.routes.js';
 import { classClause, ensureClassScopeSchema, requestClass } from '../services/classScope.js';
 import { entryTestsFor, placementOption, placementTestId, PLACEMENT_SIZE } from '../data/mockTests.js';
 import { SERVED } from '../services/aiQuestionBank.js';
+import { liveModel } from '../ml/trainers.js';
+import { expectedScore, pickAdaptive, type IrtParams } from '../ml/irtModel.js';
 import { aggregateFor, canonicalProgram, chanceFor, ensureMeritSchema, institutionType, rowWeights } from '../services/merit.service.js';
 
 export const entryTestsRouter = Router();
@@ -250,11 +252,22 @@ entryTestsRouter.post('/mock-test/start', requireAuth(), async (req: Request, re
     const params: any[] = [testType.toUpperCase(), count];
     let whereSubj = '';
     if (subject) { params.push(subject); whereSubj = `AND LOWER(subject) = LOWER($${params.length})`; }
-    const questions = await query<any>(
-      // Entry tests: only Gemini-written, answer-checked questions (starting tests keep their own set).
+    let questions = await query<any>(
+      // AI-written, answer-checked questions (and any starting-test questions not yet replaced).
       `SELECT * FROM entry_test_questions WHERE test_type=$1 AND ${SERVED} ${whereSubj} ORDER BY RANDOM() LIMIT $2`,
       params
     );
+    // Adaptive: with a trained IRT model that knows this student's ability on this test, pick questions
+    // near their level (where a test learns most); otherwise the random draw above stands.
+    const irt = await liveModel<IrtParams>('irt-ability');
+    const theta = irt?.params.ability[`${uid}|${String(testType).toUpperCase()}`];
+    let adaptive = false;
+    if (irt && theta !== undefined) {
+      const poolRows = await query<any>(
+        `SELECT * FROM entry_test_questions WHERE test_type=$1 AND ${SERVED} ${subject ? 'AND LOWER(subject) = LOWER($2)' : ''} ORDER BY RANDOM() LIMIT 400`,
+        subject ? [params[0], subject] : [params[0]]);
+      if (poolRows.length > count) { questions = pickAdaptive(poolRows.map((q) => ({ ...q, id: String(q.id) })), count, theta, irt.params.difficulty); adaptive = true; }
+    }
     if (!questions.length) {
       return res.status(404).json({ error: `No questions found for ${testType}${subject ? ' / ' + subject : ''}` });
     }
@@ -270,6 +283,7 @@ entryTestsRouter.post('/mock-test/start', requireAuth(), async (req: Request, re
       sessionId:      session!.id,
       testType:       session!.test_type,
       totalQuestions: questions.length,
+      adaptive,
       questions:      questions.map((q: any) => ({
         id:       q.id,
         subject:  q.subject,
@@ -430,6 +444,19 @@ entryTestsRouter.get('/mock-test/options', requireAuth(), async (req: Request, r
       [options.map((o) => o.id)]
     );
     const countOf = new Map(counts.map((r: any) => [r.test_type, r.n]));
+    // Predicted score on each whole test, from the trained IRT model (only where it knows this student).
+    const predicted = new Map<string, number>();
+    const irt = await liveModel<IrtParams>('irt-ability');
+    if (irt) {
+      const bank = await query<any>(`SELECT id, test_type FROM entry_test_questions WHERE test_type = ANY($1) AND ${SERVED}`, [options.map((o) => o.id)]);
+      for (const o of options) {
+        const theta = irt.params.ability[`${req.user!.id}|${o.id}`];
+        if (theta === undefined) continue;
+        const ds = bank.filter((q) => q.test_type === o.id).map((q) => irt.params.difficulty[String(q.id)]).filter((d) => d !== undefined);
+        const score = ds.length >= 10 ? expectedScore(theta, ds) : null;
+        if (score !== null) predicted.set(o.id, score);
+      }
+    }
 
     let placement: any = null;
     if (level) {
@@ -446,7 +473,7 @@ entryTestsRouter.get('/mock-test/options', requireAuth(), async (req: Request, r
       level, stream, placement,
       data: options
         // A starting test is a short sample of its class's bank, not the whole bank.
-        .map((o) => ({ ...o, questionCount: o.kind === 'placement' ? Math.min(PLACEMENT_SIZE, countOf.get(o.id) ?? 0) : countOf.get(o.id) ?? 0 }))
+        .map((o) => ({ ...o, questionCount: o.kind === 'placement' ? Math.min(PLACEMENT_SIZE, countOf.get(o.id) ?? 0) : countOf.get(o.id) ?? 0, predictedScore: predicted.get(o.id) ?? null }))
         .filter((o) => o.questionCount > 0),
     });
   } catch (err: any) {

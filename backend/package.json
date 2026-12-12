@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "node node_modules/tsx/dist/cli.mjs watch --clear-screen=false server.ts",
     "start": "node dist/server.cjs",
-    "build": "esbuild ./server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
+    "build": "esbuild ./server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs && node scripts/copy_ml_assets.mjs",
     "migrate": "node node_modules/tsx/dist/cli.mjs db/migrate.ts",
     "migrate:phase26": "node node_modules/tsx/dist/cli.mjs db/migrate_phase26.ts",
     "migrate:real-data": "node node_modules/tsx/dist/cli.mjs db/migrate_real_data_pipeline.ts",
@@ -25,6 +25,7 @@
     "ml:collect-njp": "node node_modules/tsx/dist/cli.mjs scripts/collect_njp_training.ts",
     "ml:train-fake-jobs": "D:/FYP/.venv-py312/Scripts/python.exe ml/src/fraud/train_fake_jobs.py",
     "test:qbank": "node node_modules/tsx/dist/cli.mjs --test scripts/test_question_bank.ts",
+    "test:ml": "node node_modules/tsx/dist/cli.mjs --test scripts/test_ml_models.ts",
     "test:cv": "node node_modules/tsx/dist/cli.mjs --test scripts/test_cv_keywords.ts",
     "test:routes": "node node_modules/tsx/dist/cli.mjs --test scripts/test_stream_routes.ts",
     "test:scrapers": "node node_modules/tsx/dist/cli.mjs --test scripts/test_scrape_parsers.ts",

@@ -10,6 +10,7 @@
  * The CV file is read in memory and never stored.
  */
 import { Router, Request, Response, NextFunction } from 'express';
+import { cosine, embed } from '../ml/semanticModel.js';
 import { requireAuth } from './auth.middleware.js';
 import { query } from './db.js';
 import { levelClause, requestLevel } from './education.routes.js';
@@ -302,6 +303,9 @@ export function createCvRouter(deps: { limiter?: (req: Request, res: Response, n
   return router;
 }
 
+/** Cosine similarity (GloVe 2024 meaning vectors) at which a job or career counts as a match without shared keywords. */
+export const SEMANTIC_MIN = 0.8;
+
 /** Reads a CV's keywords and matches them to NexStep's jobs, careers, degrees and courses. */
 export async function analyzeCvText(text: string, { level = null as any, targetTitle = '' } = {}) {
   const vocab = await vocabulary();
@@ -311,6 +315,10 @@ export async function analyzeCvText(text: string, { level = null as any, targetT
   // The roles held plus the title the student wants (the Resume Builder sends it as targetTitle).
   const roleLines = [...experience.roles, targetTitle.slice(0, 120)].filter(Boolean);
   const roleWords = roleWordSet(roleLines);
+  // Semantic matching: the CV's roles and skills as one meaning vector (GloVe 2024).
+  const cvVec = embed([...roleLines.map(roleTitle), ...skills].join(' '));
+  const roleVec = roleLines.length ? embed(roleLines.map(roleTitle).join(' ')) : null;
+  const sem = (t: string) => (cvVec ? Math.round(cosine(cvVec, embed(t)) * 100) / 100 : 0);
 
   const params: any[] = [];
   const jobLevel = levelClause('j', params, level);
@@ -323,10 +331,13 @@ export async function analyzeCvText(text: string, { level = null as any, targetT
     const required = toList(j.skills);
     const score = rank(required, skills, jobMinYears(j.experience), experience.years, education.length);
     const title = titleHits(j.title || '', roleWords);
-    return { id: j.id, title: j.title, company: j.company, city: j.city || j.location, type: j.type, experience: j.experience, isSample: !!j.isSample, applyUrl: officialJobUrl(j), score, titleMatch: title };
-  }).filter((j) => j.titleMatch.length > 0 || j.score.matched.some((m) => !SOFT.has(norm(m)))) // soft skills alone are not a job match
-    // A job whose title matches the CV's roles ranks above one that only shares a skill or two.
-    .sort((a, b) => (b.score.overall + b.titleMatch.length * 8) - (a.score.overall + a.titleMatch.length * 8) || b.score.matched.length - a.score.matched.length)
+    const semantic = sem(`${j.title} ${required.join(' ')}`);
+    const roleSim = roleVec ? cosine(roleVec, embed(j.title || '')) : 0;
+    return { id: j.id, title: j.title, company: j.company, city: j.city || j.location, type: j.type, experience: j.experience, isSample: !!j.isSample, applyUrl: officialJobUrl(j), score, titleMatch: title, semantic, roleSim };
+  }).filter((j) => j.titleMatch.length > 0 || j.score.matched.some((m) => !SOFT.has(norm(m))) || j.roleSim >= SEMANTIC_MIN) // soft skills alone are not a job match
+    // A job whose title matches the CV's roles ranks above one that only shares a skill or two; meaning breaks ties.
+    .sort((a, b) => (b.score.overall + b.titleMatch.length * 8 + b.semantic * 20) - (a.score.overall + a.titleMatch.length * 8 + a.semantic * 20) || b.score.matched.length - a.score.matched.length)
+    .map(({ roleSim: _r, ...j }) => j)
     .slice(0, 10);
 
   const careerRows = await query<any>(`SELECT id, title, description, required_skills AS skills, avg_salary_pkr AS "avgSalary", demand_level AS demand FROM careers LIMIT 500`);
@@ -340,10 +351,12 @@ export async function analyzeCvText(text: string, { level = null as any, targetT
       fit: required.length ? Math.round((matched.length / required.length) * 100) : 0,
       hard: matched.filter((s) => !SOFT.has(norm(s))).length,
       titleMatch: titleHits(c.title || '', roleWords),
+      semantic: sem(`${c.title} ${required.join(' ')}`),
+      roleSim: roleVec ? cosine(roleVec, embed(c.title || '')) : 0,
     };
-  }).filter((c) => c.hard > 0 || c.titleMatch.length > 0) // soft skills alone (communication, teamwork) are not a career match
-    .sort((a, b) => (b.fit + b.titleMatch.length * 15) - (a.fit + a.titleMatch.length * 15) || b.matched.length - a.matched.length).slice(0, 6)
-    .map(({ hard: _hard, ...c }) => c);
+  }).filter((c) => c.hard > 0 || c.titleMatch.length > 0 || c.roleSim >= SEMANTIC_MIN) // soft skills alone (communication, teamwork) are not a career match
+    .sort((a, b) => (b.fit + b.titleMatch.length * 15 + b.semantic * 30) - (a.fit + a.titleMatch.length * 15 + a.semantic * 30) || b.matched.length - a.matched.length).slice(0, 6)
+    .map(({ hard: _hard, roleSim: _r, ...c }) => c);
 
   let degrees: ReturnType<typeof recommendDegreesFromCv> = [];
   try { degrees = recommendDegreesFromCv(text, skills, roleLines, await catalogDegrees()); } catch (e: any) { console.error('[cv] degrees', e?.message); }
@@ -369,6 +382,6 @@ export async function analyzeCvText(text: string, { level = null as any, targetT
       skills, education, experience, missingSkills, jobs, careers, courses, degrees,
       roleKeywords: [...new Set(roleLines.map(roleTitle).flatMap(words))].slice(0, 12),
       words: text.split(/\s+/).filter(Boolean).length,
-      method: 'Keyword and pattern matching (ADBMS AI Resume Screening logic). Score = Skill 50% + Experience 30% + Education 20%.',
+      method: 'Keyword and pattern matching plus semantic similarity (GloVe 2024 word vectors). Score = Skill 50% + Experience 30% + Education 20%; similar meaning raises the rank.',
   };
 }

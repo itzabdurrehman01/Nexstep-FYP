@@ -17,6 +17,11 @@ import { query, queryOne } from './db.js';
 import { clerkClient } from '@clerk/express';
 import { syncRoleToClerk, invalidateUserCache } from './auth.middleware.js';
 import { requireAdmin, adminManagementRouter } from './adminPortal.routes.js';
+import { listModels } from '../ml/registry.js';
+import { jobFieldModelInfo } from '../ml/jobFieldModel.js';
+import { feedbackStats } from '../ml/jobFieldLearning.js';
+import { semanticModelInfo } from '../ml/semanticModel.js';
+import { fakeJobModelInfo } from '../ml/fakeJobModel.js';
 import { adminContentRouter } from './education.routes.js';
 import { adminAssignmentsRouter } from './mentorship.routes.js';
 import { adminPaymentsRouter } from './manualPayments.routes.js';
@@ -121,29 +126,25 @@ router.get('/data-readiness', async (_req: Request, res: Response) => {
     { console.error('[api]', 'Failed to fetch data readiness', err?.message); res.status(500).json({ error: 'Failed to fetch data readiness' }); }
   }
 });
+// Real status of every trained model: its approved version and measured metrics (from the model registry).
 router.get('/ml-status', async (_req: Request, res: Response) => {
   try {
-    const feedbackCountRes = await queryOne<any>(`SELECT COUNT(*) AS count FROM pilot_feedback`).catch(() => ({ count: 0 }));
-    const count = Number(feedbackCountRes?.count || 0);
-
+    const versions = await listModels();
+    const selfTrained = (['merit-cutoff', 'irt-ability'] as const).map((name) => {
+      const mine = versions.filter((v) => v.name === name);
+      const inUse = mine.find((v) => v.status === 'APPROVED') ?? null;
+      return { name, inUseVersion: inUse?.version ?? null, metrics: inUse?.metrics ?? mine[0]?.metrics ?? null, lastTrained: mine[0]?.trainedAt ?? null, versions: mine.length };
+    });
     res.json({
-      modelStatus: 'BASELINE_ONLY',
-      modelVersion: 'baseline-hybrid-1.0.0',
-      datasetVersion: 'v1.0.0-verified-catalog',
-      totalFeedbackLabels: count,
-      supervisedTrainingStatus: count >= 100 ? 'READY' : 'BLOCKED_INSUFFICIENT_LABELS',
-      metrics: {
-        precisionAt3: 0.50,
-        recallAt5: 0.85,
-        explainableRatio: 0.50,
-        provenanceCoverageRatio: 1.00,
-        eligibilityAccuracy: 1.00,
-      },
-      lastTrainingDate: new Date().toISOString(),
-      approvalStatus: 'APPROVED_BASELINE',
+      models: [
+        ...selfTrained,
+        { name: 'job-field', inUseVersion: jobFieldModelInfo.version, metrics: jobFieldModelInfo.metrics, learning: await feedbackStats().catch(() => null) },
+        { name: 'semantic-match', inUseVersion: semanticModelInfo()?.version ?? null, metrics: semanticModelInfo()?.metrics ?? null },
+      ],
+      fakeJobModel: { version: fakeJobModelInfo.version, metrics: fakeJobModelInfo.metrics },
     });
   } catch (err: any) {
-    { console.error('[api]', 'Failed to fetch ML status', err?.message); res.status(500).json({ error: 'Failed to fetch ML status' }); }
+    console.error('[api]', 'Failed to fetch ML status', err?.message); res.status(500).json({ error: 'Failed to fetch ML status' });
   }
 });
 
