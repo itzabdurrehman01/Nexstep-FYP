@@ -313,12 +313,13 @@ export const SEMANTIC_MIN = 0.9;
 /**
  * A title match on the occupation word alone ("Frontend Engineer" ↔ "Assistant Engineer Civil") says nothing about the field.
  * It counts only when the rest of the job (title and skills without the shared words) means something like the rest of the CV.
- * Measured on the live jobs with seven kinds of CV: below 0.5, 17 of 27 cross-field
- * title-only matches fell away and 2 of 19 right ones.
+ * Measured on the live jobs with seven kinds of CV: below 0.55, 20 of 27 cross-field
+ * title-only matches fell away and 3 of 19 right ones (at 0.5, 17 and 2, but a frontend CV still got civil posts).
  */
-export const TITLE_REST_MIN = 0.5;
+export const TITLE_REST_MIN = 0.55;
+/** The text without the shared words and their other forms ("engineer" also removes "Engineering", "engineers"). */
 const withoutWords = (text: string, shared: Set<string>) =>
-  (String(text || '').match(/[A-Za-z+#]+/g) ?? []).filter((w) => !shared.has(stem(norm(w)))).join(' ');
+  (String(text || '').match(/[A-Za-z+#]+/g) ?? []).filter((w) => { const n = norm(w); return ![...shared].some((h) => n.startsWith(h)); }).join(' ');
 /** The title words that still count once the rest of the job is compared with the rest of the CV. */
 export function fittingTitleHits(hits: string[], jobText: string, cvText: string): string[] {
   if (!hits.length) return hits;

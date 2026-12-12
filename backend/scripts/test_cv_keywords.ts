@@ -80,3 +80,10 @@ test('sharing only the word "engineer" or "technician" is not a match when the f
   const civilCv = 'Site Engineer AutoCAD Surveying Construction Project Management';
   assert.deepEqual(fittingTitleHits(titleHits('Assistant Engineer / Sdo Civil', civil), 'Assistant Engineer / Sdo Civil', civilCv), ['engineer']);
 });
+
+test('"Software Engineering" in the CV does not keep a civil "engineer" post', () => {
+  const roles = roleWordSet(['Frontend Engineer']);
+  const cv = 'Frontend Engineer JavaScript React HTML CSS Git SQL Software Engineering Web Development';
+  for (const job of ['Sub-Engineer Electrical/ Mechanical/ HVAC/ Civil', 'Civil Site Engineer'])
+    assert.deepEqual(fittingTitleHits(titleHits(job, roles), job, cv), [], job);
+});
