@@ -71,6 +71,8 @@ const toJobListing = (job, index) => {
 export function JobPortalTab({ profile, lang = 'en' }) {
   const [filterType, setFilterType] = useState('All');
   const [filterCity, setFilterCity] = useState('All');
+  const [filterField, setFilterField] = useState('All');
+  const [allFields, setAllFields] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [jobs, setJobs] = useState([]);
   const [appliedJobIds, setAppliedJobIds] = useState([]);
@@ -89,6 +91,7 @@ export function JobPortalTab({ profile, lang = 'en' }) {
       if (Array.isArray(resData?.data) && resData.data.length > 0) {
         setJobs(resData.data.map(toJobListing));
       }
+      if (Array.isArray(resData?.fields)) setAllFields(resData.fields);
       if (Array.isArray(appsData?.data)) {
         setAppliedJobIds(appsData.data.map(a => a.targetId || a.id));
       }
@@ -112,10 +115,16 @@ export function JobPortalTab({ profile, lang = 'en' }) {
     const matchesSearch = j.title.toLowerCase().includes(searchTerm.toLowerCase()) || j.company.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesType = filterType === 'All' || j.type === filterType;
     const matchesCity = filterCity === 'All' || cityOf(j).toLowerCase() === filterCity.toLowerCase();
-    return matchesSearch && matchesType && matchesCity;
+    const matchesField = filterField === 'All' || j.field === filterField;
+    return matchesSearch && matchesType && matchesCity && matchesField;
   });
   // Dropdown options from the listings themselves
   const typeOptions = useMemo(() => [...new Set(listings.map(j => j.type).filter(Boolean))].sort(), [listings]);
+  // Job fields come from NexStep's trained job-field classifier; the filter appears only once it is approved.
+  const fieldOptions = useMemo(() => {
+    const m = new Map(); listings.forEach(j => { if (j.field) m.set(j.field, (m.get(j.field) || 0) + 1); });
+    return [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([f, n]) => ({ value: f, label: f, hint: `${n} ${n === 1 ? 'job' : 'jobs'}` }));
+  }, [listings]);
   const cityOptions = useMemo(() => {
     const m = new Map(); listings.forEach(j => { const c = cityOf(j); if (c) m.set(c, (m.get(c) || 0) + 1); });
     return [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([c, n]) => ({ value: c, label: c, hint: `${n} ${n === 1 ? 'job' : 'jobs'}` }));
@@ -198,6 +207,9 @@ export function JobPortalTab({ profile, lang = 'en' }) {
 
             <SearchableSelect className="w-44" ariaLabel="Job type" value={filterType} onChange={setFilterType} options={typeOptions} allLabel="All types" searchPlaceholder="Search type…" />
             <SearchableSelect className="w-48" ariaLabel="City" value={filterCity} onChange={setFilterCity} options={cityOptions} allLabel="All cities" searchPlaceholder="Search city…" />
+            {fieldOptions.length > 0 && (
+              <SearchableSelect className="w-52" ariaLabel="Field" value={filterField} onChange={setFilterField} options={fieldOptions} allLabel="All fields" searchPlaceholder="Search field…" />
+            )}
           </div>
         </div>
       </div>
@@ -299,7 +311,10 @@ export function JobPortalTab({ profile, lang = 'en' }) {
                   <div className="space-y-3 min-w-0">
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1.5 min-w-0 flex-1">
-                        <span className="inline-flex ns-badge ns-badge-info">{job.type}</span>
+                        <div className="flex flex-wrap gap-1.5">
+                          <span className="inline-flex ns-badge ns-badge-info">{job.type}</span>
+                          {job.field && <FieldTag job={job} fields={allFields} />}
+                        </div>
                         <h3 className="font-bold text-slate-900 dark:text-white text-lg leading-tight truncate">
                           {job.title}
                         </h3>
@@ -413,3 +428,36 @@ export function JobPortalTab({ profile, lang = 'en' }) {
     </div>
   );
 }
+/**
+ * A job's field, from NexStep's job-field model (or what students taught it). "Wrong?" lets a student pick the
+ * right field; when enough people agree, the model learns the correction for everyone.
+ */
+function FieldTag({ job, fields }) {
+  const [open, setOpen] = useState(false);
+  const [state, setState] = useState(''); // '', 'saving', 'thanks', 'signin', 'error'
+  const send = async (field) => {
+    setState('saving');
+    try {
+      const r = await fetch(`/api/jobs/${encodeURIComponent(job.id)}/field-feedback`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ field }) });
+      setState(r.status === 401 ? 'signin' : r.ok ? 'thanks' : 'error');
+      if (r.ok) setOpen(false);
+    } catch { setState('error'); }
+  };
+  return (
+    <span className="inline-flex items-center gap-1.5 flex-wrap">
+      <span className="inline-flex ns-badge" title={job.fieldSource === 'learned' ? 'Field corrected by students' : 'Field worked out by NexStep\'s job-field model'}>{job.field}</span>
+      {state === 'thanks' ? <span className="text-xs text-emerald-700 dark:text-emerald-400">Thanks, the model learns from this</span>
+        : state === 'signin' ? <span className="text-xs text-slate-500">Sign in to correct the field</span>
+        : !open ? (fields.length > 0 && <button type="button" onClick={() => setOpen(true)} className="text-xs text-slate-500 underline hover:text-slate-800 dark:hover:text-slate-200">Wrong field?</button>)
+        : (
+          <select aria-label={`Correct field for ${job.title}`} defaultValue="" disabled={state === 'saving'} onChange={(e) => e.target.value && send(e.target.value)}
+            className="text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1">
+            <option value="" disabled>Choose the right field…</option>
+            {fields.filter((f) => f !== job.field).map((f) => <option key={f} value={f}>{f}</option>)}
+          </select>
+        )}
+      {state === 'error' && <span className="text-xs text-red-600">Could not save, try again</span>}
+    </span>
+  );
+}
+

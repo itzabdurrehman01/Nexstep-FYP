@@ -172,6 +172,9 @@ export function EntryTestPrepTab({ profile, lang = 'en' }) {
               <div className="mb-3 w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 flex items-center justify-center">{React.createElement(test.icon, { className: "w-5 h-5", strokeWidth: 1.75, "aria-hidden": true })}</div>
               <h3 className={`font-bold text-lg ${c.text}`}>{test.label}</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{test.desc}</p>
+              {typeof test.predictedScore === 'number' && (
+                <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 mt-1" title="From NexStep's IRT model, which learns from every answer students give">Predicted score: about {test.predictedScore}%</p>
+              )}
               <div className="flex flex-wrap gap-1 mt-3">
                 {test.subjects.map(s => (
                   <span key={s} className="px-2 py-0.5 rounded-full bg-white/60 dark:bg-slate-800/60 text-xs text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">{s}</span>
