@@ -18,6 +18,8 @@ import { clerkClient } from '@clerk/express';
 import { syncRoleToClerk, invalidateUserCache } from './auth.middleware.js';
 import { requireAdmin, adminManagementRouter } from './adminPortal.routes.js';
 import { listModels } from '../ml/registry.js';
+import { MIN_IRT_ANSWERS } from '../ml/trainers.js';
+import { MIN_YEARS as MERIT_MIN_YEARS } from '../ml/meritModel.js';
 import { jobFieldModelInfo } from '../ml/jobFieldModel.js';
 import { feedbackStats } from '../ml/jobFieldLearning.js';
 import { semanticModelInfo } from '../ml/semanticModel.js';
@@ -41,92 +43,42 @@ router.use(adminPaymentsRouter);
 router.use(adminSampleDataRouter);
 router.use(adminScopeRouter);
 
-import { VerificationCounter } from '../services/verificationCounter.js';
 
 // ── GET /api/admin/data-readiness ─────────────────────────────────────────────
+// How much real data each self-training model has, against what it needs to switch on (no projections).
 router.get('/data-readiness', async (_req: Request, res: Response) => {
   try {
-    // 1. Query Verified PBS Macro-Demand Periods via Shared Counter Utility
-    const pbsCounts = await VerificationCounter.getVerifiedPeriodCounts({
-      tableName: 'job_demand_observations',
-      sourceId: 'pbs-lfs-annual',
-    });
-
-    // 2. Query Verified NJP Vacancy Micro-Demand Snapshots via Shared Counter Utility
-    const njpCounts = await VerificationCounter.getVerifiedPeriodCounts({
-      tableName: 'job_demand_observations',
-      sourceId: 'national-job-portal',
-    });
-
-    // 3. Query Verified Admission Merit Cycles via Shared Counter Utility
-    const meritCounts = await VerificationCounter.getVerifiedPeriodCounts({
-      tableName: 'admission_merit_observations',
-    });
-
-    const pbsVerifiedPeriods = pbsCounts.verifiedCount;
-    const pbsPendingPeriods = pbsCounts.pendingReviewCount;
-
-    const njpVerifiedSnapshots = njpCounts.verifiedCount;
-    const njpPendingSnapshots = njpCounts.pendingReviewCount;
-
-    const meritVerifiedCycles = meritCounts.verifiedCount;
-    const meritPendingCycles = meritCounts.pendingReviewCount;
-
-    const pbsThreshold = 8;
-    const njpThreshold = 52;
-    const meritThreshold = 3;
-
+    const merit = await queryOne<any>(`SELECT COUNT(*)::int AS rows FROM merit_cutoffs
+      WHERE verification_status = 'VERIFIED' AND COALESCE(is_sample, FALSE) = FALSE`).catch(() => ({ rows: 0 }));
+    const series = await queryOne<any>(`SELECT COUNT(*)::int AS n FROM (
+        SELECT university_name, program_name FROM merit_cutoffs
+        WHERE verification_status = 'VERIFIED' AND COALESCE(is_sample, FALSE) = FALSE
+        GROUP BY university_name, program_name HAVING COUNT(DISTINCT academic_year) >= $1) t`, [MERIT_MIN_YEARS]).catch(() => ({ n: 0 }));
+    const answers = await queryOne<any>(`SELECT COUNT(*)::int AS n FROM mock_test_answers a JOIN mock_test_sessions s ON s.id = a.session_id
+      WHERE s.completed_at IS NOT NULL AND a.chosen IS NOT NULL`).catch(() => ({ n: 0 }));
+    const versions = await listModels().catch(() => []);
+    const inUse = (name: string) => versions.find((v) => v.name === name && v.status === 'APPROVED')?.version ?? null;
     res.json({
       timestamp: new Date().toISOString(),
       series: [
-        {
-          seriesId: 'pbs-macro-demand',
-          modelName: 'Job & Skill Demand Forecast (PBS Macro-Demand)',
-          status: pbsVerifiedPeriods >= pbsThreshold ? 'UNLOCKED' : 'BLOCKED',
-          requiredThreshold: `${pbsThreshold} annual periods`,
-          verifiedObservedPeriods: pbsVerifiedPeriods,
-          pendingReviewObservedPeriods: pbsPendingPeriods,
-          periodsRemaining: Math.max(0, pbsThreshold - pbsVerifiedPeriods),
-          cadence: 'Annual PBS Labour Force Survey releases',
-          projectedUnlockDate: pbsVerifiedPeriods >= pbsThreshold ? 'NOW' : '2028-Q3',
-          dataOriginCoverage: { officialVerified: pbsVerifiedPeriods, kaggle: 3 },
-        },
-        {
-          seriesId: 'njp-vacancy-demand',
-          modelName: 'Job & Skill Demand Forecast (NJP Vacancy Micro-Demand)',
-          status: njpVerifiedSnapshots >= njpThreshold ? 'UNLOCKED' : 'BLOCKED',
-          requiredThreshold: `${njpThreshold} weekly snapshots (1 year accumulation)`,
-          verifiedObservedSnapshots: njpVerifiedSnapshots,
-          pendingReviewObservedSnapshots: njpPendingSnapshots,
-          snapshotsRemaining: Math.max(0, njpThreshold - njpVerifiedSnapshots),
-          cadence: 'Weekly NJP active vacancy snapshots',
-          projectedUnlockDate: njpVerifiedSnapshots >= njpThreshold ? 'NOW' : '2027-Q3',
-          dataOriginCoverage: { officialVerified: njpVerifiedSnapshots, kaggle: 0 },
-        },
-        {
-          seriesId: 'university-admission-merit',
-          modelName: 'University Admission Merit Probability (Experiment C)',
-          status: meritVerifiedCycles >= meritThreshold ? 'UNLOCKED' : 'BLOCKED',
-          requiredThreshold: `${meritThreshold} consecutive academic cycle cutoffs`,
-          verifiedObservedCycles: meritVerifiedCycles,
-          pendingReviewObservedCycles: meritPendingCycles,
-          cyclesRemaining: Math.max(0, meritThreshold - meritVerifiedCycles),
-          cadence: 'Annual/Semi-annual per university admission cycle',
-          projectedUnlockDate: meritVerifiedCycles >= meritThreshold ? 'NOW' : '2028-Fall',
-          dataOriginCoverage: { officialVerified: meritVerifiedCycles, kaggle: 0 },
-        },
+        { seriesId: 'merit-cutoff', modelName: 'Merit cutoff forecast and admission chance',
+          status: inUse('merit-cutoff') ? 'IN_USE' : series.n > 0 ? 'READY' : 'NEEDS_DATA',
+          verifiedRows: merit.rows, programmesWithEnoughYears: series.n,
+          requirement: `at least one programme with ${MERIT_MIN_YEARS} years of verified merit lists`, inUseVersion: inUse('merit-cutoff') },
+        { seriesId: 'irt-ability', modelName: 'Student ability and question difficulty (IRT)',
+          status: inUse('irt-ability') ? 'IN_USE' : answers.n >= MIN_IRT_ANSWERS ? 'READY' : 'NEEDS_DATA',
+          completedAnswers: answers.n, requirement: `${MIN_IRT_ANSWERS} usable answers from completed mock tests`, inUseVersion: inUse('irt-ability') },
+        { seriesId: 'job-field', modelName: 'Job field classifier', status: 'IN_USE', inUseVersion: jobFieldModelInfo.version,
+          learning: await feedbackStats().catch(() => null) },
+        { seriesId: 'semantic-match', modelName: 'Semantic CV matching (GloVe 2024)',
+          status: semanticModelInfo() ? 'IN_USE' : 'NEEDS_DATA', inUseVersion: semanticModelInfo()?.version ?? null },
       ],
-      baselineProductionModel: {
-        modelStatus: 'BASELINE_ONLY',
-        modelVersion: 'baseline-hybrid-1.0.0',
-        activeEngine: 'Deterministic Multi-Factor Hybrid Career Ranker',
-      },
     });
   } catch (err: any) {
-    { console.error('[api]', 'Failed to fetch data readiness', err?.message); res.status(500).json({ error: 'Failed to fetch data readiness' }); }
+    console.error('[api]', 'Failed to fetch data readiness', err?.message); res.status(500).json({ error: 'Failed to fetch data readiness' });
   }
 });
-// Real status of every trained model: its approved version and measured metrics (from the model registry).
+
 router.get('/ml-status', async (_req: Request, res: Response) => {
   try {
     const versions = await listModels();
