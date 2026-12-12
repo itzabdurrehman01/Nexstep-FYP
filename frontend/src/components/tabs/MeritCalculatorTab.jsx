@@ -3,6 +3,7 @@ import { useRestoredValue } from '../../hooks/useRestoredValue.js';
 import { SearchableSelect, SampleDataNotice } from '../common/SearchableSelect.jsx';
 import { optionsWithSaved } from '../../utils/profileFields.js';
 import { profileStream, programmesForStream, programmeRouteNote } from '../../utils/streamMatch.js';
+import { entryTestKindForProgramme, passingPercentProblem } from '../../auth/accountRules.js';
 import { motion, AnimatePresence } from 'motion/react';
 import { Calculator, TrendingUp, TrendingDown, AlertCircle, CheckCircle2, Search, ExternalLink, Info, ListOrdered, Minus, PencilLine } from 'lucide-react';
 
@@ -121,6 +122,10 @@ export function MeritCalculatorTab({ profile, lang = 'en' }) {
     if (!marks.some((v) => v !== '' && v !== null && v !== undefined)) { setError(isUni ? 'Enter your FSc % and entry test score.' : 'Enter your Matric (or previous class) %.'); return; }
     if (marks.some((v) => v !== '' && (Number(v) < 0 || Number(v) > 100))) { setError('Marks must be between 0 and 100.'); return; }
     if (!program) { setError('Choose a programme.'); return; }
+    const failed = passingPercentProblem(matricPct, 'Matric')
+      || (isUni ? passingPercentProblem(fscPct, 'FSc', 'fscUniversity') : null)
+      || passingPercentProblem(testScore, 'Entry test score', entryTestKindForProgramme(program));
+    if (failed) { setError(failed); return; }
     setLoading(true); setError('');
     const num = (v) => (v === '' || v === null || v === undefined ? null : Number(v));
     try {

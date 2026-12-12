@@ -3,7 +3,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { InstitutionPicker, SelectField } from '../common/SearchableSelect.jsx';
 import { streamOptionsForProfile, profileStream, profileInstitution, normalizeStream } from '../../config/educationLevels.js';
 import { provinceOptionsFor, normalizeProvince, skillNames, fetchSavedProfile, nextSetupPage } from '../../utils/profileFields.js';
-import { nameProblem, cleanPersonName, phoneProblem, percentProblem, amountProblem } from '../../auth/accountRules.js';
+import { nameProblem, cleanPersonName, phoneProblem, passingPercentProblem, amountProblem } from '../../auth/accountRules.js';
 import { SaveNotice } from '../common/SaveNotice.jsx';
 import { careerSuggestionsForLevel, skillSuggestionsForLevel } from '../../config/classSuggestions.js';
 import { motion, useReducedMotion } from 'motion/react';
@@ -359,8 +359,8 @@ export function OnboardingTab({ profile: rawProfile = {}, onSave, onUpdateProfil
     const fieldProblem = (!String(city || '').trim() && 'Enter your city.')
       || (!normalizeProvince(province) && 'Select your province / region.')
       || phoneProblem(phone)
-      || percentProblem(matricPct, 'Matric percentage')
-      || percentProblem(fscPct, 'FSc percentage')
+      || passingPercentProblem(matricPct, 'Matric percentage')
+      || passingPercentProblem(fscPct, 'FSc percentage', 'fsc')
       || amountProblem(monthlyIncome, 'Family monthly income', 10_000_000)
       || amountProblem(budgetAnnualPkr, 'Annual budget');
     if (fieldProblem) {

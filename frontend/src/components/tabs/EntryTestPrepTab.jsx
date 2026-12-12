@@ -6,6 +6,7 @@ import {
   Loader2, Target, Lightbulb, TrendingUp, Stethoscope, Cog, PenLine, Landmark, Hospital, Crosshair, Dumbbell
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { passMarkFor, passResult } from '../../auth/accountRules.js';
 
 /** Look of each test; the list itself comes from /api/mock-test/options for the student's class and group. */
 const TEST_STYLE = {
@@ -243,7 +244,7 @@ export function EntryTestPrepTab({ profile, lang = 'en' }) {
 
           <div className="p-3 rounded-xl bg-white/60 dark:bg-slate-800/60 text-xs text-slate-600 dark:text-slate-300 space-y-1">
             <div className="flex items-center gap-2"><Clock className="w-3.5 h-3.5" /> Estimated time: ~{Math.round(questionCount * 1.5)} minutes</div>
-            <div className="flex items-center gap-2"><Target className="w-3.5 h-3.5" /> Passing mark: 70% (merit benchmark)</div>
+            <div className="flex items-center gap-2"><Target className="w-3.5 h-3.5" /> Pass mark: {passMarkFor(selectedTest.id)}% · merit benchmark: 70%</div>
           </div>
 
           {error && <p className="text-sm text-red-500 flex items-center gap-1"><AlertCircle className="w-4 h-4"/>{error}</p>}
@@ -373,6 +374,9 @@ export function EntryTestPrepTab({ profile, lang = 'en' }) {
   // ── Result view ─────────────────────────────────────────────────────────────
   if (view === 'result' && result) {
     const pct = result.scorePct;
+    const outcome = typeof result.passed === 'boolean'
+      ? { passed: result.passed, passMark: result.passMark, label: result.passed ? 'Pass' : 'Fail' }
+      : passResult(pct, result.testType);
     const grade = pct >= 80 ? { label: 'Excellent', color: 'text-emerald-600', bg: 'bg-emerald-50 dark:bg-emerald-950/30', emoji: Trophy }
                 : pct >= 70 ? { label: 'Good',      color: 'text-blue-600',    bg: 'bg-blue-50 dark:bg-blue-950/30',    emoji: Crosshair }
                 : pct >= 50 ? { label: 'Average',   color: 'text-amber-600',   bg: 'bg-amber-50 dark:bg-amber-950/30',  emoji: BookOpen }
@@ -383,6 +387,9 @@ export function EntryTestPrepTab({ profile, lang = 'en' }) {
           <div className={`w-16 h-16 mx-auto rounded-2xl flex items-center justify-center ${grade.bg} ${grade.color}`}>{React.createElement(grade.emoji, { className: "w-8 h-8", strokeWidth: 1.75, "aria-hidden": true })}</div>
           <h2 className={`text-4xl font-black ${grade.color}`}>{pct}%</h2>
           <p className={`text-xl font-bold ${grade.color}`}>{grade.label}</p>
+          <p className={`inline-block px-3 py-1 rounded-full text-sm font-bold ${outcome.passed ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`}>
+            {outcome.label} · pass mark {outcome.passMark}%
+          </p>
           <p className="text-sm text-slate-600 dark:text-slate-400">{result.message}</p>
         </div>
         <div className="grid grid-cols-3 gap-3">

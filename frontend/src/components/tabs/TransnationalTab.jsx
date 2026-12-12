@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { translations } from '../../data/translations.js';
 import { SampleDataNotice } from '../common/SearchableSelect.jsx';
+import { passingPercentProblem } from '../../auth/accountRules.js';
 
 export function TransnationalTab({ lang }) {
   const t = translations[lang];
@@ -32,6 +33,7 @@ export function TransnationalTab({ lang }) {
   const [aGrades, setAGrades] = useState({ sub1: 'A*', sub2: 'A', sub3: 'B' });
   const [oPct, setOPct] = useState(85);
   const [convertedScore, setConvertedScore] = useState(null);
+  const [oError, setOError] = useState('');
 
   const gradeValues = {
     'A*': 90,
@@ -43,6 +45,9 @@ export function TransnationalTab({ lang }) {
   };
 
   const handleCalculateIbcc = () => {
+    const problem = passingPercentProblem(oPct, 'O-Level equivalent', 'olevel');
+    setOError(problem || '');
+    if (problem) { setConvertedScore(null); return; }
     const s1 = gradeValues[aGrades.sub1] || 75;
     const s2 = gradeValues[aGrades.sub2] || 75;
     const s3 = gradeValues[aGrades.sub3] || 75;
@@ -148,6 +153,7 @@ export function TransnationalTab({ lang }) {
             <Calculator className="w-4 h-4" />
             <span>Calculate IBCC Score</span>
           </button>
+          {oError && <span role="alert" className="text-sm text-red-600">{oError}</span>}
           <span className="text-xs text-slate-500 dark:text-slate-400">
             Calculation is local, no network call required.
           </span>
