@@ -7,7 +7,7 @@ import { apiClient } from '../../api/client';
 import { useLanguage } from '../../context/LanguageContext';
 
 /** One test option from /api/mock-test/options (same list the website shows). */
-type TestOption = { id: string; label: string; desc: string; subjects: string[]; kind: 'placement' | 'entry'; questionCount: number };
+type TestOption = { id: string; label: string; desc: string; subjects: string[]; kind: 'placement' | 'entry'; questionCount: number; predictedScore?: number | null };
 
 const prettyTestType = (id: string) => (String(id).startsWith('PLACEMENT_') ? 'Starting test' : id);
 
@@ -186,6 +186,7 @@ export function EntryTestPrepScreen() {
           <Card dark={dark} elevated style={styles.card}>
             <Text style={[styles.cardTitle, { color: c.text }]}>{item.label}</Text>
             <Text style={{ color: c.muted, fontSize: FontSize.sm }}>{item.desc}</Text>
+            {typeof item.predictedScore === 'number' && <Text style={{ color: '#0d6349', fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>Predicted score: about {item.predictedScore}%</Text>}
             <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{item.subjects.join(' · ')}</Text>
           </Card>
         </TouchableOpacity>
