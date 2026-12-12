@@ -36,3 +36,7 @@ scripts/staging_smoke_results.json
 
 # Raw ML datasets (downloaded, not committed)
 backend/ml/datasets/raw/
+
+# Datasets are never committed (downloaded with datasets/fetch.py; labelled data kept locally)
+datasets/
+backend/ml/data/

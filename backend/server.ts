@@ -25,6 +25,8 @@ const FREE_CERTIFICATIONS = [
 import { createRiasecRouter } from './src/routes/riasec.routes.js';
 import { ensureClassScopeSchema } from './src/services/classScope.js';
 import { createQuestionBankAdminRouter, questionBankCron } from './src/routes/questionBank.routes.js';
+import { createMlPublicRouter } from './src/routes/mlModels.routes.js';
+import { FIELDS as JOB_FIELDS, fieldFor, learnedCorrections, recordFeedback } from './src/ml/jobFieldLearning.js';
 import { ensureQuestionSourceColumns, retireHandWrittenEntryQuestions } from './src/services/aiQuestionBank.js';
 import { officialCourseUrl, officialJobUrl, officialScholarshipUrl, officialUniversityUrl } from './src/data/officialLinks.js';
 import { CAREER_KNOWLEDGE_BASE } from './src/data/careerKnowledgeBase.js';
@@ -1099,6 +1101,19 @@ app.get('/api/transnational', async (_req, res) => {
   catch (err: any) { console.error('[transnational]', err?.message); res.status(503).json({ error: 'Pathways are not available right now.' }); }
 });
 
+// A student says a job's field is wrong: the job-field model learns from it (src/ml/jobFieldLearning.ts).
+app.post('/api/jobs/:id/field-feedback', requireAuth(), async (req, res) => {
+  try {
+    const job = await queryOne<any>('SELECT id, title, company FROM jobs WHERE id::text = $1', [String(req.params.id)]);
+    if (!job) return res.status(404).json({ error: 'Job not found.' });
+    const r = await recordFeedback({ id: String(job.id), title: job.title, company: job.company }, String(req.user!.id), String(req.body?.field ?? ''));
+    res.json({ data: r });
+  } catch (err: any) {
+    if (err?.status === 400) return res.status(400).json({ error: err.message });
+    console.error('[api] field feedback', err?.message); res.status(500).json({ error: 'Could not save your correction.' });
+  }
+});
+
 app.get('/api/jobs', optionalAuth(), async (req, res) => {
   try {
     await ensureLiveDataSchema();
@@ -1154,8 +1169,14 @@ app.get('/api/jobs', optionalAuth(), async (req, res) => {
         ? j.skills.split(',').map((s: string) => s.trim()).filter(Boolean)
         : Array.isArray(j.skills) ? j.skills : [],
     })) : [];
+    // Job field from the trained classifier (IT, Health, Engineering…) — or the correction students taught it —
+    // and ?field= to filter by it.
+    const corrections = await learnedCorrections();
+    const withField = data.map((j: any) => { const f = fieldFor(j, corrections); return { ...j, field: f.field, fieldConfidence: f.confidence, fieldSource: f.source }; });
+    const wanted = String(req.query.field ?? '').trim();
+    const out = wanted ? withField.filter((j: any) => j.field === wanted) : withField;
 
-    res.json({ count: data.length, total: rows.length, page: p, limit: l, data });
+    res.json({ count: out.length, total: rows.length, page: p, limit: l, data: out, fields: JOB_FIELDS });
   } catch (err: any) {
     console.error('[jobs]', err?.message);
     res.status(503).json({ error: 'Jobs are not available right now. Please try again shortly.' });
@@ -1673,6 +1694,7 @@ app.use('/api/mentor', mentorRouter);
 app.use('/api/admin/live-sources', requireAdmin, liveDataAdminRouter);
 // Admin web import: safe fetch of one official page + Gemini extraction + review queue.
 app.use('/api/admin/web-import', requireAdmin, createWebImportRouter({ generate: (prompt) => generateGeminiContent(prompt, { fast: true }), geminiEnabled, limiter: aiLimiter }));
+app.use('/api/ml', createMlPublicRouter());
 app.use('/api/admin/question-bank', requireAdmin, createQuestionBankAdminRouter({ generate: (p) => generateGeminiContent(p, { fast: true }), geminiEnabled }));
 app.use('/api/admin', adminRouter);
 
