@@ -303,8 +303,12 @@ export function createCvRouter(deps: { limiter?: (req: Request, res: Response, n
   return router;
 }
 
-/** Cosine similarity (GloVe 2024 meaning vectors) at which a job or career counts as a match without shared keywords. */
-export const SEMANTIC_MIN = 0.8;
+/**
+ * Cosine similarity (GloVe 2024 meaning vectors) at which a job or career counts as a match without shared keywords.
+ * Measured on O*NET 31.0 occupation titles: at 0.9, 0.7% of random (unrelated) pairs pass and 16% of expert-rated related
+ * pairs do; at 0.8 it was 6.4% unrelated — too many unrelated jobs added. Below this, similarity only re-ranks.
+ */
+export const SEMANTIC_MIN = 0.9;
 
 /** Reads a CV's keywords and matches them to NexStep's jobs, careers, degrees and courses. */
 export async function analyzeCvText(text: string, { level = null as any, targetTitle = '' } = {}) {
