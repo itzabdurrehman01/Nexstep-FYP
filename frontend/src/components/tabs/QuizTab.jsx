@@ -117,7 +117,7 @@ function Results({ result, level, lang, onRetake, onNavigate, savedAt, marks = 0
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => setMatches(Array.isArray(d?.data) ? d.data.slice(0, 3) : []))
       .catch(() => setMatches([]));
-  }, []);
+  }, [savedAt]); // again once the new result is saved, so the matches use it
   const group = recommendationGroup(level);
   const recs = RECOMMENDATIONS[group];
   const top = result.ranked.slice(0, 3);
