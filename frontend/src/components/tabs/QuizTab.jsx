@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ListChecks, ChevronLeft, ChevronRight, RotateCcw, Loader2, CheckCircle2, ArrowRight, Sparkles,
-  Stethoscope, Cog, Laptop, Briefcase, Scale, Palette, Wrench, HeartHandshake, AlertCircle, Clock,
+  Stethoscope, Cog, Laptop, Briefcase, Scale, Palette, Wrench, HeartHandshake, AlertCircle, Clock, Brain, Cpu,
 } from 'lucide-react';
 import {
   RIASEC_TYPES, LIKERT, AREAS, RECOMMENDATIONS, recommendationGroup, scoreQuiz,
@@ -31,6 +31,10 @@ async function loadRiasecPack(userId, attempt, level, stream, interest) {
     if (questions.length < 12) return { ...local, source: 'static' };
     return {
       riasec: questions,
+      psychology: Array.isArray(body.psychology) ? body.psychology : [],
+      technical: Array.isArray(body.technical) ? body.technical : [],
+      traits: body.traits || {},
+      areas: body.areas || {},
       subject: local.subject,
       seed: body.seed || local.seed,
       source: body.source || 'api',
@@ -44,6 +48,65 @@ async function loadRiasecPack(userId, attempt, level, stream, interest) {
 
 function Bar({ value, tone = 'bg-emerald-500' }) {
   return <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden"><div className={`h-full ${tone}`} style={{ width: `${value}%` }} /></div>;
+}
+
+const SECTION = {
+  riasec: { en: 'Part 1 of 3 · Interests (Holland RIASEC)', ur: 'حصہ 1 از 3 · دلچسپیاں (RIASEC)' },
+  psych: { en: 'Part 2 of 3 · Psychology (how you work)', ur: 'حصہ 2 از 3 · نفسیات (آپ کا انداز)' },
+  tech: { en: 'Part 3 of 3 · Technical (one right answer)', ur: 'حصہ 3 از 3 · تکنیکی (ایک درست جواب)' },
+};
+
+/** Parts 2 and 3: the psychology and technical profile and the random-forest career fields with their rules. */
+function ProfileResults({ profile, ur }) {
+  if (!profile?.fields?.length) return null;
+  const traits = profile.traits || {};
+  const areas = profile.areas || {};
+  const label = (map, k) => (ur ? map[k]?.ur : map[k]?.en) || k;
+  return (
+    <section className={`${card} p-5 sm:p-6 space-y-5`}>
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">{ur ? 'AI ماڈل (رینڈم فاریسٹ)' : 'AI model (random forest)'}</p>
+        <h2 className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">{ur ? 'آپ کے لیے موزوں کیریئر شعبے' : 'Career fields that fit you'}</h2>
+        <p className="text-xs text-slate-500">{ur ? 'دلچسپی، نفسیات اور تکنیکی ٹیسٹ تینوں کو ملا کر۔' : 'From all three parts: interests, psychology and technical.'} {profile.method}</p>
+      </div>
+      <ol className="space-y-3">
+        {profile.fields.map((f, i) => (
+          <li key={f.field} className={`rounded-xl px-4 py-3 ${i === 0 ? 'bg-emerald-50 dark:bg-emerald-950/30' : 'bg-slate-50 dark:bg-slate-800/60'}`}>
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-semibold text-slate-900 dark:text-white">{i + 1}. <span data-no-translate>{f.field}</span></p>
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{Math.round(f.probability * 100)}%</span>
+            </div>
+            <div className="mt-1.5"><Bar value={Math.round(f.probability * 100)} /></div>
+            {f.rules?.length > 0 && (
+              <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+                <span className="font-medium">{ur ? 'قاعدہ:' : 'Rule:'}</span>{' '}
+                {ur ? 'اگر ' : 'IF '}
+                {f.rules.slice(0, 3).map((r, j) => (
+                  <span key={r.feature}>{j > 0 && (ur ? ' اور ' : ' AND ')}<span className="font-medium">{ur ? r.ur : r.en}</span> {r.high ? (ur ? 'زیادہ' : 'is high') : (ur ? 'کم' : 'is low')}</span>
+                ))}
+                {ur ? ` تو ${f.field}` : ` THEN ${f.field}`}
+                <span className="text-slate-500"> — {ur ? `${f.votes} درختوں کا ووٹ` : `${f.votes} of the trees vote for it`}</span>
+              </p>
+            )}
+          </li>
+        ))}
+      </ol>
+      <div className="grid sm:grid-cols-2 gap-6">
+        <div className="space-y-2.5">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white"><Brain className="w-4 h-4 text-emerald-600" />{ur ? 'نفسیات' : 'Psychology'}</h3>
+          {Object.entries(profile.psychPct || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
+            <div key={k}><div className="flex justify-between text-xs mb-1"><span className="text-slate-700 dark:text-slate-200">{label(traits, k)}</span><span className="text-slate-500">{v}%</span></div><Bar value={v} tone="bg-violet-500" /></div>
+          ))}
+        </div>
+        <div className="space-y-2.5">
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white"><Cpu className="w-4 h-4 text-emerald-600" />{ur ? 'تکنیکی صلاحیت' : 'Technical aptitude'}</h3>
+          {Object.entries(profile.techPct || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
+            <div key={k}><div className="flex justify-between text-xs mb-1"><span className="text-slate-700 dark:text-slate-200">{label(areas, k)}</span><span className="text-slate-500">{v}% {ur ? 'درست' : 'right'}</span></div><Bar value={v} tone="bg-blue-500" /></div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
 }
 
 function Results({ result, level, lang, onRetake, onNavigate, savedAt, marks = 0 }) {
@@ -88,6 +151,8 @@ function Results({ result, level, lang, onRetake, onNavigate, savedAt, marks = 0
           ))}
         </div>
       </section>
+
+      <ProfileResults profile={result.profile} ur={ur} />
 
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -173,11 +238,18 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
   const [attempt, setAttempt] = useState(0);
   const [pack, setPack] = useState(() => buildPersonalQuiz(userId, 0));
   const [packSource, setPackSource] = useState('static');
-  const steps = useMemo(() => pack.riasec.slice(0, 30).map((q) => ({ kind: 'riasec', q })), [pack]);
+  const steps = useMemo(() => [
+    ...pack.riasec.slice(0, 30).map((q) => ({ kind: 'riasec', q })),
+    ...(pack.psychology || []).map((q) => ({ kind: 'psych', q })),
+    ...(pack.technical || []).map((q) => ({ kind: 'tech', q })),
+  ], [pack]);
   const [phase, setPhase] = useState('loading'); // loading | intro | quiz | result
   const [step, setStep] = useState(0);
   const [riasecAnswers, setRiasecAnswers] = useState({});
   const [subjectAnswers, setSubjectAnswers] = useState({});
+  const [psychAnswers, setPsychAnswers] = useState({});
+  const [techAnswers, setTechAnswers] = useState({});
+  const answersFor = (kind) => (kind === 'riasec' ? riasecAnswers : kind === 'psych' ? psychAnswers : kind === 'tech' ? techAnswers : subjectAnswers);
   const [result, setResult] = useState(null);
   const [savedAt, setSavedAt] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -204,6 +276,8 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
           setPackSource(next.source || 'static');
           setRiasecAnswers({});
           setSubjectAnswers({});
+          setPsychAnswers({});
+          setTechAnswers({});
           setStep(0);
           setPhase('quiz');
         } else if (last?.fullScores?.result) { setResult(last.fullScores.result); setSavedAt(last.date); setPhase('result'); }
@@ -215,12 +289,12 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
 
   useEffect(() => {
     if (phase !== 'quiz') return;
-    try { localStorage.setItem(draftKey(userId, attempt), JSON.stringify({ step, riasec: riasecAnswers, subject: subjectAnswers })); } catch { /* ignore */ }
-  }, [phase, step, riasecAnswers, subjectAnswers, userId, attempt]);
+    try { localStorage.setItem(draftKey(userId, attempt), JSON.stringify({ step, riasec: riasecAnswers, subject: subjectAnswers, psych: psychAnswers, tech: techAnswers })); } catch { /* ignore */ }
+  }, [phase, step, riasecAnswers, subjectAnswers, psychAnswers, techAnswers, userId, attempt]);
 
   const current = steps[step];
-  const answered = current?.kind === 'riasec' ? riasecAnswers[current.q.id] != null : current ? subjectAnswers[current.q.id] != null : false;
-  const doneCount = Object.keys(riasecAnswers).length + Object.keys(subjectAnswers).length;
+  const answered = current ? answersFor(current.kind)[current.q.id] != null : false;
+  const doneCount = Object.keys(riasecAnswers).length + Object.keys(psychAnswers).length + Object.keys(techAnswers).length;
   const pct = Math.round((doneCount / Math.max(steps.length, 1)) * 100);
 
   const beginQuiz = async (nextAttempt = attempt) => {
@@ -232,6 +306,8 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
       setPackSource(next.source || 'static');
       setRiasecAnswers({});
       setSubjectAnswers({});
+      setPsychAnswers({});
+      setTechAnswers({});
       setStep(0);
       setPhase('quiz');
       try { localStorage.removeItem(draftKey(userId, nextAttempt)); } catch { /* ignore */ }
@@ -242,18 +318,30 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
   };
 
   const answer = (value) => {
-    if (current.kind === 'riasec') setRiasecAnswers((a) => ({ ...a, [current.q.id]: value }));
-    else setSubjectAnswers((a) => ({ ...a, [current.q.id]: value }));
+    const set = { riasec: setRiasecAnswers, psych: setPsychAnswers, tech: setTechAnswers }[current.kind] || setSubjectAnswers;
+    set((a) => ({ ...a, [current.q.id]: value }));
     // move on automatically
     setTimeout(() => setStep((s) => Math.min(steps.length - 1, s + 1)), 180);
   };
 
   const finish = async () => {
-    const missing = steps.findIndex((st) => (st.kind === 'riasec' ? riasecAnswers[st.q.id] == null : subjectAnswers[st.q.id] == null));
+    const missing = steps.findIndex((st) => answersFor(st.kind)[st.q.id] == null);
     if (missing >= 0) { setStep(missing); setError(ur ? 'براہ کرم تمام سوالات کے جواب دیں۔' : 'Please answer every question — this one was skipped.'); return; }
     setError('');
     const r = scoreQuiz(riasecAnswers, {}, pack.riasec.slice(0, 30), []);
-    setResult(r); setPhase('result'); setSaving(true);
+    setSaving(true);
+    // Parts 2 and 3: the server scores them (it keeps the technical answer key) and runs the career-field model.
+    if (pack.psychology?.length && pack.technical?.length) {
+      try {
+        const pr = await fetch('/api/riasec/profile', {
+          method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ riasecPct: r.riasecPct, psych: psychAnswers, tech: techAnswers }),
+        });
+        const body = await pr.json().catch(() => null);
+        if (pr.ok && body?.data) r.profile = { ...body.data, traits: pack.traits, areas: pack.areas };
+      } catch { /* the RIASEC result still stands */ }
+    }
+    setResult(r); setPhase('result');
     const topArea = AREAS[r.ranked[0]].en;
     const rec = RECOMMENDATIONS[recommendationGroup(level)][r.ranked[0]];
     const interest = `${r.code} - ${r.code.split('').map((l) => RIASEC_TYPES[l].en).join(', ')}`;
@@ -266,7 +354,7 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
           code: r.code,
           topTrait: `${RIASEC_TYPES[r.code[0]].en} · ${topArea}`,
           streamRecommendation: rec.title,
-          fullScores: { version: 2, level, stream, source: packSource, seed: pack.seed, result: r, answers: { riasec: riasecAnswers, subject: subjectAnswers } },
+          fullScores: { version: 3, level, stream, source: packSource, seed: pack.seed, result: r, answers: { riasec: riasecAnswers, subject: subjectAnswers, psych: psychAnswers, tech: techAnswers } },
         }),
       });
       if (!saved.ok) throw new Error('Quiz result not saved');
@@ -286,7 +374,7 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
         <div>
           <p className="dash-date">{ur ? 'آپ کی دلچسپیاں' : 'What you enjoy'}</p>
             <h1 className="dash-title">{ur ? 'دلچسپی کوئز' : <>Interest <em>quiz</em></>}</h1>
-          <p className="dash-context">{ur ? '30 سوالات — آپ کی جماعت اور دلچسپی کے مطابق (Gemini)۔ نتیجہ نمبروں کے ساتھ ملا کر کیریئر تجویز کرتا ہے۔' : '30 questions tailored to your class and interests (Gemini when available), then combined with your marks.'}</p>
+          <p className="dash-context">{ur ? 'تین حصے: 30 دلچسپی کے سوالات، 12 نفسیات، 12 تکنیکی — پھر AI ماڈل موزوں شعبے بتاتا ہے اور نمبروں کے ساتھ ملا کر کیریئر تجویز کرتا ہے۔' : 'Three parts: 30 interest statements, 12 on psychology and 12 technical questions. An AI model then picks the fields that fit you, combined with your marks.'}</p>
         </div>
       </header>
 
@@ -297,8 +385,8 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
       ) : phase === 'intro' ? (
         <section className={`${card} p-6 sm:p-8 space-y-5`}>
           <div className="grid sm:grid-cols-3 gap-4">
-            {[[ListChecks, ur ? '30 سوالات' : '30 questions', ur ? 'ہر کلسٹر کے 5 سوال — Realistic سے Conventional' : 'Five questions for each cluster, from Realistic to Conventional'],
-              [Clock, ur ? 'تقریباً 5 منٹ' : 'About 5 minutes', ur ? 'نتیجہ پروفائل میں محفوظ ہوتا ہے' : 'Your result is saved on your profile'],
+            {[[ListChecks, ur ? '54 سوالات، 3 حصے' : '54 questions, 3 parts', ur ? 'دلچسپیاں (RIASEC)، نفسیات، تکنیکی صلاحیت' : 'Interests (RIASEC), psychology and technical aptitude'],
+              [Clock, ur ? 'تقریباً 10 منٹ' : 'About 10 minutes', ur ? 'نتیجہ پروفائل میں محفوظ ہوتا ہے' : 'Your result is saved on your profile'],
               [Sparkles, ur ? 'ذاتی رہنمائی' : 'Personal next steps', level ? `${ur ? 'برائے' : 'For'} ${levelLabel(level, lang)}` : (ur ? 'آپ کی جماعت کے مطابق' : 'Matched to your class')]].map(([I, t, d]) => (
               <div key={t} className="rounded-xl bg-slate-50 dark:bg-slate-800/60 p-4">
                 <I className="w-5 h-5 text-emerald-600" />
@@ -307,7 +395,7 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
               </div>
             ))}
           </div>
-          <p className="text-sm text-slate-600 dark:text-slate-300">{ur ? 'کوئی جواب صحیح یا غلط نہیں — وہی چنیں جو آپ کے بارے میں سچ ہو۔' : 'There are no right or wrong answers — choose what is true for you, not what others expect.'}</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">{ur ? 'پہلے دو حصوں میں کوئی جواب صحیح یا غلط نہیں — وہی چنیں جو آپ کے بارے میں سچ ہو۔ تیسرے حصے کے ہر سوال کا ایک درست جواب ہے۔' : 'In the first two parts there are no right or wrong answers — choose what is true for you. Each question in the third part has one right answer.'}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => beginQuiz(attempt)} className={btnPrimary}>{ur ? 'کوئز شروع کریں' : 'Start the quiz'}<ChevronRight className="w-4 h-4" /></button>
             {profile?.topRiasecCluster && <button type="button" onClick={() => beginQuiz(attempt)} className={btnGhost}><RotateCcw className="w-4 h-4" />{ur ? 'دلچسپی تبدیل کریں' : 'Change my interest'}</button>}
@@ -317,18 +405,18 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
         <section className={`${card} p-5 sm:p-8 space-y-6`}>
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>{ur ? 'ہالینڈ RIASEC' : 'Holland RIASEC'}</span>
+              <span>{ur ? SECTION[current.kind]?.ur : SECTION[current.kind]?.en}</span>
               <span>{ur ? 'سوال' : 'Question'} {step + 1} / {steps.length}</span>
             </div>
             <Bar value={pct} />
           </div>
 
-          {current.kind === 'riasec' ? (
+          {current.kind === 'riasec' || current.kind === 'psych' ? (
             <div className="space-y-5">
               <p className="text-lg font-semibold text-slate-900 dark:text-white leading-snug">{ur ? current.q.textUr : current.q.textEn}</p>
               <div className="grid grid-cols-1 sm:grid-cols-5 gap-2" role="radiogroup" aria-label="How much do you agree?">
                 {LIKERT.map((o) => {
-                  const sel = riasecAnswers[current.q.id] === o.value;
+                  const sel = answersFor(current.kind)[current.q.id] === o.value;
                   return (
                     <button key={o.value} type="button" role="radio" aria-checked={sel} onClick={() => answer(o.value)}
                       className={`h-12 sm:h-16 px-3 rounded-xl border text-sm font-medium cursor-pointer transition-colors ${sel ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'}`}>
@@ -340,10 +428,10 @@ export function QuizTab({ profile, onUpdateProfile, onNavigate, lang = 'en' }) {
             </div>
           ) : (
             <div className="space-y-5">
-              <p className="text-lg font-semibold text-slate-900 dark:text-white leading-snug">{ur ? current.q.ur : current.q.en}</p>
+              <p className="text-lg font-semibold text-slate-900 dark:text-white leading-snug">{ur ? (current.q.textUr ?? current.q.ur) : (current.q.textEn ?? current.q.en)}</p>
               <div className="grid sm:grid-cols-2 gap-2" role="radiogroup">
                 {current.q.options.map((o, i) => {
-                  const sel = subjectAnswers[current.q.id] === i;
+                  const sel = answersFor(current.kind)[current.q.id] === i;
                   return (
                     <button key={i} type="button" role="radio" aria-checked={sel} onClick={() => answer(i)}
                       className={`min-h-12 px-4 py-2.5 rounded-xl border text-sm text-start cursor-pointer transition-colors flex items-center gap-2 ${sel ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 font-medium' : 'border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'}`}>
