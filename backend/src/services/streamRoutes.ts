@@ -23,9 +23,15 @@ export interface CareerRoute {
   steps: string[];
   /** Points out of ROUTE_MAX for ranking (interest stays the main signal). */
   points: number;
+  /** DAE students: points are out of this (the trade counts more) and fit is the career-fit model's score. */
+  max?: number;
+  fit?: number;
+  trade?: string;
 }
 
 export const ROUTE_MAX = 20;
+/** For DAE students the trade they chose is a strong signal, so the route is worth more (and interest less). */
+export const TRADE_ROUTE_MAX = 30;
 
 const MATRIC_TO_INTER: Record<string, string[]> = {
   'Science (Biology)': ['FSc Pre-Medical', 'FSc Pre-Engineering'],
@@ -35,6 +41,8 @@ const MATRIC_TO_INTER: Record<string, string[]> = {
   'O-Levels': ['A-Levels'],
 };
 const MATRIC_GROUPS = Object.keys(MATRIC_TO_INTER);
+
+import { tradeFit, tradeOf } from '../ml/careerFitModel.js';
 
 const norm = (s: string) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const ANY = ['ICS', 'FSc Pre-Engineering', 'FSc Pre-Medical', 'ICom', 'FA / Humanities', 'A-Levels'];
@@ -55,6 +63,30 @@ export function careerNeed(streams: string[]): CareerNeed {
   return 'open';
 }
 
+/** The DAE trade of a DAE / TEVTA student ("Electronics", "Civil"…), or null for everyone else. */
+export function studentTrade(student: { level: string | null; stream: string | null }): string | null {
+  const dae = student.level === 'dae' || norm(student.stream || '') === 'dae' || /\bdae\b|tevta/i.test(student.stream || '');
+  return dae ? tradeOf(student.stream) : null;
+}
+
+function tradeRoute(trade: string, title: string, need: CareerNeed, fit: number): CareerRoute {
+  // Below 0.15 the trade does not help; from there up, closer fits earn quickly more (0.95+ = full points).
+  const points = Math.round(TRADE_ROUTE_MAX * Math.min(1, Math.max(0, (fit - 0.15) / 0.8)));
+  const r = (kind: RouteKind, difficulty: CareerRoute['difficulty'], summary: string, steps: string[]): CareerRoute =>
+    ({ kind, difficulty, summary, steps, points, max: TRADE_ROUTE_MAX, fit, trade });
+  if (need === 'medical') return r('switch', 3, `${title} needs FSc Pre-Medical (Biology) and MDCAT, which DAE ${trade} does not cover.`, [
+    'The route is passing Biology, Chemistry and Physics as additional subjects, then MDCAT — usually one to two extra years.']);
+  if (fit >= 0.75) return r('direct', 0, `Your DAE ${trade} trains you for this — a direct route into ${title}.`, [
+    'Work as a sub-engineer or technician after DAE, or continue to a degree.',
+    'Universities keep seats for DAE holders in BSc Engineering Technology / B.Tech and related engineering programmes.']);
+  if (fit >= 0.45) return r('via', 1, `Closely related to DAE ${trade}: much of what you study carries over to ${title}.`, [
+    'Continue to BSc Engineering Technology or a BS in this field through the DAE quota.',
+    'Add the missing skills with a short NAVTTC / TEVTA course or a final-year project in this area.']);
+  if (fit >= 0.15) return r('bridge', 2, `${title} uses different knowledge from DAE ${trade}; you would add new skills or a degree.`, [
+    'Many DAE holders move fields through a BS where DAE is accepted, or short courses and a portfolio.']);
+  return r('switch', 3, `${title} is far from DAE ${trade} — it needs different subjects altogether.`, []);
+}
+
 const route = (kind: RouteKind, difficulty: CareerRoute['difficulty'], summary: string, steps: string[]): CareerRoute => ({
   kind, difficulty, summary, steps,
   points: { direct: 20, via: 18, open: 18, bridge: 12, switch: 5 }[kind],
@@ -67,6 +99,13 @@ const route = (kind: RouteKind, difficulty: CareerRoute['difficulty'], summary: 
 export function careerRoute(student: { level: string | null; stream: string | null }, career: { title: string; streams: string[] }): CareerRoute {
   const need = careerNeed(career.streams);
   const title = career.title;
+  // DAE students: their trade decides the route, measured by the career-fit model (O*NET knowledge profiles),
+  // so DAE Electronics leads to electronics and electrical careers before web development or catering.
+  const trade = studentTrade(student);
+  if (trade) {
+    const fit = tradeFit(trade, title);
+    if (fit !== null) return tradeRoute(trade, title, need, fit);
+  }
   if (need === 'open') return route('open', 0, `Open to students from any group.`, []);
 
   const level = student.level || '';
