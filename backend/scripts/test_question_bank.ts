@@ -64,3 +64,12 @@ test('every class starting test has an AI spec on its own syllabus', () => {
   assert.equal(targetFor('MDCAT'), 60);
   assert.equal(testSpec('NOPE'), null);
 });
+
+test('answer-key check: flags a likely wrong key from student answers, not a merely hard question', async () => {
+  const { suspectReason } = await import('../src/services/aiQuestionBank.js');
+  const c = (correct: string, A: number, B: number, C: number, D: number) => ({ correct, answers: A + B + C + D, right: ({ A, B, C, D } as any)[correct], byOption: { A, B, C, D } });
+  assert.match(suspectReason(c('A', 2, 15, 2, 1))!, /key may be wrong/);          // 10% chose the key, 75% chose B
+  assert.match(suspectReason(c('A', 1, 6, 7, 6))!, /Check the question/);         // 5% right, answers spread out
+  assert.equal(suspectReason(c('A', 6, 5, 5, 4)), null);                          // hard but plausible (30% right)
+  assert.equal(suspectReason(c('A', 0, 5, 1, 1)), null);                          // too few answers to judge
+});

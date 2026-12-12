@@ -198,3 +198,52 @@ export async function fillJobStatus() {
   const row = await queryOne<any>(`SELECT running_until > NOW() AS running, running_until, started_at, finished_at, last_result FROM question_bank_job WHERE id = 1`);
   return { running: Boolean(row?.running), runningUntil: row?.running_until ?? null, startedAt: row?.started_at ?? null, finishedAt: row?.finished_at ?? null, lastResult: row?.last_result ?? null };
 }
+
+// ── Answer-key check from real student answers ───────────────────────────────
+/**
+ * Gemini's second pass confirms every key, but a wrong key that slips through marks every student wrong.
+ * Students' own answers show it: a question few students get "right" while most of them choose the same
+ * other option probably has the wrong key. Flagged questions are listed for the admin, who can retire them.
+ */
+export const SUSPECT_MIN_ANSWERS = 10;
+
+export interface AnswerCounts { correct: string; answers: number; right: number; byOption: Record<'A' | 'B' | 'C' | 'D', number> }
+
+/** Why the answers suggest a wrong key, or null. Pure, so it can be tested. */
+export function suspectReason(c: AnswerCounts): string | null {
+  if (c.answers < SUSPECT_MIN_ANSWERS) return null;
+  const key = String(c.correct || '').trim().toUpperCase();
+  const rightRate = c.right / c.answers;
+  const [topOpt, topN] = (Object.entries(c.byOption) as [string, number][]).filter(([o]) => o !== key).sort((a, b) => b[1] - a[1])[0] ?? ['', 0];
+  const topShare = topN / c.answers;
+  const pct = (x: number) => `${Math.round(x * 100)}%`;
+  if (rightRate < 0.2 && topShare >= 0.5) return `Only ${pct(rightRate)} chose the key (${key}); ${pct(topShare)} chose ${topOpt}. The key may be wrong.`;
+  if (rightRate < 0.1) return `Only ${pct(rightRate)} of ${c.answers} answers match the key (${key}). Check the question and its key.`;
+  return null;
+}
+
+export async function suspectQuestions(limit = 50) {
+  await ensureQuestionSourceColumns();
+  const rows = await query<any>(`
+    SELECT q.id, q.test_type, q.subject, q.question, q.option_a, q.option_b, q.option_c, q.option_d, q.correct,
+           COUNT(*)::int AS answers, COUNT(*) FILTER (WHERE a.is_correct)::int AS right_n,
+           COUNT(*) FILTER (WHERE UPPER(a.chosen) = 'A')::int AS a_n, COUNT(*) FILTER (WHERE UPPER(a.chosen) = 'B')::int AS b_n,
+           COUNT(*) FILTER (WHERE UPPER(a.chosen) = 'C')::int AS c_n, COUNT(*) FILTER (WHERE UPPER(a.chosen) = 'D')::int AS d_n
+      FROM entry_test_questions q JOIN mock_test_answers a ON a.question_id = q.id
+     WHERE a.chosen IS NOT NULL AND COALESCE(q.source, '') <> 'retired'
+     GROUP BY q.id HAVING COUNT(*) >= $1`, [SUSPECT_MIN_ANSWERS]);
+  return rows
+    .map((r) => ({ r, reason: suspectReason({ correct: r.correct, answers: r.answers, right: r.right_n, byOption: { A: r.a_n, B: r.b_n, C: r.c_n, D: r.d_n } }) }))
+    .filter((x) => x.reason)
+    .slice(0, limit)
+    .map(({ r, reason }) => ({ id: r.id, testType: r.test_type, subject: r.subject, question: r.question,
+      options: { A: r.option_a, B: r.option_b, C: r.option_c, D: r.option_d }, correct: r.correct, answers: r.answers,
+      chosen: { A: r.a_n, B: r.b_n, C: r.c_n, D: r.d_n }, reason }));
+}
+
+/** Takes a question out of use; students' past answers to it are kept. */
+export async function retireQuestion(id: string) {
+  await ensureQuestionSourceColumns();
+  const r = await pool.query(`UPDATE entry_test_questions SET source = 'retired' WHERE id::text = $1 AND COALESCE(source, '') <> 'retired'`, [id]);
+  return (r.rowCount ?? 0) > 0;
+}
