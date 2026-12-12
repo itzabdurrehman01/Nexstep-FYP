@@ -69,6 +69,16 @@ function ProfileResults({ profile, ur }) {
         <h2 className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">{ur ? 'آپ کے لیے موزوں کیریئر شعبے' : 'Career fields that fit you'}</h2>
         <p className="text-xs text-slate-500">{ur ? 'دلچسپی، نفسیات اور تکنیکی ٹیسٹ تینوں کو ملا کر۔' : 'From all three parts: interests, psychology and technical.'} {profile.method}</p>
       </div>
+      {profile.confidence?.level === 'close' && (
+        <div role="note" className="flex items-start gap-2 rounded-xl px-4 py-3 text-sm bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+          <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+          <div className="space-y-1">
+            <p className="font-semibold">{ur ? 'قریبی مقابلہ' : 'Close call'}</p>
+            {profile.confidence.reasons.map((r) => <p key={r.en}>{ur ? r.ur : r.en}</p>)}
+            {profile.confidence.tip && <p>{ur ? profile.confidence.tip.ur : profile.confidence.tip.en}</p>}
+          </div>
+        </div>
+      )}
       <ol className="space-y-3">
         {profile.fields.map((f, i) => (
           <li key={f.field} className={`rounded-xl px-4 py-3 ${i === 0 ? 'bg-emerald-50 dark:bg-emerald-950/30' : 'bg-slate-50 dark:bg-slate-800/60'}`}>
