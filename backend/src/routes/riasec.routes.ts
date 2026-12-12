@@ -8,6 +8,8 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { optionalAuth, requireAuth } from './auth.middleware.js';
 import { queryOne } from './db.js';
+import { PSYCH_QUESTIONS, PSYCH_TRAITS, TECH_AREAS, publicTechnical, scorePsych, scoreTech, missingProfileAnswers } from '../data/profileQuestions.js';
+import { predictFields, predictProba, profileFeatures, profileForestInfo } from '../ml/profileForest.js';
 import {
   buildRiasecPack,
   scoreRiasecAnswers,
@@ -66,6 +68,9 @@ function publicQuestion(q: RiasecQuestion) {
   };
 }
 
+/** Parts 2 and 3 of the test: psychology (agree/disagree) and technical aptitude (one right answer; the key stays here). */
+const PROFILE_SECTIONS = { psychology: PSYCH_QUESTIONS, technical: publicTechnical(), traits: PSYCH_TRAITS, areas: TECH_AREAS };
+
 export function createRiasecRouter(deps: RiasecAiDeps) {
   const router = Router();
   const limit = deps.aiLimiter || ((_req, _res, next) => next());
@@ -107,6 +112,7 @@ export function createRiasecRouter(deps: RiasecAiDeps) {
         interest: pack.interest,
         seed: pack.seed,
         data: pack.questions.map(publicQuestion),
+        ...PROFILE_SECTIONS,
       });
     } catch (err: any) {
       console.error('[riasec/questions]', err?.message);
@@ -163,6 +169,7 @@ export function createRiasecRouter(deps: RiasecAiDeps) {
         interest: pack.interest,
         seed: pack.seed,
         data: pack.questions.map(publicQuestion),
+        ...PROFILE_SECTIONS,
       });
     } catch (err: any) {
       console.error('[riasec/generate]', err?.message);
@@ -190,6 +197,34 @@ export function createRiasecRouter(deps: RiasecAiDeps) {
     } catch (err: any) {
       console.error('[riasec/score]', err?.message);
       res.status(500).json({ error: 'Could not score RIASEC answers.' });
+    }
+  });
+
+  /**
+   * Parts 2 and 3 of the test: scores the psychology and technical answers and runs the career-field model
+   * (random forest on RIASEC + psychology + technical, src/ml/profileForest.ts) with the rules behind it.
+   */
+  router.post('/profile', optionalAuth(), (req, res) => {
+    try {
+      const { riasecPct = {}, psych = {}, tech = {} } = req.body || {};
+      const letters = ['R', 'I', 'A', 'S', 'E', 'C'];
+      if (!letters.every((l) => riasecPct?.[l] !== null && riasecPct?.[l] !== '' && Number.isFinite(Number(riasecPct?.[l])))) {
+        return res.status(400).json({ error: 'riasecPct needs a 0-100 value for R, I, A, S, E and C.' });
+      }
+      const missing = missingProfileAnswers(psych, tech);
+      if (missing.length) return res.status(400).json({ error: 'Please answer every psychology and technical question.', missing });
+      const psychPct = scorePsych(psych);
+      const techPct = scoreTech(tech);
+      const riasec = Object.fromEntries(letters.map((l) => [l, Math.max(0, Math.min(100, Number(riasecPct[l])))]));
+      const input = { riasecPct: riasec, psychPct, techPct };
+      const { fields, model } = predictFields(input, 3);
+      const proba = Object.fromEntries(Object.entries(predictProba(profileFeatures(input))).map(([k, v]) => [k, Math.round(v * 1000) / 1000]));
+      const info = profileForestInfo();
+      res.json({ data: { psychPct, techPct, fields, proba, model,
+        method: `Random forest (${info.params.trees} trees) on O*NET 31.0 occupations; cross-validated accuracy ${Math.round(info.metrics.accuracy * 100)}%, right field in the top 3 ${Math.round(info.metrics.top3 * 100)}% of the time.` } });
+    } catch (err: any) {
+      console.error('[riasec/profile]', err?.message);
+      res.status(500).json({ error: 'Could not score the psychology and technical parts.' });
     }
   });
 

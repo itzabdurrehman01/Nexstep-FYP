@@ -20,6 +20,7 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { careerRoute, ROUTE_MAX, studentTrade } from '../services/streamRoutes.js';
 import { careerFitModelInfo, rankDegreesForTrade } from '../ml/careerFitModel.js';
+import { classifyJobField } from '../ml/jobFieldModel.js';
 import { catalogDegrees } from '../services/catalog.service.js';
 import { pool, query, queryOne } from './db.js';
 import { requireAuth } from './auth.middleware.js';
@@ -123,6 +124,8 @@ export interface StudentSignals {
   skills: string[];
   bestMarks: number;       // best of matric / inter %
   targetCareer: string | null;
+  /** Career-field probabilities from the random forest (interest + psychology + technical test), if taken. */
+  fieldProba?: Record<string, number> | null;
 }
 
 export async function loadStudentSignals(userId: string): Promise<StudentSignals> {
@@ -133,7 +136,7 @@ export async function loadStudentSignals(userId: string): Promise<StudentSignals
   await ensureClassScopeSchema().catch(() => {});
   const params: any[] = [userId];
   const scope = classClause(params, isLevel(p?.education_level) ? p.education_level : undefined);
-  const quiz = await queryOne<any>(`SELECT code FROM quiz_results WHERE user_id = $1${scope} ORDER BY created_at DESC LIMIT 1`, params).catch(() => null);
+  const quiz = await queryOne<any>(`SELECT code, full_scores->'result'->'profile'->'proba' AS proba FROM quiz_results WHERE user_id = $1${scope} ORDER BY created_at DESC LIMIT 1`, params).catch(() => null);
   const skills = await query<any>(`SELECT name FROM user_skills WHERE user_id = $1${scope}`, params).catch(() => []);
   const fromQuiz = String(quiz?.code || '').toUpperCase().replace(/[^RIASEC]/g, '');
   const fromProfile = String(p?.top_riasec_cluster || '').toUpperCase().replace(/[^RIASEC]/g, '');
@@ -144,6 +147,7 @@ export async function loadStudentSignals(userId: string): Promise<StudentSignals
     skills: skills.map((s: any) => s.name),
     bestMarks: Math.max(Number(p?.matric_pct) || 0, Number(p?.fsc_pct) || 0),
     targetCareer: p?.target_career || null,
+    fieldProba: quiz?.proba && typeof quiz.proba === 'object' ? quiz.proba : null,
   };
 }
 
@@ -153,7 +157,32 @@ const INTEREST_MISSING = 18;
 const MARKS_FIT = { missing: 8, above: 15, meets: 13, close: 9, stretch: 5, far: 2 } as const;
 
 
-function interestFit(student: StudentSignals, code: string) {
+const careerFieldCache = new Map<string, string>();
+/** The NexStep field of a career (IT & Software, Health & Medicine, …) from its title, by the job-field classifier. */
+export function careerField(title: string): string {
+  const key = String(title || '').trim().toLowerCase();
+  let f = careerFieldCache.get(key);
+  if (!f) { f = classifyJobField(title).field; careerFieldCache.set(key, f); }
+  return f;
+}
+/** Share of the interest score that comes from the career-field model when the student took all three parts. */
+export const FIELD_MODEL_SHARE = 0.3;
+
+function interestFit(student: StudentSignals, code: string, title = '') {
+  const base = codeFit(student, code);
+  const proba = student.fieldProba;
+  if (!proba || !student.riasec || !title) return base;
+  const field = careerField(title);
+  const best = Math.max(...Object.values(proba).map(Number).filter(Number.isFinite), 0);
+  if (!(best > 0)) return base;
+  const p = Number(proba[field]) || 0;
+  const fieldScore = (p / best) * INTEREST_MAX; // the student's most likely field gets full marks
+  const score = Math.round((1 - FIELD_MODEL_SHARE) * base.score + FIELD_MODEL_SHARE * fieldScore);
+  const note = `${base.note} Your interest, personality and technical test puts ${field} at ${Math.round(p * 100)}% for you.`;
+  return { ...base, score, note, field, fieldProbability: Math.round(p * 1000) / 1000 };
+}
+
+function codeFit(student: StudentSignals, code: string) {
   const c = String(code || '').toUpperCase();
   if (!student.riasec) return { score: INTEREST_MISSING, matched: [] as string[], note: 'Take the interest quiz to match careers to what you enjoy.' };
   const weights = [3, 2, 1];
@@ -219,7 +248,7 @@ export function matchCareer(student: StudentSignals, career: ReturnType<typeof c
   // DAE students: the trade (route, up to TRADE_ROUTE_MAX) weighs more and interests a little less.
   const routeMax = routeInfo.max ?? ROUTE_MAX;
   const interestMax = INTEREST_MAX - (routeMax - ROUTE_MAX);
-  const rawInterest = interestFit(student, career.riasecCode);
+  const rawInterest = interestFit(student, career.riasecCode, career.title);
   const interest = { ...rawInterest, score: Math.round(rawInterest.score * interestMax / INTEREST_MAX) };
   const stream = { score: routeInfo.points, note: routeInfo.summary };
   const have = career.requiredSkills.filter((s) => hasSkill(student.skills, s));
