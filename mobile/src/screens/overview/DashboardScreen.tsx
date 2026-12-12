@@ -50,17 +50,21 @@ export function DashboardScreen({ onNavigate }: Props) {
   const [interviews, setInterviews] = useState<any[]>([]);
   const [placement, setPlacement] = useState<{ completed: boolean } | null>(null);
   const [serverReadiness, setServerReadiness] = useState<number | null>(null);
+  // DAE / TEVTA students: degrees that fit their trade (career-fit model, same as the website).
+  const [degreeFit, setDegreeFit] = useState<{ trade: string; data: { id: string; name: string; fitPct: number; daeRoute: boolean; reason: string }[] } | null>(null);
 
   const loadData = useCallback(async () => {
     try {
-      const [p, m, rm, iv, tests, progress] = await Promise.all([
+      const [p, m, rm, iv, tests, progress, deg] = await Promise.all([
         fetchProfile(),
         apiClient.get('/api/career-ai/matches', { params: { sort: 'balanced' } }).then(({ data }) => data).catch(() => null),
         fetchRoadmap().catch(() => null),
         fetchInterviews().catch(() => []),
         apiClient.get('/api/mock-test/options').then(({ data }) => data).catch(() => null),
         apiClient.get('/api/progress').then(({ data }) => data).catch(() => null),
+        apiClient.get('/api/career-ai/degrees').then(({ data }) => data).catch(() => null),
       ]);
+      setDegreeFit(deg?.trade && Array.isArray(deg.data) && deg.data.length ? deg : null);
       setServerReadiness(typeof progress?.current?.readinessScore === 'number' ? progress.current.readinessScore : null);
       setProfile(p);
       setPlacement(tests?.placement ?? null);
@@ -239,6 +243,24 @@ export function DashboardScreen({ onNavigate }: Props) {
               <Text style={{ color: Colors.primary, fontSize: FontSize.xs }}>{m.score}% match</Text>
             </View>
           ))}
+        </Card>
+      )}
+
+      {/* Degrees that fit a DAE trade */}
+      {degreeFit && (
+        <Card dark={dark} style={styles.block}>
+          <View style={styles.rowBetween}>
+            {sectionTitle(ur ? `آپ کے DAE ${degreeFit.trade} کے لیے موزوں ڈگریاں` : `Degrees that fit your DAE ${degreeFit.trade}`)}
+          </View>
+          {degreeFit.data.slice(0, 3).map((d, i) => (
+            <View key={d.id} style={[styles.careerItem, { backgroundColor: c.surface2 }]}>
+              <Text style={{ color: c.muted, fontSize: FontSize.xs }}>#{i + 1}{d.daeRoute ? '  ·  DAE route' : ''}</Text>
+              <Text style={{ color: c.text, fontWeight: FontWeight.semibold }}>{d.name}</Text>
+              <Text style={{ color: Colors.primary, fontSize: FontSize.xs }}>{d.fitPct}% fit</Text>
+              <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{d.reason}</Text>
+            </View>
+          ))}
+          <Text style={{ color: c.muted, fontSize: 11 }}>Fit from NexStep's career-fit model (O*NET 31.0 knowledge ratings). Check each university's DAE quota and merit before applying.</Text>
         </Card>
       )}
 
