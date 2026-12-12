@@ -6,7 +6,8 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity } from 'react-native';
 import { Globe, Calculator, CheckCircle2, Award, Info, GraduationCap, FileCheck2 } from 'lucide-react-native';
 import { useTheme } from '../../context/ThemeContext';
-import { FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
+import { Colors, FontSize, FontWeight, Radius, Spacing, Fonts } from '../../utils/theme';
+import { passingPercentProblem } from '../../auth/accountRules';
 import { Card } from '../../components/Card';
 import { SelectField, SampleDataNotice } from '../../components/SelectField';
 import { apiClient } from '../../api/client';
@@ -31,8 +32,12 @@ export function TransnationalScreen() {
   const [aGrades, setAGrades] = useState<Record<string, string>>({ sub1: 'A*', sub2: 'A', sub3: 'B' });
   const [oPct, setOPct] = useState('85');
   const [convertedScore, setConvertedScore] = useState<string | null>(null);
+  const [oError, setOError] = useState('');
 
   const handleCalculateIbcc = () => {
+    const problem = passingPercentProblem(oPct, 'O-Level equivalent', 'olevel');
+    setOError(problem || '');
+    if (problem) { setConvertedScore(null); return; }
     const s1 = GRADE_VALUES[aGrades.sub1] || 75;
     const s2 = GRADE_VALUES[aGrades.sub2] || 75;
     const s3 = GRADE_VALUES[aGrades.sub3] || 75;
@@ -105,6 +110,7 @@ export function TransnationalScreen() {
           <Calculator size={16} color="#fff" />
           <Text style={{ color: '#fff', fontWeight: FontWeight.bold, fontSize: FontSize.sm }}>Calculate IBCC Score</Text>
         </TouchableOpacity>
+        {!!oError && <Text style={{ color: Colors.danger, fontSize: FontSize.xs }}>{oError}</Text>}
         <Text style={{ color: c.muted, fontSize: FontSize.xs }}>Calculation is local, no network call required.</Text>
 
         {convertedScore && (

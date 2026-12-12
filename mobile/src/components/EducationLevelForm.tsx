@@ -5,7 +5,7 @@ import { saveEducation, updateProfile, fetchProfile } from '../api/careers';
 import { useLanguage } from '../context/LanguageContext';
 import { useTheme } from '../context/ThemeContext';
 import { Colors, FontSize, FontWeight, Radius, Spacing } from '../utils/theme';
-import { percentProblem } from '../auth/accountRules';
+import { percentProblem, passingPercentProblem } from '../auth/accountRules';
 import { passProblem } from '../utils/passMarks';
 import { InstitutionField } from './InstitutionField';
 
@@ -86,7 +86,7 @@ export function EducationLevelForm({ initialLevel, initialStream, initialInstitu
   const save = async () => {
     if (!canSave) return;
     const marksProblem = percentProblem(matricPct, isUr ? 'میٹرک فیصد' : 'Matric %') || percentProblem(fscPct, isUr ? 'ایف ایس سی فیصد' : 'FSc %')
-      || percentProblem(entryTestScore, isUr ? 'اینٹری ٹیسٹ' : 'Entry test score')
+      || passingPercentProblem(entryTestScore, isUr ? 'اینٹری ٹیسٹ' : 'Entry test score', 'entryTest')
       || passProblem(level, { matricPct, fscPct });
     if (marksProblem) { setError(marksProblem); Alert.alert(isUr ? 'نمبر چیک کریں' : 'Check your marks', marksProblem); return; }
     setBusy(true);

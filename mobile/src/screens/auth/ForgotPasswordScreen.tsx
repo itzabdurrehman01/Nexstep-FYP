@@ -15,7 +15,7 @@ export function ForgotPasswordScreen({ onNavigateLogin }: { onNavigateLogin: () 
   const { colors: c } = useTheme();
   const [email, setEmail] = useState('');
   const [emailTouched, setEmailTouched] = useState(false);
-  const emailError = emailTouched && email.trim() ? emailProblem(email) ?? undefined : undefined;
+  const emailError = emailTouched && email.trim() ? emailProblem(email, { anyProvider: true }) ?? undefined : undefined;
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [code, setCode] = useState('');

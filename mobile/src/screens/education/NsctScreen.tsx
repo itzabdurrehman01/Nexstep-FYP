@@ -12,6 +12,7 @@ import { apiClient } from '../../api/client';
 import { fetchProfile } from '../../api/careers';
 import { SelectField } from '../../components/SelectField';
 import { INDUS_URL } from '../skills/IndusTechScreen';
+import { passResult } from '../../auth/accountRules';
 
 const GREEN = '#0f7a58';
 
@@ -251,6 +252,7 @@ export function NsctScreen({ onNavigate }: { onNavigate?: (route: string) => voi
         <View style={card}>
           <Text style={styles.kicker}>{result.auto ? 'TIME IS UP — YOUR RESULT' : 'YOUR RESULT'}</Text>
           <Text style={{ color: c.text, fontSize: 28, fontWeight: FontWeight.extrabold }}>{result.correct} / {result.total} <Text style={{ color: c.muted, fontSize: FontSize.lg }}>({score}%)</Text></Text>
+          {(() => { const outcome = passResult(score, 'NSCT'); return <Text style={{ color: outcome.passed ? GREEN : '#dc2626', fontWeight: FontWeight.bold }}>{outcome.label} · pass mark {outcome.passMark}%</Text>; })()}
           <P muted>Time used {mmss(result.seconds)} · No negative marking, as in the real NSCT.</P>
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <TouchableOpacity onPress={() => { leave(); start(); }} style={styles.btnSolid}><Text style={styles.btnSolidText}>New test</Text></TouchableOpacity>
@@ -453,7 +455,7 @@ export function NsctScreen({ onNavigate }: { onNavigate?: (route: string) => voi
                   <Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>{h.programme} · {h.subject === 'full' ? 'Full mock' : h.subject === 'core' ? 'Section I' : h.subject === 'domain' ? 'Section II' : h.subject}</Text>
                   <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{new Date(h.createdAt).toLocaleDateString()} · {mmss(h.seconds || 0)}</Text>
                 </View>
-                <Text style={{ color: GREEN, fontWeight: FontWeight.bold }}>{h.correct}/{h.total} ({pct(h.correct, h.total)}%)</Text>
+                <Text style={{ color: passResult(pct(h.correct, h.total), 'NSCT').passed ? GREEN : '#dc2626', fontWeight: FontWeight.bold }}>{h.correct}/{h.total} ({pct(h.correct, h.total)}%) · {passResult(pct(h.correct, h.total), 'NSCT').label}</Text>
               </View>
             ))}
           </View>

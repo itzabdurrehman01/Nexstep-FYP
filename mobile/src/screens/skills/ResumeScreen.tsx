@@ -199,7 +199,7 @@ export function ResumeScreen() {
   };
   const exportPdf = async () => {
     const p = data.personal;
-    const problem = (p.email && !parseEmail(p.email).ok ? parseEmail(p.email).error : null) || phoneProblem(p.phone);
+    const problem = (p.email && !parseEmail(p.email, { anyProvider: true }).ok ? parseEmail(p.email, { anyProvider: true }).error : null) || phoneProblem(p.phone);
     if (problem) { setPrintError(`Fix your contact details first: ${problem}`); return; }
     setPrintError(''); setExporting(true);
     try {
@@ -213,7 +213,7 @@ export function ResumeScreen() {
   if (!loaded) return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: c.bg }}><ActivityIndicator color={GREEN} /></View>;
 
   const { personal, objective, education, experience, skills, projects, certifications } = data;
-  const emailError = personal.email && !parseEmail(personal.email).ok ? parseEmail(personal.email).error : null;
+  const emailError = personal.email && !parseEmail(personal.email, { anyProvider: true }).ok ? parseEmail(personal.email, { anyProvider: true }).error : null;
   const phoneError = phoneProblem(personal.phone);
   const input = [styles.input, { color: c.text, borderColor: c.border, backgroundColor: c.bg }];
   const card = [styles.card, { backgroundColor: c.surface, borderColor: c.border }];

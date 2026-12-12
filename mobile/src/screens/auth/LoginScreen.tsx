@@ -20,7 +20,7 @@ export function LoginScreen({ onNavigateRegister, onNavigateForgot }: Props) {
   const { colors: c } = useTheme();
   const [email, setEmail] = useState('');
   const [emailTouched, setEmailTouched] = useState(false);
-  const emailError = emailTouched && email.trim() ? emailProblem(email) ?? undefined : undefined;
+  const emailError = emailTouched && email.trim() ? emailProblem(email, { anyProvider: true }) ?? undefined : undefined;
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -30,7 +30,7 @@ export function LoginScreen({ onNavigateRegister, onNavigateForgot }: Props) {
     setLoading(true);
     setError('');
     try {
-      const parsed = parseGmail(email);
+      const parsed = parseGmail(email, { anyProvider: true });
       if (!parsed.ok) throw new Error(parsed.error);
       const checked = await checkGmail(parsed.email, 'signin');
       if (!checked.ok) throw new Error(checked.error);

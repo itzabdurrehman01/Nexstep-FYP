@@ -14,6 +14,7 @@ import { fetchProfile } from '../../api/careers';
 import { normalizeStream, streamsForLevel } from '../../config/access';
 import { apiClient } from '../../api/client';
 import { SourceStamp, formatDay } from '../../components/SourceStamp';
+import { passingPercentProblem } from '../../auth/accountRules';
 
 const GRADE_OPTIONS = [
   { value: '90', label: 'A* (90% Marks)' },
@@ -36,6 +37,7 @@ export function FscMapperScreen({ onNavigate }: Props) {
   const [interests, setInterests] = useState('');
   const [calcResult, setCalcResult] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [marksError, setMarksError] = useState('');
   const [expandedTest, setExpandedTest] = useState<string | null>(null);
   const [tests, setTests] = useState<any[]>([]);
   const [aLevelGrades, setALevelGrades] = useState(['90', '90', '90']);
@@ -66,6 +68,9 @@ export function FscMapperScreen({ onNavigate }: Props) {
   const ibccMarks = Math.round((ibccPct / 100) * 1100);
 
   const handleCalculateMerit = async () => {
+    const problem = passingPercentProblem(fscPct, 'FSc percentage', 'fscUniversity') || passingPercentProblem(entryTestScore, 'Entry test score', 'entryTest');
+    setMarksError(problem || '');
+    if (problem) return;
     setLoading(true);
     try {
       const { data } = await apiClient.post('/api/calculate-fsc', {
@@ -128,6 +133,7 @@ export function FscMapperScreen({ onNavigate }: Props) {
           <Calculator size={16} color="#fff" />
           <Text style={styles.primaryBtnText}>{loading ? 'Calculating Merit Score...' : 'Match Eligible Careers & Merit Cutoffs'}</Text>
         </TouchableOpacity>
+        {!!marksError && <Text style={{ color: Colors.danger, fontSize: FontSize.xs, marginTop: Spacing.xs }}>{marksError}</Text>}
       </Card>
 
       {/* IBCC Cambridge A-Level equivalence */}

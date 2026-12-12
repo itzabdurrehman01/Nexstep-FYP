@@ -19,7 +19,7 @@ import { InstitutionField } from '../../components/InstitutionField';
 import { Field, SectionHeader, TagInput } from '../../components/ProfileFormParts';
 import { normalizeStream, normalizeProvince, streamsForLevel } from '../../config/access';
 import { careerSuggestionsForLevel, skillSuggestionsForLevel } from '../../config/classSuggestions';
-import { amountProblem, cleanPersonName, nameProblem, percentProblem, phoneProblem } from '../../auth/accountRules';
+import { amountProblem, cleanPersonName, nameProblem, passingPercentProblem, phoneProblem } from '../../auth/accountRules';
 
 const GREEN = '#0f7a58';
 const PROVINCE_OPTIONS = [
@@ -129,8 +129,8 @@ export function OnboardingScreen({ onNavigate }: { onNavigate?: (route: string) 
     const problem = (!form.city.trim() && 'Enter your city.')
       || (!normalizeProvince(form.province) && 'Select your province / region.')
       || phoneProblem(form.phone)
-      || percentProblem(form.matricPct, 'Matric percentage')
-      || percentProblem(form.fscPct, 'FSc percentage')
+      || passingPercentProblem(form.matricPct, 'Matric percentage')
+      || passingPercentProblem(form.fscPct, 'FSc percentage', 'fsc')
       || amountProblem(form.monthlyIncome, 'Family monthly income', 10_000_000)
       || amountProblem(form.budgetAnnualPkr, 'Annual budget');
     if (problem) { setSaveState('idle'); setNotice({ tone: 'error', title: 'Check your details', message: problem }); return; }
