@@ -46,6 +46,16 @@ function ProfileResults({ profile, ur }: { profile: any; ur: boolean }) {
       <Text style={styles.overline}>{ur ? 'AI ماڈل (رینڈم فاریسٹ)' : 'AI MODEL (RANDOM FOREST)'}</Text>
       <Text style={{ color: c.text, fontSize: FontSize.lg, fontWeight: FontWeight.semibold }}>{ur ? 'آپ کے لیے موزوں کیریئر شعبے' : 'Career fields that fit you'}</Text>
       <Text style={{ color: c.muted, fontSize: FontSize.xs, lineHeight: 17 }}>{ur ? 'دلچسپی، نفسیات اور تکنیکی ٹیسٹ تینوں کو ملا کر۔ ' : 'From all three parts: interests, psychology and technical. '}{profile.method}</Text>
+      {profile.confidence?.level === 'close' && (
+        <View style={styles.warn} accessibilityRole="alert">
+          <AlertCircle size={15} color="#855413" />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={{ color: '#855413', fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>{ur ? 'قریبی مقابلہ' : 'Close call'}</Text>
+            {profile.confidence.reasons.map((r: any) => <Text key={r.en} style={{ color: '#855413', fontSize: FontSize.sm, lineHeight: 19 }}>{ur ? r.ur : r.en}</Text>)}
+            {!!profile.confidence.tip && <Text style={{ color: '#855413', fontSize: FontSize.sm, lineHeight: 19 }}>{ur ? profile.confidence.tip.ur : profile.confidence.tip.en}</Text>}
+          </View>
+        </View>
+      )}
       {profile.fields.map((f: any, i: number) => (
         <View key={f.field} style={[styles.recBox, { backgroundColor: i === 0 ? '#ecfdf5' : c.surface2, gap: 6 }]}>
           <View style={styles.between}>
