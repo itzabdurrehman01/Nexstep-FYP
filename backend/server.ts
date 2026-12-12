@@ -70,6 +70,7 @@ import { liveDataAdminRouter, liveDataCron, liveDataPublicRouter } from './src/r
 import { ensureLiveDataSchema, listEntryTests } from './src/services/liveData.service.js';
 import { generateCounselingResponse } from './src/services/aiCounselorEngine.js';
 import { STAGE_LABELS, STAGE_LISTS, stageForLevel, universityOptions } from './src/data/institutions.js';
+import { passingPercentProblem, scoresProblem } from './src/utils/accountValidation.js';
 
 dotenv.config();
 
@@ -1253,6 +1254,8 @@ const GRADE8_SUBJECTS = [
 
 app.post('/api/analyze-grade8', (req, res) => {
   const { mathMarks = 70, scienceMarks = 70, englishMarks = 70, computerMarks = 70 } = req.body;
+  const failed = scoresProblem([[mathMarks, 'Mathematics'], [scienceMarks, 'General Science'], [englishMarks, 'English'], [computerMarks, 'Computer / Arts']], 'grade8');
+  if (failed) return res.status(400).json({ error: failed, code: 'MARKS_BELOW_PASS' });
   const m = parseFloat(mathMarks) || 0;
   const s = parseFloat(scienceMarks) || 0;
   const e = parseFloat(englishMarks) || 0;
@@ -1410,6 +1413,10 @@ app.post('/api/analyze-matric', (req, res) => {
     urdu: Number(subjectsIn.urdu) || 0,
   };
   const { totalPercentage, biseBoard = 'FBISE' } = body;
+  // Blank subjects arrive as 0 and are skipped, as in the analysis below.
+  const failed = scoresProblem([[totalPercentage, 'Total Matric percentage']], 'matric')
+    || scoresProblem(Object.entries(subjectMarks).filter(([, n]) => n > 0).map(([name, n]) => [n, name.charAt(0).toUpperCase() + name.slice(1)]), 'subject');
+  if (failed) return res.status(400).json({ error: failed, code: 'MARKS_BELOW_PASS' });
   const rules = boardRules(String(biseBoard));
   const pct = parseFloat(totalPercentage) || 0;
   const sci = subjectMarks.biology;
@@ -1522,6 +1529,9 @@ app.post('/api/calculate-transnational', (req, res) => {
 });
 
 app.post('/api/calculate-fsc', async (req, res) => {
+  const b = req.body || {};
+  const failed = passingPercentProblem(b.fscPct, 'FSc percentage', 'fscUniversity') || passingPercentProblem(b.entryTestScore, 'Entry test score', 'entryTest');
+  if (failed) return res.status(400).json({ error: failed, code: 'MARKS_BELOW_PASS' });
   try {
     res.json(await personalizedCareerMatches(req.body || {}));
   } catch (err: any) {

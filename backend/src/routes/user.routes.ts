@@ -25,7 +25,7 @@ import { passProblem } from '../services/passMarks.js';
 import { Router, Request, Response } from 'express';
 import { pool, query, queryOne } from './db.js';
 import { clerkClient } from '@clerk/express';
-import { nameProblem, cleanPersonName, phoneProblem, percentProblem, amountProblem } from '../utils/accountValidation.js';
+import { nameProblem, cleanPersonName, phoneProblem, percentProblem, passingPercentProblem, amountProblem } from '../utils/accountValidation.js';
 import { requireAuth, invalidateUserCache } from './auth.middleware.js';
 import { loadEducation } from './education.routes.js';
 import { classClause, classHistory, currentLevel, ensureClassScopeSchema, requestClass } from '../services/classScope.js';
@@ -288,7 +288,7 @@ router.put('/profile', async (req: Request, res: Response) => {
       ('phone' in b ? phoneProblem(b.phone) : null)
       || percentProblem(b.marks?.matricPct ?? b.matricPct ?? b.matric_pct, 'Matric percentage')
       || percentProblem(b.marks?.fscPct ?? b.fscPct ?? b.fsc_pct, 'FSc percentage')
-      || percentProblem(b.marks?.entryTestScore ?? b.entryTestScore ?? b.entry_test_score, 'Entry test score')
+      || passingPercentProblem(b.marks?.entryTestScore ?? b.entryTestScore ?? b.entry_test_score, 'Entry test score', 'entryTest')
       || amountProblem(b.familyMonthlyIncomePkr ?? b.family_monthly_income_pkr ?? b.monthlyIncomePkr, 'Family monthly income', 10_000_000)
       || amountProblem(b.budgetAnnualPkr ?? b.budget_annual_pkr, 'Annual budget')
       || (typeof b.firstName === 'string' && b.firstName.trim() ? nameProblem(cleanPersonName(b.firstName), 'First name') : null)

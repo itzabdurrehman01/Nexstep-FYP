@@ -27,7 +27,7 @@
 import { Router, Request, Response } from 'express';
 import { pool, query, queryOne } from './db.js';
 import { requireAuth } from './auth.middleware.js';
-import { percentProblem } from '../utils/accountValidation.js';
+import { percentProblem, passingPercentProblem } from '../utils/accountValidation.js';
 import { passProblem } from '../services/passMarks.js';
 import { assessRecord, FraudBlockedError, type Assessment } from '../ml/fraudCheck.js';
 
@@ -311,8 +311,9 @@ educationRouter.put('/', async (req, res) => {
     }
 
     const marks = req.body?.marks || {};
-    for (const [value, label] of [[marks.matricPct ?? req.body?.matricPct, 'Matric percentage'], [marks.fscPct ?? req.body?.fscPct, 'FSc percentage'], [marks.entryTestScore ?? req.body?.entryTestScore, 'Entry test score']] as const) {
-      const problem = percentProblem(value, label);
+    for (const [value, label, kind] of [[marks.matricPct ?? req.body?.matricPct, 'Matric percentage', 'matric'], [marks.fscPct ?? req.body?.fscPct, 'FSc percentage', 'fsc'], [marks.entryTestScore ?? req.body?.entryTestScore, 'Entry test score', 'entryTest']] as const) {
+      // Matric / FSc pass marks depend on the class, so passProblem below decides them; the entry test has its own pass mark.
+      const problem = kind === 'entryTest' ? passingPercentProblem(value, label, kind) : percentProblem(value, label);
       if (problem) return res.status(400).json({ error: problem, code: 'MARKS_INVALID' });
     }
     // A failed result cannot unlock the class that follows it.
