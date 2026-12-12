@@ -9,7 +9,7 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { optionalAuth, requireAuth } from './auth.middleware.js';
 import { queryOne } from './db.js';
 import { PSYCH_QUESTIONS, PSYCH_TRAITS, TECH_AREAS, publicTechnical, scorePsych, scoreTech, missingProfileAnswers } from '../data/profileQuestions.js';
-import { predictFields, predictProba, profileFeatures, profileForestInfo } from '../ml/profileForest.js';
+import { predictFields, predictProba, profileFeatures, profileForestInfo, resultConfidence } from '../ml/profileForest.js';
 import {
   buildRiasecPack,
   scoreRiasecAnswers,
@@ -220,7 +220,7 @@ export function createRiasecRouter(deps: RiasecAiDeps) {
       const { fields, model } = predictFields(input, 3);
       const proba = Object.fromEntries(Object.entries(predictProba(profileFeatures(input))).map(([k, v]) => [k, Math.round(v * 1000) / 1000]));
       const info = profileForestInfo();
-      res.json({ data: { psychPct, techPct, fields, proba, model,
+      res.json({ data: { psychPct, techPct, fields, proba, model, confidence: resultConfidence(input, fields),
         method: `Random forest (${info.params.trees} trees) on O*NET 31.0 occupations; cross-validated accuracy ${Math.round(info.metrics.accuracy * 100)}%, right field in the top 3 ${Math.round(info.metrics.top3 * 100)}% of the time.` } });
     } catch (err: any) {
       console.error('[riasec/profile]', err?.message);

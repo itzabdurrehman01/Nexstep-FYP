@@ -104,3 +104,43 @@ export const profileForestInfo = () => ({
   version: M.modelVersion, builtAt: M.builtAt, kind: M.kind, params: M.params, classes: M.classes, metrics: M.metrics, dataset: M.dataset,
 });
 export const profileForestParity = () => M.parity;
+
+/** Spread of a part's 0–100 scores, in percentage points (standard deviation). */
+const spread = (o: Record<string, number | undefined>) => {
+  const v = Object.values(o).map(Number).filter(Number.isFinite);
+  if (!v.length) return 0;
+  const mu = v.reduce((a, b) => a + b, 0) / v.length;
+  return Math.sqrt(v.reduce((a, b) => a + (b - mu) ** 2, 0) / v.length);
+};
+/** Below this spread a part has no clear strongest area (the model compares a student's own six scores). */
+export const EVEN_SPREAD = 10;
+/** Top two fields closer than this (probability) are a close call. */
+export const CLOSE_GAP = 0.1;
+
+export interface ResultConfidence { level: 'clear' | 'close'; gap: number; reasons: { en: string; ur: string }[]; tip: { en: string; ur: string } | null }
+
+/**
+ * Whether the result is clear or a close call, and why. The model looks at which of a student's six scores in each
+ * part are strongest, so a part answered almost the same everywhere tells it little, and two fields within
+ * CLOSE_GAP of each other are not a clear pick.
+ */
+export function resultConfidence(p: StudentProfile, fields: { probability: number }[]): ResultConfidence {
+  const gap = Math.round(((fields[0]?.probability ?? 0) - (fields[1]?.probability ?? 0)) * 1000) / 1000;
+  const reasons: { en: string; ur: string }[] = [];
+  if (spread(p.riasecPct) < EVEN_SPREAD) reasons.push({ en: 'You rated all six interest types about the same.', ur: 'آپ نے چھے دلچسپیوں کو تقریباً ایک جیسا درجہ دیا۔' });
+  if (spread(p.psychPct) < EVEN_SPREAD) reasons.push({ en: 'Your psychology answers were about the same for every trait.', ur: 'نفسیات کے سوالات میں آپ کے جواب ہر خوبی کے لیے تقریباً ایک جیسے تھے۔' });
+  const tech = Object.values(p.techPct).map(Number);
+  if (tech.length && tech.every((v) => v === tech[0])) {
+    reasons.push(tech[0] >= 100
+      ? { en: 'You got every technical question right, so that part cannot show which area is your strongest.', ur: 'آپ نے تمام تکنیکی سوال درست کیے، اس لیے یہ حصہ نہیں بتا سکتا کہ آپ کس شعبے میں سب سے مضبوط ہیں۔' }
+      : { en: 'Your technical score was the same in every area, so that part cannot show which area is your strongest.', ur: 'ہر تکنیکی شعبے میں آپ کا اسکور ایک جیسا تھا، اس لیے یہ حصہ نہیں بتا سکتا کہ آپ کس میں سب سے مضبوط ہیں۔' });
+  }
+  if (gap < CLOSE_GAP && fields.length > 1) {
+    reasons.unshift({ en: `Your top two fields are only ${Math.round(gap * 100)} points apart.`, ur: `آپ کے پہلے دو شعبوں میں صرف ${Math.round(gap * 100)} پوائنٹس کا فرق ہے۔` });
+  }
+  const close = gap < CLOSE_GAP;
+  return {
+    level: close ? 'close' : 'clear', gap, reasons: close ? reasons : [],
+    tip: close ? { en: 'Both fields could suit you. For a sharper result, retake the quiz and use "Strongly agree" and "Strongly disagree" where you feel strongly.', ur: 'دونوں شعبے آپ کے لیے موزوں ہو سکتے ہیں۔ زیادہ واضح نتیجے کے لیے کوئز دوبارہ دیں اور جہاں آپ کی رائے پکی ہو وہاں "بالکل متفق" یا "بالکل متفق نہیں" چنیں۔' } : null,
+  };
+}

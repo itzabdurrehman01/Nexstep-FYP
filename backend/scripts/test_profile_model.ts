@@ -78,3 +78,18 @@ test('a career code that repeats a letter ("RCR") counts and names it once', () 
   assert.equal((f('RCR').note.match(/Realistic/g) || []).length, 1, f('RCR').note);
   assert.ok(f('RCR').score <= f('RC').score + 1, 'a repeated letter does not add points');
 });
+
+test('an even profile or a near tie is reported as a close call, a clear profile is not', async () => {
+  const { resultConfidence } = await import('../src/ml/profileForest.js');
+  const clear = predictFields(profiles.business);
+  assert.equal(resultConfidence(profiles.business, clear.fields).level, 'clear');
+  // Like a real result: everything rated high, every technical question right.
+  const even = { riasecPct: { R: 100, I: 84, A: 64, S: 76, E: 80, C: 84 }, psychPct: { detail: 75, innovation: 75, leadership: 50, empathy: 50, stress: 75, cooperation: 50 }, techPct: { logical: 100, numerical: 100, verbal: 100, spatial: 100, mechanical: 100, computing: 100 } };
+  const c = resultConfidence(even, [{ probability: 0.329 }, { probability: 0.285 }]);
+  assert.equal(c.level, 'close');
+  assert.ok(c.reasons.some((r) => /4 points apart/.test(r.en)), JSON.stringify(c.reasons));
+  assert.ok(c.reasons.some((r) => /every technical question right/.test(r.en)));
+  assert.ok(c.tip && /Strongly agree/.test(c.tip.en));
+  const flat = resultConfidence({ ...even, riasecPct: { R: 60, I: 62, A: 58, S: 60, E: 61, C: 59 } }, [{ probability: 0.2 }, { probability: 0.18 }]);
+  assert.ok(flat.reasons.some((r) => /all six interest types/.test(r.en)));
+});
