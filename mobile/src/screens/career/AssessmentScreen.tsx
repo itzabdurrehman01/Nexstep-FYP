@@ -1,16 +1,17 @@
 /**
  * Interest quiz — same flow, wording, scoring and saved result as the website's QuizTab.jsx:
- * intro → 30 RIASEC statements (Back / Next, auto-advance) → result with the career cluster,
+ * intro → 30 RIASEC statements, 12 psychology statements and 12 technical questions (Back / Next, auto-advance)
+ * → result with the career cluster, the random-forest career fields with their rules,
  * cluster bars, "Fields that suit you" for the student's class, all study areas and top matches.
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import {
   AlertCircle, ArrowRight, Briefcase, CheckCircle2, ChevronLeft, ChevronRight, Clock, Cog, HeartHandshake,
-  Laptop, ListChecks, Palette, RotateCcw, Scale, Sparkles, Stethoscope, Wrench,
+  Laptop, ListChecks, Palette, RotateCcw, Scale, Sparkles, Stethoscope, Wrench, Brain, Cpu,
 } from 'lucide-react-native';
 import type { LucideIcon } from 'lucide-react-native';
-import { fetchCareerMatches, fetchProfile, fetchQuizResults, fetchRiasecQuestions, saveQuizResult, updateProfile } from '../../api/careers';
+import { fetchCareerMatches, fetchProfile, fetchQuizPack, fetchQuizResults, saveQuizResult, scoreQuizProfile, updateProfile } from '../../api/careers';
 import { isPageAllowedForLevel, LEVEL_BY_ID } from '../../config/access';
 import { AREAS, LIKERT, RECOMMENDATIONS, RIASEC_TYPES, recommendationGroup, scoreQuiz, type QuizResult } from '../../config/interestQuiz';
 import { NAV_ITEMS } from '../../config/navigation';
@@ -28,6 +29,57 @@ function Bar({ value, color = '#179068' }: { value: number; color?: string }) {
   return <View style={{ height: 8, borderRadius: 4, backgroundColor: c.surface2, overflow: 'hidden' }}><View style={{ height: '100%', width: `${value}%`, backgroundColor: color }} /></View>;
 }
 
+type Kind = 'riasec' | 'psych' | 'tech';
+const SECTION: Record<Kind, { en: string; ur: string }> = {
+  riasec: { en: 'Part 1 of 3 · Interests (Holland RIASEC)', ur: 'حصہ 1 از 3 · دلچسپیاں (RIASEC)' },
+  psych: { en: 'Part 2 of 3 · Psychology (how you work)', ur: 'حصہ 2 از 3 · نفسیات (آپ کا انداز)' },
+  tech: { en: 'Part 3 of 3 · Technical (one right answer)', ur: 'حصہ 3 از 3 · تکنیکی (ایک درست جواب)' },
+};
+
+/** Parts 2 and 3: the psychology and technical profile and the random-forest career fields with their rules. */
+function ProfileResults({ profile, ur }: { profile: any; ur: boolean }) {
+  const { colors: c } = useTheme();
+  if (!profile?.fields?.length) return null;
+  const label = (map: any, k: string) => (ur ? map?.[k]?.ur : map?.[k]?.en) || k;
+  return (
+    <View style={[styles.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+      <Text style={styles.overline}>{ur ? 'AI ماڈل (رینڈم فاریسٹ)' : 'AI MODEL (RANDOM FOREST)'}</Text>
+      <Text style={{ color: c.text, fontSize: FontSize.lg, fontWeight: FontWeight.semibold }}>{ur ? 'آپ کے لیے موزوں کیریئر شعبے' : 'Career fields that fit you'}</Text>
+      <Text style={{ color: c.muted, fontSize: FontSize.xs, lineHeight: 17 }}>{ur ? 'دلچسپی، نفسیات اور تکنیکی ٹیسٹ تینوں کو ملا کر۔ ' : 'From all three parts: interests, psychology and technical. '}{profile.method}</Text>
+      {profile.fields.map((f: any, i: number) => (
+        <View key={f.field} style={[styles.recBox, { backgroundColor: i === 0 ? '#ecfdf5' : c.surface2, gap: 6 }]}>
+          <View style={styles.between}>
+            <Text style={{ color: i === 0 ? '#0e4f3c' : c.text, fontWeight: FontWeight.semibold, fontSize: FontSize.sm, flex: 1 }}>{i + 1}. {f.field}</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{Math.round(f.probability * 100)}%</Text>
+          </View>
+          <Bar value={Math.round(f.probability * 100)} />
+          {f.rules?.length > 0 && (
+            <Text style={{ color: i === 0 ? '#0e4f3c' : c.muted, fontSize: FontSize.xs, lineHeight: 17 }}>
+              {ur ? 'قاعدہ: اگر ' : 'Rule: IF '}
+              {f.rules.slice(0, 3).map((r: any) => `${ur ? r.ur : r.en} ${r.high ? (ur ? 'زیادہ' : 'is high') : (ur ? 'کم' : 'is low')}`).join(ur ? ' اور ' : ' AND ')}
+              {ur ? ` تو ${f.field} — ${f.votes} درختوں کا ووٹ` : ` THEN ${f.field} — ${f.votes} of the trees vote for it`}
+            </Text>
+          )}
+        </View>
+      ))}
+      <View style={styles.row}><Brain size={16} color={Colors.primary} /><Text style={{ color: c.text, fontWeight: FontWeight.semibold, fontSize: FontSize.sm }}>{ur ? 'نفسیات' : 'Psychology'}</Text></View>
+      {Object.entries(profile.psychPct || {}).sort((a: any, b: any) => b[1] - a[1]).map(([k, v]: any) => (
+        <View key={k} style={{ gap: 4 }}>
+          <View style={styles.between}><Text style={{ color: c.text, fontSize: FontSize.xs }}>{label(profile.traits, k)}</Text><Text style={{ color: c.muted, fontSize: FontSize.xs }}>{v}%</Text></View>
+          <Bar value={v} color="#7c5cc4" />
+        </View>
+      ))}
+      <View style={styles.row}><Cpu size={16} color={Colors.primary} /><Text style={{ color: c.text, fontWeight: FontWeight.semibold, fontSize: FontSize.sm }}>{ur ? 'تکنیکی صلاحیت' : 'Technical aptitude'}</Text></View>
+      {Object.entries(profile.techPct || {}).sort((a: any, b: any) => b[1] - a[1]).map(([k, v]: any) => (
+        <View key={k} style={{ gap: 4 }}>
+          <View style={styles.between}><Text style={{ color: c.text, fontSize: FontSize.xs }}>{label(profile.areas, k)}</Text><Text style={{ color: c.muted, fontSize: FontSize.xs }}>{v}% {ur ? 'درست' : 'right'}</Text></View>
+          <Bar value={v} color="#3f6f65" />
+        </View>
+      ))}
+    </View>
+  );
+}
+
 interface Props { onDone: () => void; forceStart?: boolean; onNavigate?: (route: string) => void; /** Called once the result is saved (unlocks the rest of the app). */ onSaved?: () => void }
 
 export function AssessmentScreen({ onDone, forceStart, onNavigate, onSaved }: Props) {
@@ -37,7 +89,8 @@ export function AssessmentScreen({ onDone, forceStart, onNavigate, onSaved }: Pr
   const [profile, setProfile] = useState<any>(null);
   const [phase, setPhase] = useState<'loading' | 'intro' | 'quiz' | 'result'>('loading');
   const [attempt, setAttempt] = useState(0);
-  const [questions, setQuestions] = useState<any[]>([]);
+  const [questions, setQuestions] = useState<{ kind: Kind; q: any }[]>([]);
+  const [packMeta, setPackMeta] = useState<{ traits: any; areas: any }>({ traits: {}, areas: {} });
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [result, setResult] = useState<QuizResult | null>(null);
@@ -57,9 +110,15 @@ export function AssessmentScreen({ onDone, forceStart, onNavigate, onSaved }: Pr
   const beginQuiz = useCallback(async (nextAttempt: number, p: any) => {
     setPhase('loading'); setError('');
     try {
-      const qs = await fetchRiasecQuestions(nextAttempt, quizOpts(p));
-      if (!qs.length) throw new Error('empty');
-      setQuestions(qs.slice(0, 30)); setAnswers({}); setStep(0); setPhase('quiz');
+      const pack = await fetchQuizPack(nextAttempt, quizOpts(p));
+      if (!pack.riasec.length) throw new Error('empty');
+      setQuestions([
+        ...pack.riasec.slice(0, 30).map((q) => ({ kind: 'riasec' as Kind, q })),
+        ...pack.psychology.map((q) => ({ kind: 'psych' as Kind, q })),
+        ...pack.technical.map((q) => ({ kind: 'tech' as Kind, q })),
+      ]);
+      setPackMeta({ traits: pack.traits, areas: pack.areas });
+      setAnswers({}); setStep(0); setPhase('quiz');
     } catch {
       setError(ur ? 'سوالات لوڈ نہیں ہو سکے۔' : 'Could not load quiz questions.');
       setPhase('intro');
@@ -88,20 +147,31 @@ export function AssessmentScreen({ onDone, forceStart, onNavigate, onSaved }: Pr
   }, [phase, savedAt]);
 
   const current = questions[step];
-  const answered = current ? answers[current.id] != null : false;
+  const keyOf = (s: { kind: Kind; q: any }) => `${s.kind}:${s.q.id}`;
+  const answered = current ? answers[keyOf(current)] != null : false;
   const pct = Math.round((Object.keys(answers).length / Math.max(questions.length, 1)) * 100);
 
   const answer = (value: number) => {
-    setAnswers((a) => ({ ...a, [current.id]: value }));
+    setAnswers((a) => ({ ...a, [keyOf(current)]: value }));
     setTimeout(() => setStep((s) => Math.min(questions.length - 1, s + 1)), 180);
   };
 
   const finish = async () => {
-    const missing = questions.findIndex((q) => answers[q.id] == null);
+    const missing = questions.findIndex((s) => answers[keyOf(s)] == null);
     if (missing >= 0) { setStep(missing); setError(ur ? 'براہ کرم تمام سوالات کے جواب دیں۔' : 'Please answer every question — this one was skipped.'); return; }
     setError('');
-    const r = scoreQuiz(answers, questions);
-    setResult(r); setPhase('result'); setSaving(true);
+    const part = (kind: Kind) => Object.fromEntries(questions.filter((s) => s.kind === kind).map((s) => [s.q.id, answers[keyOf(s)]]));
+    const riasecQs = questions.filter((s) => s.kind === 'riasec').map((s) => s.q);
+    const r: QuizResult & { profile?: any } = scoreQuiz(part('riasec'), riasecQs);
+    setSaving(true);
+    // Parts 2 and 3: the server scores them (it keeps the technical answer key) and runs the career-field model.
+    if (questions.some((s) => s.kind === 'psych') && questions.some((s) => s.kind === 'tech')) {
+      try {
+        const profileResult = await scoreQuizProfile({ riasecPct: r.riasecPct, psych: part('psych'), tech: part('tech') });
+        if (profileResult) r.profile = { ...profileResult, traits: packMeta.traits, areas: packMeta.areas };
+      } catch { /* the RIASEC result still stands */ }
+    }
+    setResult(r); setPhase('result');
     const rec = RECOMMENDATIONS[recommendationGroup(level)][r.ranked[0]];
     const interest = `${r.code} - ${r.code.split('').map((l) => RIASEC_TYPES[l].en).join(', ')}`;
     try {
@@ -109,7 +179,7 @@ export function AssessmentScreen({ onDone, forceStart, onNavigate, onSaved }: Pr
         code: r.code,
         topTrait: `${RIASEC_TYPES[r.code[0]].en} · ${AREAS[r.ranked[0]].en}`,
         streamRecommendation: rec.title,
-        fullScores: { version: 2, level, stream: quizOpts(profile).stream, source: 'api', result: r, answers: { riasec: answers, subject: {} } },
+        fullScores: { version: 3, level, stream: quizOpts(profile).stream, source: 'api', result: r, answers: { riasec: part('riasec'), subject: {}, psych: part('psych'), tech: part('tech') } },
       });
       await updateProfile({ topRiasecCluster: interest });
       onSaved?.();
@@ -128,7 +198,7 @@ export function AssessmentScreen({ onDone, forceStart, onNavigate, onSaved }: Pr
   return (
     <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.row}><ListChecks size={22} color={Colors.primary} /><Text style={[styles.title, { color: c.text }]}>{ur ? 'دلچسپی کوئز' : 'Interest quiz'}</Text></View>
-      <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>{ur ? '30 سوالات — آپ کی جماعت اور دلچسپی کے مطابق (Gemini)۔ نتیجہ نمبروں کے ساتھ ملا کر کیریئر تجویز کرتا ہے۔' : '30 questions tailored to your class and interests (Gemini when available), then combined with your marks.'}</Text>
+      <Text style={{ color: c.muted, fontSize: FontSize.sm, lineHeight: 20 }}>{ur ? 'تین حصے: 30 دلچسپی کے سوالات، 12 نفسیات، 12 تکنیکی — پھر AI ماڈل موزوں شعبے بتاتا ہے اور نمبروں کے ساتھ ملا کر کیریئر تجویز کرتا ہے۔' : 'Three parts: 30 interest statements, 12 on psychology and 12 technical questions. An AI model then picks the fields that fit you, combined with your marks.'}</Text>
 
       {!!error && <View style={styles.warn} accessibilityRole="alert"><AlertCircle size={15} color="#855413" /><Text style={{ color: '#855413', fontSize: FontSize.sm, flex: 1 }}>{error}</Text></View>}
 
@@ -137,8 +207,8 @@ export function AssessmentScreen({ onDone, forceStart, onNavigate, onSaved }: Pr
       ) : phase === 'intro' ? (
         <View style={card}>
           {([
-            [ListChecks, ur ? '30 سوالات' : '30 questions', ur ? 'ہر کلسٹر کے 5 سوال — Realistic سے Conventional' : 'Five questions for each cluster, from Realistic to Conventional'],
-            [Clock, ur ? 'تقریباً 5 منٹ' : 'About 5 minutes', ur ? 'نتیجہ پروفائل میں محفوظ ہوتا ہے' : 'Your result is saved on your profile'],
+            [ListChecks, ur ? '54 سوالات، 3 حصے' : '54 questions, 3 parts', ur ? 'دلچسپیاں (RIASEC)، نفسیات، تکنیکی صلاحیت' : 'Interests (RIASEC), psychology and technical aptitude'],
+            [Clock, ur ? 'تقریباً 10 منٹ' : 'About 10 minutes', ur ? 'نتیجہ پروفائل میں محفوظ ہوتا ہے' : 'Your result is saved on your profile'],
             [Sparkles, ur ? 'ذاتی رہنمائی' : 'Personal next steps', level ? `${ur ? 'برائے' : 'For'} ${levelName}` : (ur ? 'آپ کی جماعت کے مطابق' : 'Matched to your class')],
           ] as [LucideIcon, string, string][]).map(([I, t, d]) => (
             <View key={t} style={[styles.tile, { backgroundColor: c.surface2 }]}>
@@ -147,21 +217,29 @@ export function AssessmentScreen({ onDone, forceStart, onNavigate, onSaved }: Pr
               <Text style={{ color: c.muted, fontSize: FontSize.xs, marginTop: 2 }}>{d}</Text>
             </View>
           ))}
-          <Text style={{ color: c.text, fontSize: FontSize.sm, lineHeight: 20 }}>{ur ? 'کوئی جواب صحیح یا غلط نہیں — وہی چنیں جو آپ کے بارے میں سچ ہو۔' : 'There are no right or wrong answers — choose what is true for you, not what others expect.'}</Text>
+          <Text style={{ color: c.text, fontSize: FontSize.sm, lineHeight: 20 }}>{ur ? 'پہلے دو حصوں میں کوئی جواب صحیح یا غلط نہیں — وہی چنیں جو آپ کے بارے میں سچ ہو۔ تیسرے حصے کے ہر سوال کا ایک درست جواب ہے۔' : 'In the first two parts there are no right or wrong answers — choose what is true for you. Each question in the third part has one right answer.'}</Text>
           <TouchableOpacity onPress={() => void beginQuiz(attempt, profile)} style={styles.primary}><Text style={styles.primaryText}>{ur ? 'کوئز شروع کریں' : 'Start the quiz'}</Text><ChevronRight size={16} color="#fff" /></TouchableOpacity>
           {!!profile?.topRiasecCluster && <TouchableOpacity onPress={() => void beginQuiz(attempt, profile)} style={[styles.ghost, { borderColor: c.border }]}><RotateCcw size={16} color={c.text} /><Text style={{ color: c.text, fontWeight: FontWeight.medium }}>{ur ? 'دلچسپی تبدیل کریں' : 'Change my interest'}</Text></TouchableOpacity>}
         </View>
       ) : phase === 'quiz' && current ? (
         <View style={card}>
           <View style={styles.between}>
-            <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{ur ? 'ہالینڈ RIASEC' : 'Holland RIASEC'}</Text>
+            <Text style={{ color: c.muted, fontSize: FontSize.xs, flex: 1 }}>{ur ? SECTION[current.kind].ur : SECTION[current.kind].en}</Text>
             <Text style={{ color: c.muted, fontSize: FontSize.xs }}>{ur ? 'سوال' : 'Question'} {step + 1} / {questions.length}</Text>
           </View>
           <Bar value={pct} />
-          <Text style={{ color: c.text, fontSize: FontSize.lg, fontWeight: FontWeight.semibold, lineHeight: 26 }}>{ur ? current.textUr : current.textEn}</Text>
-          <View style={{ gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel="How much do you agree?">
-            {LIKERT.map((o) => {
-              const sel = answers[current.id] === o.value;
+          <Text style={{ color: c.text, fontSize: FontSize.lg, fontWeight: FontWeight.semibold, lineHeight: 26 }}>{ur ? current.q.textUr : current.q.textEn}</Text>
+          <View style={{ gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel={current.kind === 'tech' ? 'Choose one answer' : 'How much do you agree?'}>
+            {current.kind === 'tech' ? (current.q.options || []).map((o: any, i: number) => {
+              const sel = answers[keyOf(current)] === i;
+              return (
+                <TouchableOpacity key={i} onPress={() => answer(i)} accessibilityRole="radio" accessibilityState={{ checked: sel }}
+                  style={[styles.option, { borderColor: sel ? Colors.primary : c.border, backgroundColor: sel ? (Colors.primary + '18') : 'transparent' }]}>
+                  <Text style={{ color: sel ? '#0e4f3c' : c.text, fontSize: FontSize.sm, fontWeight: FontWeight.medium }}>{ur ? o.ur : o.en}</Text>
+                </TouchableOpacity>
+              );
+            }) : LIKERT.map((o) => {
+              const sel = answers[keyOf(current)] === o.value;
               return (
                 <TouchableOpacity key={o.value} onPress={() => answer(o.value)} accessibilityRole="radio" accessibilityState={{ checked: sel }}
                   style={[styles.option, { borderColor: sel ? Colors.primary : c.border, backgroundColor: sel ? (Colors.primary + '18') : 'transparent' }]}>
@@ -204,6 +282,8 @@ export function AssessmentScreen({ onDone, forceStart, onNavigate, onSaved }: Pr
               </View>
             ))}
           </View>
+
+          <ProfileResults profile={(result as any).profile} ur={ur} />
 
           <Text style={{ color: c.text, fontSize: FontSize.base, fontWeight: FontWeight.semibold }}>
             {ur ? 'آپ کے لیے موزوں شعبے' : 'Fields that suit you'}{level ? <Text style={{ color: c.muted, fontWeight: FontWeight.normal }}> — {ur ? 'برائے' : 'for'} {levelName}</Text> : null}
