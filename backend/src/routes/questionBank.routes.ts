@@ -3,6 +3,8 @@
  *   Admin (requireAdmin, mounted at /api/admin/question-bank):
  *     GET  /                — questions per test (AI-written and other)
  *     POST /:testId/top-up  — add up to 20 checked Gemini questions to one test
+ *     GET  /suspects         — questions whose student answers suggest a wrong key
+ *     POST /questions/:id/retire — take one question out of use
  *     POST /fill            — start a background job (about 4.5 minutes) that fills the emptiest tests;
  *                             returns at once, so no long request can lose its answer. One job at a time.
  *   Cron (CRON_SECRET): GET /api/cron/question-bank — daily top-up of the emptiest tests
@@ -10,13 +12,23 @@
 import crypto from 'node:crypto';
 import { Router, type Request, type Response } from 'express';
 import { waitUntil } from '@vercel/functions';
-import { bankStatus, claimFillJob, fillJobStatus, finishFillJob, topUpAll, topUpTest, type Generate } from '../services/aiQuestionBank.js';
+import { bankStatus, claimFillJob, fillJobStatus, finishFillJob, retireQuestion, suspectQuestions, topUpAll, topUpTest, type Generate } from '../services/aiQuestionBank.js';
 
 export function createQuestionBankAdminRouter(deps: { generate: Generate; geminiEnabled: () => boolean }) {
   const router = Router();
   router.get('/', async (_req, res) => {
     try { res.json({ data: await bankStatus(), aiEnabled: deps.geminiEnabled(), job: await fillJobStatus() }); }
     catch (err: any) { console.error('[question-bank] status', err?.message); res.status(500).json({ error: 'Could not load the question bank.' }); }
+  });
+  router.get('/suspects', async (_req, res) => {
+    try { res.json({ data: await suspectQuestions() }); }
+    catch (err: any) { console.error('[question-bank] suspects', err?.message); res.status(500).json({ error: 'Could not check the answer keys.' }); }
+  });
+  router.post('/questions/:id/retire', async (req, res) => {
+    try {
+      if (!(await retireQuestion(String(req.params.id)))) return res.status(404).json({ error: 'Question not found or already retired.' });
+      res.json({ data: { id: req.params.id, retired: true } });
+    } catch (err: any) { console.error('[question-bank] retire', err?.message); res.status(500).json({ error: 'Could not retire the question.' }); }
   });
   // Fill in the background: the job outlives this request (Vercel waitUntil) and stops before the 5-minute limit.
   router.post('/fill', async (_req, res) => {
