@@ -4,6 +4,7 @@ import { LEVELS, LEVEL_BY_ID, streamsForLevel, normalizeStream } from '../../con
 import { InstitutionPicker } from '../common/SearchableSelect.jsx';
 import { SaveNotice } from '../common/SaveNotice.jsx';
 import { percentProblem } from '../../auth/accountRules.js';
+import { passProblem } from '../../utils/passMarks.js';
 
 const NEXT = { class8: 'class9', class9: 'class10', class10: 'class11', class11: 'class12', class12: 'university', dae: 'university', university: null };
 const DURATION = { dae: 36 };
@@ -105,7 +106,9 @@ export function EducationLevelForm({ initial, lang = 'en', onSaved, submitLabel,
   const fscRequired = ['class12', 'university'].includes(level);
   // University students have already sat their entry test, so the score is required there.
   const entryRequired = level === 'university';
-  const canSave = level && (!streams.length || stream) && institution.trim() && startedAt && (!custom || promotionDate)
+  // Pass criteria (40% pass mark; 45% Intermediate for university): a failed result cannot select the class.
+  const failNote = level ? passProblem(level, { matricPct, fscPct }) : null;
+  const canSave = !failNote && level && (!streams.length || stream) && institution.trim() && startedAt && (!custom || promotionDate)
     && (!needsMatric || Number(matricPct) > 0)
     && (!fscRequired || Number(fscPct) > 0)
     && (!entryRequired || String(entryTestScore).trim() !== '');
@@ -126,7 +129,8 @@ export function EducationLevelForm({ initial, lang = 'en', onSaved, submitLabel,
     }
     const marksProblem = percentProblem(matricPct, 'Matric percentage')
       || percentProblem(fscPct, 'FSc percentage')
-      || percentProblem(entryTestScore, 'Entry test score');
+      || percentProblem(entryTestScore, 'Entry test score')
+      || passProblem(level, { matricPct, fscPct });
     if (marksProblem) {
       setNotice({ tone: 'error', title: 'Check your marks', message: marksProblem });
       return;
@@ -265,6 +269,11 @@ export function EducationLevelForm({ initial, lang = 'en', onSaved, submitLabel,
                 <input type="number" min={1} max={100} step="0.1" required={fscRequired} value={fscPct} onChange={(e) => setFscPct(e.target.value)}
                   className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-white" />
               </label>
+            )}
+            {failNote && (
+              <p role="alert" className="sm:col-span-3 flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />{failNote}
+              </p>
             )}
             {needsEntry && (
               <label className="block space-y-1">
