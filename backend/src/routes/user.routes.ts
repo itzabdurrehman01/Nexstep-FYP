@@ -21,6 +21,7 @@
  *  POST /api/quiz-results
  * ─────────────────────────────────────────────────────────────────────────────
  */
+import { passProblem } from '../services/passMarks.js';
 import { Router, Request, Response } from 'express';
 import { pool, query, queryOne } from './db.js';
 import { clerkClient } from '@clerk/express';
@@ -293,6 +294,15 @@ router.put('/profile', async (req: Request, res: Response) => {
       || (typeof b.firstName === 'string' && b.firstName.trim() ? nameProblem(cleanPersonName(b.firstName), 'First name') : null)
       || (typeof b.lastName === 'string' && b.lastName.trim() ? nameProblem(cleanPersonName(b.lastName), 'Last name') : null);
     if (problem) return res.status(400).json({ error: problem, code: 'PROFILE_INVALID' });
+    // Marks edited on the profile must still pass for the class the student is in.
+    const hasMarks = ['matricPct', 'matric_pct', 'fscPct', 'fsc_pct'].some((k) => k in b) || b.marks;
+    if (hasMarks) {
+      const cur = await queryOne<any>(`SELECT education_level FROM profiles WHERE user_id = $1`, [uid]);
+      const failed = passProblem(cur?.education_level, {
+        matricPct: b.marks?.matricPct ?? b.matricPct ?? b.matric_pct, fscPct: b.marks?.fscPct ?? b.fscPct ?? b.fsc_pct,
+      });
+      if (failed) return res.status(400).json({ error: failed, code: 'MARKS_BELOW_PASS' });
+    }
 
     const sets: string[] = [];
     const vals: any[] = [uid];

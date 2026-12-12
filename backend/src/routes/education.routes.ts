@@ -28,6 +28,7 @@ import { Router, Request, Response } from 'express';
 import { pool, query, queryOne } from './db.js';
 import { requireAuth } from './auth.middleware.js';
 import { percentProblem } from '../utils/accountValidation.js';
+import { passProblem } from '../services/passMarks.js';
 import { assessRecord, FraudBlockedError, type Assessment } from '../ml/fraudCheck.js';
 
 // ── Levels ───────────────────────────────────────────────────────────────────
@@ -314,6 +315,9 @@ educationRouter.put('/', async (req, res) => {
       const problem = percentProblem(value, label);
       if (problem) return res.status(400).json({ error: problem, code: 'MARKS_INVALID' });
     }
+    // A failed result cannot unlock the class that follows it.
+    const failed = passProblem(level, { matricPct: marks.matricPct ?? req.body?.matricPct, fscPct: marks.fscPct ?? req.body?.fscPct });
+    if (failed) return res.status(400).json({ error: failed, code: 'MARKS_BELOW_PASS' });
     const pct = (v: unknown) => {
       const n = Number(v);
       return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null;
