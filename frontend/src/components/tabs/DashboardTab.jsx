@@ -59,6 +59,17 @@ export function DashboardTab({ profile, onNavigate, lang }) {
   };
   useEffect(() => { loadMatches(); }, [profile]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // DAE / TEVTA students: degrees that fit their trade, from NexStep's career-fit model (O*NET knowledge profiles).
+  const [degreeFit, setDegreeFit] = useState(null);
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/career-ai/degrees', { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (alive) setDegreeFit(d?.trade && Array.isArray(d.data) && d.data.length ? d : null); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [profile]);
+
   const topCareers = useMemo(() => matches.slice(0, 3).map((row) => ({
     ...(row.career || {}),
     score: Math.round(Number(row.score) || 0),
@@ -389,6 +400,37 @@ export function DashboardTab({ profile, onNavigate, lang }) {
                   </li>
                 ))}
               </ol>
+            </motion.section>
+          )}
+
+          {/* ── Degrees that fit a DAE trade ── */}
+          {degreeFit && (
+            <motion.section variants={reveal} className="dash-panel">
+              <div className="dash-panel-head">
+                <h2>{lang === 'ur' ? `آپ کے DAE ${degreeFit.trade} کے لیے موزوں ڈگریاں` : `Degrees that fit your DAE ${degreeFit.trade}`}</h2>
+                {can('degreeCareer') && <button type="button" onClick={() => onNavigate('degreeCareer')} className="dash-more">All degrees <ArrowRight className="w-3.5 h-3.5" /></button>}
+              </div>
+              <ol className="dash-careers">
+                {degreeFit.data.slice(0, 3).map((d, i) => (
+                  <li key={d.id}>
+                    <div className="dash-career-row">
+                      <span className="dash-rank">{String(i + 1).padStart(2, '0')}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="dash-career-title">{d.name}</p>
+                        <p className="dash-career-meta">
+                          {d.daeRoute && <span className="dash-chip is-have mr-1.5"><Check className="w-3 h-3" />DAE route</span>}
+                          {d.reason}
+                        </p>
+                      </div>
+                      <div className="dash-career-score">
+                        <b>{d.fitPct}%</b>
+                        <Bar pct={d.fitPct} tone={i === 0 ? 'green' : 'ink'} />
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              <p className="text-xs text-[color:var(--ns-text-subtle)] mt-2">Fit worked out by NexStep's career-fit model from O*NET 31.0 knowledge ratings (U.S. Department of Labor). Check each university's DAE quota and merit before applying.</p>
             </motion.section>
           )}
 
