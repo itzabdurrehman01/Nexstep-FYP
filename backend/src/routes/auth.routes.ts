@@ -80,10 +80,10 @@ async function releaseOrphanClerkUser(email: string): Promise<void> {
 }
 
 router.post('/check-gmail', async (req: Request, res: Response) => {
-  const parsed = parseGmail(req.body?.email);
-  if ('error' in parsed) return res.status(400).json({ error: parsed.error, code: parsed.code });
-
   const purpose = String(req.body?.purpose || 'signin').toLowerCase();
+  // Only new accounts must use an allowed provider. Existing accounts on other domains can still sign in and reset.
+  const parsed = parseGmail(req.body?.email, { anyProvider: purpose !== 'signup' });
+  if ('error' in parsed) return res.status(400).json({ error: parsed.error, code: parsed.code });
   const clerk = await lookupClerkGmail(parsed.email);
   const exists = await localAccountExists(parsed.email);
   const passwordEnabled = clerk?.passwordEnabled ?? true;

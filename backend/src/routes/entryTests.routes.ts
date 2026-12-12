@@ -42,6 +42,7 @@ import { SERVED } from '../services/aiQuestionBank.js';
 import { liveModel } from '../ml/trainers.js';
 import { expectedScore, pickAdaptive, type IrtParams } from '../ml/irtModel.js';
 import { aggregateFor, canonicalProgram, chanceFor, ensureMeritSchema, institutionType, rowWeights } from '../services/merit.service.js';
+import { entryTestKindForProgramme, passingPercentProblem, passResult } from '../utils/accountValidation.js';
 
 export const entryTestsRouter = Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -173,6 +174,10 @@ entryTestsRouter.post('/merit-cutoffs/calculator', async (req: Request, res: Res
     }
     const prog = canonicalProgram(programKeyword);
     if (!prog) return res.status(400).json({ error: 'Choose a programme.' });
+    const failed = (marks.matricPct != null ? passingPercentProblem(marks.matricPct, 'Matric') : null)
+      || (marks.fscPct != null ? passingPercentProblem(marks.fscPct, 'FSc', type === 'university' ? 'fscUniversity' : 'fsc') : null)
+      || (marks.testPct != null ? passingPercentProblem(marks.testPct, 'Entry test score', entryTestKindForProgramme(prog)) : null);
+    if (failed) return res.status(400).json({ error: failed, code: 'MARKS_BELOW_PASS' });
     // "latest" (or blank) = each institution's most recent merit.
     const yr = String(req.body?.year || 'latest').trim();
     const latest = !yr || yr === 'latest';
@@ -345,7 +350,10 @@ entryTestsRouter.post('/mock-test/:sessionId/finish', requireAuth(), async (req:
     const uid = req.user!.id;
     const session = await queryOne<any>(`SELECT * FROM mock_test_sessions WHERE id=$1 AND user_id=$2`, [sessionId, uid]);
     if (!session) return res.status(404).json({ error: 'Session not found' });
-    if (session.completed_at) return res.json({ message: 'Already completed', score: session.score_pct });
+    if (session.completed_at) {
+      const done = passResult(session.score_pct, session.test_type);
+      return res.json({ message: 'Already completed', score: session.score_pct, scorePct: session.score_pct, passMark: done.passMark, passed: done.passed });
+    }
 
     await pool.query('DELETE FROM mock_test_answers WHERE session_id=$1', [sessionId]);
 
@@ -379,7 +387,10 @@ entryTestsRouter.post('/mock-test/:sessionId/finish', requireAuth(), async (req:
       [correct, incorrect, skipped, scorePct, timeTakenSecs || null, sessionId]
     );
 
-    res.json({ correct, incorrect, skipped, total, scorePct, message: scorePct >= 70 ? 'Excellent! Above merit benchmark.' : scorePct >= 50 ? 'Good — keep practising.' : 'Needs improvement. Review weak chapters.' });
+    const outcome = passResult(scorePct, session.test_type);
+    const advice = scorePct >= 70 ? 'Excellent! Above merit benchmark.' : outcome.passed ? 'Passed — keep practising to reach the 70% merit benchmark.' : 'Needs improvement. Review weak chapters.';
+    res.json({ correct, incorrect, skipped, total, scorePct, passMark: outcome.passMark, passed: outcome.passed,
+      message: advice });
   } catch (err: any) {
     { console.error('[api]', 'Could not finish session', err?.message); res.status(500).json({ error: 'Could not finish session' }); }
   }

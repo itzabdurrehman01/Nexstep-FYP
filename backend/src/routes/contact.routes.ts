@@ -50,7 +50,7 @@ contactRouter.post('/', optionalAuth(), async (req: Request, res: Response) => {
   const message = text(req.body?.message, 5000);
   const website = text(req.body?.website, 200); // hidden field: bots fill it in
 
-  const problem = nameProblem(name, 'Name') || emailProblem(email)
+  const problem = nameProblem(name, 'Name') || emailProblem(email, { anyProvider: true })
     || (subject.length < 3 ? 'Add a short subject (at least 3 characters).' : null)
     || (message.length < 10 ? 'Write your message (at least 10 characters).' : null);
   if (problem) return res.status(400).json({ error: problem });
