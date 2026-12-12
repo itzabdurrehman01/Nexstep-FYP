@@ -6,7 +6,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator, TextInput, Linking, FlatList, RefreshControl } from 'react-native';
 import { Briefcase, BriefcaseBusiness, Building2, MapPin, Search, CheckCircle2, Bookmark, ArrowRight, Clock, ExternalLink, DollarSign, RefreshCw, AlertTriangle } from 'lucide-react-native';
-import { fetchJobs } from '../../api/careers';
+import { fetchJobsWithFields, sendJobFieldFeedback } from '../../api/careers';
 import { addBookmark, createApplication, fetchApplications, fetchBookmarks, removeBookmark } from '../../api/features';
 import { SelectField, SampleDataNotice } from '../../components/SelectField';
 import { FontSize, FontWeight, Radius, Spacing } from '../../utils/theme';
@@ -19,7 +19,7 @@ const GREEN = '#0f7a58';
 type Job = {
   id: string; title: string; company: string; type: string; location: string; city?: string; salary: string; description: string;
   requirements: string[]; applyUrl: string; officialUrl: string; deadline?: string; sourceName?: string; verificationStatus?: string; isSample?: boolean;
-  expiresAt?: string | null; sourcePageUrl?: string | null; retrievedAt?: string | null;
+  expiresAt?: string | null; sourcePageUrl?: string | null; retrievedAt?: string | null; field?: string; fieldSource?: string;
 };
 
 /** Same field mapping and fallbacks as the website's toJobListing. */
@@ -58,14 +58,17 @@ export function JobsScreen() {
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState('All');
   const [filterCity, setFilterCity] = useState('All');
+  const [filterField, setFilterField] = useState('All');
+  const [fields, setFields] = useState<string[]>([]);
   const [applied, setApplied] = useState<string[]>([]);
   const [saved, setSaved] = useState<string[]>([]);
 
   const load = useCallback(async () => {
     setFetchError('');
     try {
-      const [data, apps, marks] = await Promise.all([fetchJobs(), fetchApplications().catch(() => []), fetchBookmarks().catch(() => [])]);
-      setJobs(data.map(toListing));
+      const [data, apps, marks] = await Promise.all([fetchJobsWithFields(), fetchApplications().catch(() => []), fetchBookmarks().catch(() => [])]);
+      setJobs(data.jobs.map(toListing));
+      setFields(data.fields);
       setApplied(apps.map((a: any) => String(a.targetId || a.id)));
       setSaved(marks.map((b: any) => String(b.id)));
     } catch {
@@ -81,10 +84,18 @@ export function JobsScreen() {
     return [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([city, n]) => ({ value: city, label: city, hint: `${n} ${n === 1 ? 'job' : 'jobs'}` }));
   }, [jobs]);
 
+  // Fields come from NexStep's job-field model (or corrections students taught it).
+  const fieldOptions = useMemo(() => {
+    const m = new Map<string, number>();
+    jobs.forEach((j) => { if (j.field) m.set(j.field, (m.get(j.field) || 0) + 1); });
+    return [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([f, n]) => ({ value: f, label: f, hint: `${n} ${n === 1 ? 'job' : 'jobs'}` }));
+  }, [jobs]);
+
   const q = search.toLowerCase();
   const filtered = jobs.filter((j) => (j.title.toLowerCase().includes(q) || j.company.toLowerCase().includes(q))
     && (filterType === 'All' || j.type === filterType)
-    && (filterCity === 'All' || cityOf(j).toLowerCase() === filterCity.toLowerCase()));
+    && (filterCity === 'All' || cityOf(j).toLowerCase() === filterCity.toLowerCase())
+    && (filterField === 'All' || j.field === filterField));
 
   const apply = (job: Job) => {
     void Linking.openURL(job.applyUrl);
@@ -122,6 +133,7 @@ export function JobsScreen() {
         </TouchableOpacity>
         <SelectField value={filterType} onChange={setFilterType} options={typeOptions} allLabel="All types" searchPlaceholder="Search type…" />
         <SelectField value={filterCity} onChange={setFilterCity} options={cityOptions} allLabel="All cities" searchPlaceholder="Search city…" />
+        {fieldOptions.length > 0 && <SelectField value={filterField} onChange={setFilterField} options={fieldOptions} allLabel="All fields" searchPlaceholder="Search field…" />}
       </View>
       <IndusLink section="jobs" />
       <SampleDataNotice show={jobs.some((j) => j.isSample)} />
@@ -168,6 +180,7 @@ export function JobsScreen() {
             <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={styles.type}>{job.type}</Text>
+                {job.field ? <FieldTag job={job} fields={fields} color={c.muted} /> : null}
                 <Text style={{ color: c.text, fontSize: FontSize.base, fontWeight: FontWeight.bold }}>{job.title}</Text>
                 <View style={styles.inline}><Building2 size={13} color={c.muted} /><Text style={{ color: c.text, fontSize: FontSize.xs, fontWeight: FontWeight.semibold }}>{job.company}</Text></View>
                 <View style={styles.inline}><CheckCircle2 size={12} color={GREEN} /><Text style={{ color: c.muted, fontSize: 11 }}>{[job.sourceName, job.verificationStatus].filter(Boolean).join(' • ') || 'Source not listed'}</Text></View>
@@ -212,6 +225,36 @@ export function JobsScreen() {
         );
       }}
     />
+  );
+}
+
+/** The job's field; "Wrong field?" lets a student choose the right one so the model learns. */
+function FieldTag({ job, fields, color }: { job: Job; fields: string[]; color: string }) {
+  const [pick, setPick] = useState('');
+  const [state, setState] = useState<'' | 'open' | 'thanks' | 'signin' | 'error'>('');
+  const send = async (field: string) => {
+    setPick(field);
+    try { await sendJobFieldFeedback(job.id, field); setState('thanks'); }
+    catch (e: any) { setState(e?.response?.status === 401 ? 'signin' : 'error'); }
+  };
+  return (
+    <View style={{ gap: 4 }}>
+      <View style={styles.inline}>
+        <View style={[styles.chip, { borderColor: '#cfe3d8', backgroundColor: 'rgba(16,185,129,0.08)' }]}><Text style={{ color: GREEN, fontSize: 11, fontWeight: FontWeight.semibold }}>{job.field}</Text></View>
+        {state === '' && fields.length > 0 && (
+          <TouchableOpacity onPress={() => setState('open')} accessibilityLabel={`Report the wrong field for ${job.title}`}>
+            <Text style={{ color, fontSize: 11, textDecorationLine: 'underline' }}>Wrong field?</Text>
+          </TouchableOpacity>
+        )}
+        {state === 'thanks' && <Text style={{ color: GREEN, fontSize: 11 }}>Thanks, the model learns from this</Text>}
+        {state === 'signin' && <Text style={{ color, fontSize: 11 }}>Sign in to correct the field</Text>}
+        {state === 'error' && <Text style={{ color: '#b42318', fontSize: 11 }}>Could not save, try again</Text>}
+      </View>
+      {state === 'open' && (
+        <SelectField value={pick} onChange={(v) => { if (v) void send(v); }} placeholder="Choose the right field…"
+          options={fields.filter((f) => f !== job.field).map((f) => ({ value: f, label: f }))} searchPlaceholder="Search field…" />
+      )}
+    </View>
   );
 }
 

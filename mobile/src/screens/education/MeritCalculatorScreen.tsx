@@ -45,6 +45,42 @@ const CHANCE: Record<string, { label: string; color: string; bg: string; border:
   NEEDS_INPUT:   { label: 'Needs your marks', color: '#475569', bg: '#f6f2ea', border: '#e4dccd', icon: PencilLine,   iconColor: '#94a3b8' },
 };
 
+const forecastKey = (u: string, p: string) => `${String(u).trim().toLowerCase()}|${String(p).trim().toLowerCase()}`;
+
+/** Next year's merit forecasts from NexStep's self-training merit model (same as the website). */
+function useMeritForecasts() {
+  const [map, setMap] = useState(() => new Map<string, any>());
+  useEffect(() => {
+    let alive = true;
+    apiClient.get('/api/ml/merit-forecast').then(({ data }) => {
+      if (alive && data?.data?.length) setMap(new Map(data.data.map((f: any) => [forecastKey(f.university, f.program), f])));
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  return map;
+}
+
+// Standard normal CDF — the same approximation the server's merit model uses.
+function phi(z: number) {
+  const t = 1 / (1 + 0.2316419 * Math.abs(z));
+  const d = 0.3989423 * Math.exp(-z * z / 2);
+  const p = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  return z > 0 ? 1 - p : p;
+}
+
+function ForecastLine({ f, aggregate }: { f?: any; aggregate: any }) {
+  if (!f) return null;
+  const agg = Number(aggregate);
+  const chance = aggregate !== null && aggregate !== undefined && Number.isFinite(agg) ? Math.round(phi((agg - f.predicted) / f.sigma) * 100) : null;
+  return (
+    <Text style={{ color: '#475569', fontSize: FontSize.xs, lineHeight: 17 }}>
+      <Text style={{ fontWeight: FontWeight.bold }}>Forecast for {f.nextYear}:</Text> about {f.predicted}% (likely {f.low80}–{f.high80}%)
+      {chance !== null ? <Text> · your chance about <Text style={{ fontWeight: FontWeight.bold }}>{chance}%</Text></Text> : null}
+      <Text style={{ color: '#94a3b8' }}> · trained model, {f.years} years of verified merit lists</Text>
+    </Text>
+  );
+}
+
 export function MeritCalculatorScreen() {
   const { colors: c } = useTheme();
   const [profile, setProfile] = useState<any>(null);
@@ -135,6 +171,7 @@ export function MeritCalculatorScreen() {
   };
 
   const shown = (results?.results || []).filter((r: any) => institution === 'All' || r.universityName === institution);
+  const forecasts = useMeritForecasts();
   const programChoices = !program || programOptions.some((o) => o.value === program) ? programOptions : [{ value: program, label: program, hint: 'Saved on your profile' }, ...programOptions];
   const field = [styles.field, { borderColor: c.border, backgroundColor: c.surface }];
   const label = [styles.label, { color: c.text }];
@@ -217,6 +254,7 @@ export function MeritCalculatorScreen() {
                     ))}
                   </View>
                 )}
+                <ForecastLine f={forecasts.get(forecastKey(r.universityName, r.programName))} aggregate={r.yourAggregate} />
                 {!!r.sourceUrl && (
                   <TouchableOpacity onPress={() => Linking.openURL(r.sourceUrl)} style={styles.row}><ExternalLink size={12} color="#2f5a51" /><Text style={{ color: '#2f5a51', fontSize: FontSize.xs }}>Source</Text></TouchableOpacity>
                 )}

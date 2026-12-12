@@ -96,6 +96,17 @@ export async function fetchRoadmap() {
   return normalizeRoadmap(data?.data);
 }
 
+/** Jobs plus the fields the job-field model knows (for the field filter and corrections). */
+export async function fetchJobsWithFields() {
+  const { data } = await apiClient.get('/api/jobs');
+  return { jobs: list<any>(data?.data).map(normalizeJob), fields: list<string>(data?.fields) };
+}
+
+/** A student says a job's field is wrong; the model learns once enough people agree. */
+export async function sendJobFieldFeedback(jobId: string, field: string) {
+  await apiClient.post(`/api/jobs/${encodeURIComponent(jobId)}/field-feedback`, { field });
+}
+
 export async function fetchJobs() {
   const { data } = await apiClient.get('/api/jobs');
   return list<any>(data?.data).map(normalizeJob);
