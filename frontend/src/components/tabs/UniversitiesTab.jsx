@@ -42,9 +42,14 @@ const toUniversity = (university, index) => ({
   lastMeritCutoffPct: Number(university?.lastMeritCutoffPct) || 0,
   websiteUrl: university?.websiteUrl || university?.admissionsUrl || university?.officialWebsite || university?.official_website || university?.official_url || 'https://www.hec.gov.pk/english/universities/pages/recognised.aspx',
   programs: Array.isArray(university?.programs) ? university.programs : [],
-  hasHostel: Boolean(university?.hasHostel),
+  hasHostel: university?.hasHostel == null ? null : Boolean(university.hasHostel),
   fields: fieldsForPrograms(Array.isArray(university?.programs) ? university.programs : []),
 });
+
+// A fee, merit or hostel the university does not publish is shown as such, never as 0.
+const feeText = (u) => (u.annualFeePkr ? `PKR ${(u.annualFeePkr / 1000).toFixed(0)}k/yr` : 'Not published');
+const meritText = (u) => (u.lastMeritCutoffPct ? `${u.lastMeritCutoffPct}%` : 'Not published');
+const hostelText = (u) => (u.hasHostel === true ? 'Available' : u.hasHostel === false ? 'No hostel' : 'Not stated');
 
 export function UniversitiesTab({ profile, lang }) {
   const t = translations[lang] || translations.en;
@@ -501,7 +506,7 @@ export function UniversitiesTab({ profile, lang }) {
                           {chosen ? `Merit · ${chosen.programName}` : range ? 'Merit by degree' : (t.universities?.meritCutoff || 'Merit Cutoff')}
                         </span>
                         <strong className="text-emerald-700 dark:text-emerald-400 text-base">
-                          {chosen ? formatPct(chosen.meritPct) : range ? formatRange(range) : `${uni.lastMeritCutoffPct}%`}
+                          {chosen ? formatPct(chosen.meritPct) : range ? formatRange(range) : meritText(uni)}
                         </strong>
                         {(chosen || range) && (
                           <span className="block text-[10px] text-slate-500 dark:text-slate-400">
@@ -513,7 +518,7 @@ export function UniversitiesTab({ profile, lang }) {
                         <span className="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-black tracking-wider block">
                           {t.universities?.annualFee || 'Annual Fee'}
                         </span>
-                        <strong className="text-slate-900 dark:text-white text-base">PKR {(uni.annualFeePkr / 1000).toFixed(0)}k/yr</strong>
+                        <strong className="text-slate-900 dark:text-white text-base">{feeText(uni)}</strong>
                       </div>
                       <div className="space-y-0.5 min-w-0">
                         <span className="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-black tracking-wider block">HEC ranking</span>
@@ -521,7 +526,7 @@ export function UniversitiesTab({ profile, lang }) {
                       </div>
                       <div className="space-y-0.5 min-w-0">
                         <span className="text-[11px] text-slate-500 dark:text-slate-400 uppercase font-black tracking-wider block">Hostel</span>
-                        <strong className="text-slate-900 dark:text-white text-sm">{uni.hasHostel ? 'Available' : 'Not listed'}</strong>
+                        <strong className="text-slate-900 dark:text-white text-sm">{hostelText(uni)}</strong>
                       </div>
                     </div>
 
@@ -647,14 +652,14 @@ export function UniversitiesTab({ profile, lang }) {
                       <div className="flex justify-between gap-2"><span className="text-slate-500 dark:text-slate-400 shrink-0">City:</span><span className="font-semibold truncate">{uni.city}</span></div>
                       <div className="flex justify-between gap-2"><span className="text-slate-500 dark:text-slate-400 shrink-0">Sector:</span><span className="font-semibold">{uni.type}</span></div>
                       <div className="flex justify-between gap-2"><span className="text-slate-500 dark:text-slate-400 shrink-0">HEC Rank:</span><span className="font-semibold truncate">{uni.hecRankTier}</span></div>
-                      <div className="flex justify-between gap-2"><span className="text-slate-500 dark:text-slate-400 shrink-0">Annual Fee:</span><span className="font-bold truncate">PKR {uni.annualFeePkr.toLocaleString()}</span></div>
+                      <div className="flex justify-between gap-2"><span className="text-slate-500 dark:text-slate-400 shrink-0">Annual Fee:</span><span className="font-bold truncate">{uni.annualFeePkr ? `PKR ${uni.annualFeePkr.toLocaleString()}` : 'Not published'}</span></div>
                       <div className="flex justify-between gap-2"><span className="text-slate-500 dark:text-slate-400 shrink-0">{selectedDegree !== 'All' ? 'Merit (chosen degree):' : 'Merit range:'}</span><span className="font-bold text-emerald-700 dark:text-emerald-400">{(() => {
                         const ds = degreesFor(meritIndex, uni);
                         if (selectedDegree !== 'All') { const m = meritForDegree(ds, selectedDegree); return m ? formatPct(m.meritPct) : 'Not published'; }
                         const r = meritRange(ds);
-                        return r ? formatRange(r) : `${uni.lastMeritCutoffPct}%`;
+                        return r ? formatRange(r) : meritText(uni);
                       })()}</span></div>
-                      <div className="flex justify-between gap-2"><span className="text-slate-500 dark:text-slate-400 shrink-0">Hostel:</span><span className="font-semibold">{uni.hasHostel ? 'Available' : 'No'}</span></div>
+                      <div className="flex justify-between gap-2"><span className="text-slate-500 dark:text-slate-400 shrink-0">Hostel:</span><span className="font-semibold">{hostelText(uni)}</span></div>
                     </div>
                     {degreesFor(meritIndex, uni).length > 0 && (
                       <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-1.5">
