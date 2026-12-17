@@ -13,7 +13,8 @@ import { ensureSampleSchema } from './sampleData.service.js';
 import { ensureEducationSchema } from '../routes/education.routes.js';
 import { COURSES_VERIFIED_ON as VERIFIED_ON, RELABEL_AS_NAVTTC, VERIFIED_COURSES } from '../data/verified/courses.js';
 
-const SEED_KEY = `verified_courses_${VERIFIED_ON}`;
+// Bumped when entries are added: re-running updates the same rows in place.
+const SEED_KEY = `verified_courses_${VERIFIED_ON}_v2`;
 const ADVISORY_LOCK_ID = 726_480_119;
 
 type ApplyResult = { updated: number; inserted: number; relabelled: number; hidden: number } | { skipped: true };

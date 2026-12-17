@@ -47,6 +47,18 @@ const google = (title: string, slug: string, duration: string, skills: string[],
   skills, duration, format: 'Online', pricePkr: null, url: `https://grow.google/certificates/${slug}/`, replaces,
 });
 
+const coursera = (title: string, provider: string, slug: string, duration: string, skills: string[], extra = ''): VerifiedCourse => ({
+  title, provider,
+  description: `Coursera lists it as "Enroll for free".${extra} The certificate is paid; Coursera offers financial aid.`,
+  skills, duration, format: 'Online', pricePkr: 0, url: `https://www.coursera.org/learn/${slug}`,
+});
+
+const courseraPaid = (title: string, provider: string, slug: string, duration: string, skills: string[], replaces?: string[]): VerifiedCourse => ({
+  title, provider,
+  description: 'On Coursera ("Enroll now"; included with Coursera Plus where shown). Coursera offers financial aid, and some courses have a full-course, no-certificate option.',
+  skills, duration, format: 'Online', pricePkr: null, url: `https://www.coursera.org/learn/${slug}`, replaces,
+});
+
 export const VERIFIED_COURSES: VerifiedCourse[] = [
   // ── Harvard CS50 (free OpenCourseWare) ──
   cs50("CS50's Introduction to Computer Science (CS50x)", 'x', '11 weeks', ['C', 'Python', 'SQL', 'Algorithms', 'Data Structures', 'Web Development'], '',
@@ -154,6 +166,28 @@ export const VERIFIED_COURSES: VerifiedCourse[] = [
   digi('QuickBooks', null, ['QuickBooks', 'Accounting'], ['QuickBooks Accounting']),
   digi('Affiliate Marketing', null, ['Affiliate Marketing', 'Digital Marketing'], ['Blogging & Affiliate Marketing']),
   digi('Video Editing Animation and Vlogging', null, ['Video Editing', 'Animation'], ['Video Animation & Editing']),
+
+  // ── Coursera (free to enrol; certificates are paid) ──
+  coursera('Programming for Everybody (Getting Started with Python)', 'University of Michigan', 'python', '2 weeks at 10 hours a week', ['Python', 'Programming']),
+  coursera('Supervised Machine Learning: Regression and Classification', 'DeepLearning.AI & Stanford Online', 'machine-learning', '3 weeks at 10 hours a week', ['Machine Learning', 'Python', 'Regression']),
+  coursera('Crash Course on Python', 'Google (on Coursera)', 'python-crash-course', '2 weeks at 10 hours a week', ['Python', 'Programming', 'Automation']),
+  coursera('Foundations: Data, Data, Everywhere', 'Google (on Coursera)', 'foundations-data', '1 week at 10 hours a week', ['Data Analytics', 'Spreadsheets'],
+    ' It is the first course of the Google Data Analytics Certificate.'),
+  coursera('Technical Support Fundamentals', 'Google (on Coursera)', 'technical-support-fundamentals', '2 weeks at 10 hours a week', ['IT Support', 'Troubleshooting', 'Hardware'],
+    ' It is the first course of the Google IT Support Certificate.'),
+  coursera('Foundations of Cybersecurity', 'Google (on Coursera)', 'foundations-of-cybersecurity', '1 week at 10 hours a week', ['Cybersecurity', 'Security Frameworks'],
+    ' It is the first course of the Google Cybersecurity Certificate.'),
+  coursera('Introduction to Cybersecurity Tools & Cyberattacks', 'IBM (on Coursera)', 'introduction-cybersecurity-cyber-attacks', '1 week at 10 hours a week', ['Cybersecurity', 'Networking']),
+  coursera('Introduction to HTML5', 'University of Michigan', 'html', '1 week at 10 hours a week', ['HTML', 'Web Development']),
+  { title: 'Algorithms, Part I', provider: 'Princeton University (on Coursera)',
+    description: 'Free on Coursera: Princeton states all features are free. No certificate is offered.',
+    skills: ['Algorithms', 'Data Structures', 'Java'], duration: '5 weeks at 10 hours a week', format: 'Online', pricePkr: 0,
+    url: 'https://www.coursera.org/learn/algorithms-part1' },
+  courseraPaid('Learning How to Learn', 'Deep Teaching Solutions', 'learning-how-to-learn', '2 weeks at 10 hours a week', ['Study Skills', 'Learning'],
+    ['Learning How to Learn: Powerful mental tools to help you master tough subjects']),
+  courseraPaid('AI For Everyone', 'DeepLearning.AI', 'ai-for-everyone', '7 hours', ['Artificial Intelligence', 'AI Strategy']),
+  courseraPaid('Financial Markets', 'Yale University', 'financial-markets-global', '3 weeks at 10 hours a week', ['Finance', 'Financial Markets', 'Risk Management'],
+    ['Financial Markets (Yale)']),
 
   // ── Google Career Certificates (paid) ──
   google('Google Data Analytics Certificate', 'data-analytics', 'About 240 hours (3-6 months)', ['Data Analytics', 'SQL', 'Spreadsheets', 'R', 'Tableau'],
