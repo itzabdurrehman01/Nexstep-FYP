@@ -14,13 +14,33 @@ import { VERIFIED_ON, VERIFIED_SCHOLARSHIPS, VERIFIED_YEAR } from '../data/verif
 
 const SEED_KEY = `verified_scholarships_${VERIFIED_ON}`;
 
-export async function applyVerifiedScholarships(): Promise<{ updated: number; inserted: number; hidden: number }> {
+// Any fixed number: lets one server instance at a time apply the dataset.
+const ADVISORY_LOCK_ID = 726_480_116;
+
+type ApplyResult = { updated: number; inserted: number; hidden: number } | { skipped: true };
+
+/**
+ * Applies the dataset in one transaction. On serverless hosting many instances
+ * start together, so only the one that gets the advisory lock does the work and
+ * the rest skip. Short lock and statement timeouts make a contended run fail
+ * fast (and retry on a later start) instead of making other requests queue.
+ */
+export async function applyVerifiedScholarships(opts: { onlyIfNotSeeded?: boolean } = {}): Promise<ApplyResult> {
   await ensureSampleSchema();
   const client = await pool.connect();
   let updated = 0;
   let inserted = 0;
   try {
     await client.query('BEGIN');
+    await client.query(`SET LOCAL lock_timeout = '3s'`);
+    await client.query(`SET LOCAL statement_timeout = '15s'`);
+    const locked = (await client.query(`SELECT pg_try_advisory_xact_lock($1) AS ok`, [ADVISORY_LOCK_ID])).rows[0]?.ok;
+    const seeded = opts.onlyIfNotSeeded
+      && (await client.query(`SELECT 1 FROM content_seeds WHERE key = $1`, [SEED_KEY])).rowCount;
+    if (!locked || seeded) {
+      await client.query('ROLLBACK');
+      return { skipped: true };
+    }
     const touched: string[] = [];
     for (const s of VERIFIED_SCHOLARSHIPS) {
       const names = [s.name, ...(s.replaces || [])].map((n) => n.toLowerCase());
@@ -72,6 +92,7 @@ export async function applyVerifiedScholarships(): Promise<{ updated: number; in
 export async function ensureVerifiedScholarships(): Promise<void> {
   await ensureSampleSchema();
   if (await queryOne<any>(`SELECT 1 FROM content_seeds WHERE key = $1`, [SEED_KEY])) return;
-  const r = await applyVerifiedScholarships();
+  const r = await applyVerifiedScholarships({ onlyIfNotSeeded: true });
+  if ('skipped' in r) return;
   console.log(`[verified-scholarships] ${VERIFIED_ON}: updated ${r.updated}, added ${r.inserted}, hid ${r.hidden} unconfirmed sample entries`);
 }
