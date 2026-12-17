@@ -22,7 +22,7 @@ import { buildMeritIndex, degreeOptions, degreesFor, formatPct, formatRange, mer
 
 type Uni = {
   id: string; name: string; shortName?: string; city: string; province: string; type: string; hecRankTier: string;
-  annualFeePkr: number; lastMeritCutoffPct: number; websiteUrl: string; programs: string[]; hasHostel: boolean;
+  annualFeePkr: number; lastMeritCutoffPct: number; websiteUrl: string; programs: string[]; hasHostel: boolean | null;
   fields: string[]; description?: string; sourceName?: string; isSample?: boolean; verifiedYear?: number;
   sourcePageUrl?: string | null; retrievedAt?: string | null; freshnessStatus?: string | null;
 };
@@ -41,10 +41,14 @@ const toUniversity = (u: any, index: number): Uni => {
     lastMeritCutoffPct: Number(u?.lastMeritCutoffPct) || 0,
     websiteUrl: u?.websiteUrl || u?.admissionsUrl || u?.officialWebsite || u?.official_website || u?.official_url || 'https://www.hec.gov.pk/english/universities/pages/recognised.aspx',
     programs,
-    hasHostel: Boolean(u?.hasHostel),
+    hasHostel: u?.hasHostel == null ? null : Boolean(u.hasHostel),
     fields: fieldsForPrograms(programs),
   };
 };
+// A fee, merit or hostel the university does not publish is shown as such, never as 0.
+const feeText = (u: Uni) => (u.annualFeePkr ? `PKR ${(u.annualFeePkr / 1000).toFixed(0)}k/yr` : 'Not published');
+const meritText = (u: Uni) => (u.lastMeritCutoffPct ? `${u.lastMeritCutoffPct}%` : 'Not published');
+const hostelText = (u: Uni) => (u.hasHostel === true ? 'Available' : u.hasHostel === false ? 'No hostel' : 'Not stated');
 const plural = (n: number) => `${n} ${n === 1 ? 'university' : 'universities'}`;
 
 export function UniversitiesScreen() {
@@ -174,7 +178,7 @@ export function UniversitiesScreen() {
     const ds = degreesFor(meritIndex, u);
     if (degree !== 'All') { const m = meritForDegree(ds, degree); return m ? formatPct(m.meritPct) : 'Not published'; }
     const r = meritRange(ds);
-    return r ? formatRange(r) : `${u.lastMeritCutoffPct}%`;
+    return r ? formatRange(r) : meritText(u);
   };
   const card = [styles.card, { backgroundColor: c.surface, borderColor: c.border }];
 
@@ -284,7 +288,7 @@ export function UniversitiesScreen() {
             const meritOpen = openMerit.has(u.id);
             const shown = meritOpen ? ordered : ordered.slice(0, 4);
             const meritTitle = chosen ? `MERIT · ${chosen.programName.toUpperCase()}` : range ? 'MERIT BY DEGREE' : 'LAST MERIT CUTOFF';
-            const meritValue = chosen ? `${formatPct(chosen.meritPct)} (${chosen.academicYear})` : range ? `${formatRange(range)} · ${range.count} ${range.count === 1 ? 'degree' : 'degrees'}` : `${u.lastMeritCutoffPct}%`;
+            const meritValue = chosen ? `${formatPct(chosen.meritPct)} (${chosen.academicYear})` : range ? `${formatRange(range)} · ${range.count} ${range.count === 1 ? 'degree' : 'degrees'}` : meritText(u);
             return (
               <View key={u.id} style={card}>
                 <View style={[styles.row, { alignItems: 'flex-start' }]}>
@@ -301,7 +305,7 @@ export function UniversitiesScreen() {
                   <Text style={[styles.badge, { backgroundColor: u.type === 'Public' ? '#eef3f2' : '#f6f0f2', color: u.type === 'Public' ? '#264940' : '#6d3f56', fontSize: 11, fontWeight: FontWeight.bold }]}>{u.type}</Text>
                 </View>
                 <View style={[styles.stats, { backgroundColor: c.surface2, borderColor: c.border }]}>
-                  {([[meritTitle, meritValue, '#0d6349'], ['ANNUAL FEE', `PKR ${(u.annualFeePkr / 1000).toFixed(0)}k/yr`, c.text], ['HEC RANKING', u.hecRankTier, c.text], ['HOSTEL', u.hasHostel ? 'Available' : 'Not listed', c.text]] as [string, string, string][]).map(([l, v, col]) => (
+                  {([[meritTitle, meritValue, '#0d6349'], ['ANNUAL FEE', feeText(u), c.text], ['HEC RANKING', u.hecRankTier, c.text], ['HOSTEL', hostelText(u), c.text]] as [string, string, string][]).map(([l, v, col]) => (
                     <View key={l} style={{ width: '50%', paddingVertical: 4 }}>
                       <Text style={{ color: c.muted, fontSize: 10, fontWeight: FontWeight.extrabold }}>{l}</Text>
                       <Text style={{ color: col, fontWeight: FontWeight.bold }}>{v}</Text>
@@ -363,7 +367,7 @@ export function UniversitiesScreen() {
               {compare.map((u) => (
                 <View key={u.id} style={card}>
                   <Text style={{ color: c.text, fontWeight: FontWeight.bold }}>{u.name}</Text>
-                  {([['City:', u.city], ['Sector:', u.type], ['HEC Rank:', u.hecRankTier], ['Annual Fee:', `PKR ${u.annualFeePkr.toLocaleString()}`], [degree !== 'All' ? 'Merit (chosen degree):' : 'Merit range:', meritLabel(u)], ['Hostel:', u.hasHostel ? 'Available' : 'No']] as [string, string][]).map(([l, v]) => (
+                  {([['City:', u.city], ['Sector:', u.type], ['HEC Rank:', u.hecRankTier], ['Annual Fee:', u.annualFeePkr ? `PKR ${u.annualFeePkr.toLocaleString()}` : 'Not published'], [degree !== 'All' ? 'Merit (chosen degree):' : 'Merit range:', meritLabel(u)], ['Hostel:', hostelText(u)]] as [string, string][]).map(([l, v]) => (
                     <View key={l} style={[styles.row, { justifyContent: 'space-between' }]}><Text style={{ color: c.muted, fontSize: FontSize.sm }}>{l}</Text><Text style={{ color: c.text, fontSize: FontSize.sm, fontWeight: FontWeight.semibold }}>{v}</Text></View>
                   ))}
                   {degreesFor(meritIndex, u).length > 0 && <Text style={{ color: c.muted, fontSize: 10, fontWeight: FontWeight.extrabold }}>MERIT BY DEGREE</Text>}
