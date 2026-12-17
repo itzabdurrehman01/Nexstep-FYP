@@ -27,7 +27,7 @@ type ApplyResult = { verified: number; merged: number; unverified: number; hidde
 
 const checkedOn = new Date(`${VERIFIED_ON}T12:00:00+05:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
-function describe(f: Partial<Facts>): string {
+export function describe(f: Partial<Facts>): string {
   return [
     f.note,
     f.feeNote ? `Fee: ${f.feeNote}` : 'Fees are not published on the pages checked.',

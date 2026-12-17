@@ -61,6 +61,7 @@ import { ensureVerifiedScholarships } from './src/services/verifiedScholarships.
 import { ensureVerifiedUniversities } from './src/services/verifiedUniversities.service.js';
 import { ensureVerifiedMeritCutoffs } from './src/services/verifiedMeritCutoffs.service.js';
 import { ensureVerifiedCourses } from './src/services/verifiedCourses.service.js';
+import { ensureVerifiedFeesAndTests } from './src/services/verifiedFeesAndTests.service.js';
 import { REAL_USER } from './src/services/usageAnalytics.js';
 import { evaluateAnswerOffline, explainCareerOffline } from './src/services/offlineCoach.js';
 import { ensureErrorLogSchema, installErrorCapture, recordError } from './src/services/errorLog.js';
@@ -127,7 +128,9 @@ ensureSampleData()
   .then(() => ensureVerifiedMeritCutoffs())
   .catch((err) => console.warn('[BOOTSTRAP] Verified merit cutoffs note:', err?.message?.slice(0, 200)))
   .then(() => ensureVerifiedCourses())
-  .catch((err) => console.warn('[BOOTSTRAP] Verified courses note:', err?.message?.slice(0, 200)));
+  .catch((err) => console.warn('[BOOTSTRAP] Verified courses note:', err?.message?.slice(0, 200)))
+  .then(() => ensureVerifiedFeesAndTests())
+  .catch((err) => console.warn('[BOOTSTRAP] Verified fees and entry tests note:', err?.message?.slice(0, 200)));
 ensureCareerAiSchema().catch((err) => console.warn('[BOOTSTRAP] Career AI schema note:', err?.message?.slice(0, 200)));
 ensureManualPaymentsSchema().catch((err) => console.warn('[BOOTSTRAP] Payments schema note:', err?.message?.slice(0, 200)));
 ensureQuestionSourceColumns().catch((err) => console.warn('[BOOTSTRAP] Question source columns:', err?.message?.slice(0, 200)));
