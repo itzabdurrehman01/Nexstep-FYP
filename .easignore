@@ -38,3 +38,9 @@ scripts/staging_smoke_results.json
 # from mobile/app.json (Continuous Native Generation).
 /mobile/android
 /mobile/ios
+
+# Not used by the phone app; datasets/ alone is several GB and stalls the upload
+/datasets/
+/.claude/
+/*.pptx
+/*.docx
